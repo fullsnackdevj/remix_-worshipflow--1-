@@ -318,10 +318,12 @@ export default function WorshipLeadersScheduleModal({
       setIsLoading(true);
     }
 
+    const safetyTimer = setTimeout(() => setIsLoading(false), 4000);
     const q = query(collection(db, "worship_leader_schedules"), orderBy("date", "asc"));
     const unsubscribe = onSnapshot(
       q,
       (snap) => {
+        clearTimeout(safetyTimer);
         const fetched: WorshipLeaderScheduleItem[] = snap.docs.map((d) => {
           const data = d.data();
           return {
@@ -355,12 +357,16 @@ export default function WorshipLeadersScheduleModal({
         }
       },
       (err) => {
+        clearTimeout(safetyTimer);
         console.warn("Failed to listen to ministry schedules from Firestore:", err);
         setIsLoading(false);
       }
     );
 
-    return () => unsubscribe();
+    return () => {
+      clearTimeout(safetyTimer);
+      unsubscribe();
+    };
   }, [isOpen]);
 
   // ── 2. Auto-Pull Worship Leaders from the Main Service Calendar (`allSchedules`) ─
@@ -844,12 +850,29 @@ export default function WorshipLeadersScheduleModal({
       return trimmed.replace(/\b(?:mhel\s*jh?un|mel\s*jh?un)\b/gi, "Jay");
     };
 
+    const normalizeScheduleDate = (rawDate: string): string => {
+      const m = String(rawDate || "").trim().match(/^(\d{4})-(\d{2}-\d{2})$/);
+      if (!m) return String(rawDate || "").trim();
+      const yr = Number(m[1]);
+      return `${yr < 2026 ? 2026 : yr}-${m[2]}`;
+    };
+
+    const deriveMonthLabel = (isoDate: string, fallbackMonth?: string): string => {
+      if (fallbackMonth && fallbackMonth.trim()) return fallbackMonth.trim();
+      const d = new Date(`${isoDate}T00:00:00`);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+      }
+      return "";
+    };
+
     return parsed.map((entry, idx) => {
       const cat: MinistryScheduleCategory = validCategories.includes(entry.category)
         ? entry.category
         : "worship_leader";
       const svc: PreacherServiceType =
         entry.preacherServiceType === "midweek" || cat === "prayer_leader" ? "midweek" : "sunday";
+      const normalizedDate = normalizeScheduleDate(entry.date || "");
       const assigned: string[] = Array.isArray(entry.assignedMembers)
         ? entry.assignedMembers.map((n: any) => normalizeRosterName(String(n))).filter(Boolean)
         : [];
@@ -861,9 +884,9 @@ export default function WorshipLeadersScheduleModal({
         (assigned.length > 0 ? assigned.join(", ") : "");
 
       return {
-        id: `ocr_${cat}_${entry.date || idx}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${idx}`,
-        date: entry.date || "",
-        month: entry.month || "",
+        id: `ocr_${cat}_${normalizedDate || idx}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${idx}`,
+        date: normalizedDate,
+        month: deriveMonthLabel(normalizedDate, entry.month),
         category: cat,
         preacherServiceType: svc,
         worshipLeader: primary,
@@ -912,8 +935,8 @@ export default function WorshipLeadersScheduleModal({
       setOcrPreviewItems(finalList);
       if (failedNames.length > 0) {
         showToast(
-          "info",
-          `Recognized ${finalList.length} entries (${failedNames.length} photo failed to scan).`
+          "error",
+          `Recognized ${finalList.length} entries, but ${failedNames.length} photo failed (${failedNames[0]}).`
         );
       } else {
         showToast(
@@ -1275,7 +1298,7 @@ export default function WorshipLeadersScheduleModal({
             </div>
           )}
 
-          {isLoading && (
+          {isLoading && filteredItems.length === 0 && (
             <div className="py-20 text-center">
               <Loader2 size={32} className="animate-spin text-violet-600 mx-auto mb-2" />
               <p className="text-xs font-medium text-gray-500">Loading ministry schedules...</p>
@@ -2006,7 +2029,7 @@ export default function WorshipLeadersScheduleModal({
               ))}
             </div>
 
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-t border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5 shrink-0">
+            <div className="flex items-center justify-start gap-3 px-4 sm:px-5 py-3 border-t border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5 shrink-0">
               <button
                 onClick={() => setOcrPreviewItems(null)}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300"

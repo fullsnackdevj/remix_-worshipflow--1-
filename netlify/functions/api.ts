@@ -1705,22 +1705,16 @@ Allowed "category" values:
 
 Rules:
 1. Detect whether the schedule is "sunday" or "midweek" from the title ("SUNDAY" vs "MID-WEEK") or day of week, and set "preacherServiceType" to "sunday" or "midweek".
-2. Identify Month and Year (e.g. "November 2026", "December 2026"). If year is missing, assume 2026. Formulate ISO date "YYYY-MM-DD" (e.g. "2026-11-01").
-3. For single-person or fellowship-group rows, set "worshipLeader" to the properly capitalized name/group and "assignedMembers" to []. Whenever you see "Mheljun", "Meljun", "Meljhun", or "Mhel jun", always output "Jay".
-4. For multi-person rows (ushers, childrens_teachers, childrens_food_prep), put all names in "assignedMembers" (e.g. ["Joy", "Anthony", "Verlie", "Bernie", "Mila"]) AND join them with ", " in "worshipLeader".
+2. All dates without an explicit year on the chart (e.g. NOV / DEC) MUST use year 2026. Formulate ISO date "YYYY-MM-DD" (e.g. "2026-11-01").
+3. For single-person or fellowship-group rows, set "worshipLeader" to the properly capitalized name/group. Whenever you see "Mheljun", "Meljun", "Meljhun", or "Mhel jun", always output "Jay".
+4. For multi-person rows (ushers, childrens_teachers, childrens_food_prep), put all names in "assignedMembers" (e.g. ["Joy", "Anthony", "Verlie", "Bernie", "Mila"]) and omit "worshipLeader".
 5. For worship_leader rows, put the leader in "worshipLeader" and backups in "backupSingers".
+6. Keep JSON compact: omit "month", and omit "assignedMembers" or "backupSingers" when empty.
 
 Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra text:
 [
-  {
-    "date": "2026-11-01",
-    "month": "November 2026",
-    "category": "preacher",
-    "preacherServiceType": "sunday",
-    "worshipLeader": "Pastor",
-    "assignedMembers": [],
-    "backupSingers": []
-  }
+  {"date":"2026-11-01","category":"preacher","preacherServiceType":"sunday","worshipLeader":"Pastor"},
+  {"date":"2026-11-01","category":"ushers","preacherServiceType":"sunday","assignedMembers":["Joy","Anthony","Verlie","Bernie","Mila"]}
 ]`;
 
             let prompt = musicPrompt;
@@ -1728,7 +1722,10 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
             if (type === "worship_leader_schedule") prompt = schedulePrompt;
 
             const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-            const modelsToTry = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
+            const modelsToTry =
+                type === "worship_leader_schedule"
+                    ? ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"]
+                    : ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
             let response: any = null;
             let lastErr: any = null;
             for (const modelName of modelsToTry) {
