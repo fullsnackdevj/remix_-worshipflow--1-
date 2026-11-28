@@ -728,6 +728,45 @@ export default function WorshipLeadersScheduleModal({
     });
   };
 
+  const handleDeleteMonth = (monthName: string, monthList: WorshipLeaderScheduleItem[]) => {
+    const deletable = monthList.filter((it) => !it.fromCalendar);
+    if (deletable.length === 0) {
+      showToast("info", "Only Calendar-synced Worship Leaders exist in this month. Edit them on the Service Calendar.");
+      return;
+    }
+
+    showConfirm({
+      title: `Delete ${monthName} Schedule?`,
+      message: `Are you sure you want to permanently delete all ${deletable.length} ministry schedule entr${deletable.length === 1 ? "y" : "ies"} for ${monthName}?`,
+      confirmText: `Delete ${deletable.length} ${deletable.length === 1 ? "Entry" : "Entries"}`,
+      confirmClass: "bg-red-600 hover:bg-red-700 text-white",
+      onConfirm: async () => {
+        let failures = 0;
+        await Promise.all(
+          deletable.map(async (it) => {
+            try {
+              await deleteDoc(doc(db, "worship_leader_schedules", it.id));
+            } catch (e) {
+              failures++;
+              console.warn("Failed to delete month entry:", it.id, e);
+            }
+          })
+        );
+        const deletedIds = new Set(deletable.map((it) => it.id));
+        setItems((prev) => {
+          const next = prev.filter((it) => !deletedIds.has(it.id));
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+        if (failures > 0) {
+          showToast("error", `Deleted locally, but ${failures} entries failed to delete from cloud.`);
+        } else {
+          showToast("success", `Deleted ${deletable.length} entries for ${monthName}.`);
+        }
+      },
+    });
+  };
+
   // ── 5. OCR / Multi-Image Schedule Import (Supports Sunday + Mid-week Photos) ─
   const processSingleScheduleImage = async (file: File): Promise<Partial<WorshipLeaderScheduleItem>[]> => {
     // Resize large photos to max 1800px JPEG so OCR uploads & processes fast without timing out
@@ -1257,14 +1296,27 @@ export default function WorshipLeadersScheduleModal({
                     ({monthList.length} {monthList.length === 1 ? "entry" : "entries"})
                   </span>
                 </h4>
-                <button
-                  type="button"
-                  onClick={() => handleCopyRoster(monthList, `📋 MINISTRY SCHEDULE — ${monthName.toUpperCase()}`)}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-violet-700 dark:text-violet-300 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/50 dark:hover:bg-violet-900/60 border border-violet-200 dark:border-violet-800/40 transition-all active:scale-95"
-                >
-                  <Copy size={12} />
-                  <span>Copy Month</span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyRoster(monthList, `📋 MINISTRY SCHEDULE — ${monthName.toUpperCase()}`)}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-violet-700 dark:text-violet-300 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/50 dark:hover:bg-violet-900/60 border border-violet-200 dark:border-violet-800/40 transition-all active:scale-95"
+                  >
+                    <Copy size={12} />
+                    <span>Copy Month</span>
+                  </button>
+                  {canAddRotation && monthList.some((it) => !it.fromCalendar) && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteMonth(monthName, monthList)}
+                      title={`Delete all ministry schedules for ${monthName}`}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-red-600 dark:text-red-400 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800/40 transition-all active:scale-95"
+                    >
+                      <Trash2 size={12} />
+                      <span className="hidden sm:inline">Delete Month</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-2.5">
