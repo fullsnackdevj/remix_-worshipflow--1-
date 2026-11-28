@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import { db } from "./firebase";
-import { collection, getDocs, query, orderBy } from "firebase/firestore";
+import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { Member, ScheduleMember, Schedule, WorshipLeaderScheduleItem } from "./types";
 import VerseOfTheDay from "./VerseOfTheDay";
 import BirthdayCard from "./BirthdayCard";
@@ -589,15 +589,16 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
         } catch {}
 
         const q = query(collection(db, "worship_leader_schedules"), orderBy("date", "asc"));
-        getDocs(q).then((snap) => {
+        const unsub = onSnapshot(q, (snap) => {
             const fetched = snap.docs.map(d => ({ id: d.id, ...d.data() })) as WorshipLeaderScheduleItem[];
             const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
             const current = fetched.filter(it => it.date >= todayStr);
             setItems(current);
             localStorage.setItem("wf_worship_leader_schedules_cache", JSON.stringify(current));
-        }).catch(err => {
-            console.warn("Failed to fetch ministry schedule card data:", err);
+        }, (err) => {
+            console.warn("Failed to listen to ministry schedule card data:", err);
         });
+        return () => unsub();
     }, []);
 
     const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });

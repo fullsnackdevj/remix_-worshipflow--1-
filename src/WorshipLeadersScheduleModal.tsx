@@ -9,7 +9,7 @@ import {
 import { db } from "./firebase";
 import {
   collection,
-  getDocs,
+  onSnapshot,
   doc,
   setDoc,
   deleteDoc,
@@ -295,78 +295,71 @@ export default function WorshipLeadersScheduleModal({
 
   const canAddRotation = isAdmin || isUserMayArnuncio(user);
 
-  // ── 1. Fetch Firestore Ministry Schedules ───────────────────────────────────
-  const fetchItems = async () => {
-    try {
-      const q = query(collection(db, "worship_leader_schedules"), orderBy("date", "asc"));
-      const snap = await getDocs(q);
-      const fetched: WorshipLeaderScheduleItem[] = snap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          category: data.category || "worship_leader",
-          preacherServiceType:
-            data.preacherServiceType ||
-            (data.category === "prayer_leader" ? "midweek" : "sunday"),
-          ...data,
-          assignedMembers: Array.isArray(data.assignedMembers) ? data.assignedMembers : [],
-          backupSingers: Array.isArray(data.backupSingers) ? data.backupSingers : [],
-        };
-      }) as WorshipLeaderScheduleItem[];
-
-      const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-      const pastItems = fetched.filter((it) => it.date < todayStr);
-      const currentItems = fetched.filter((it) => it.date >= todayStr);
-
-      setItems(currentItems);
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(currentItems));
-      setIsLoading(false);
-
-      if (pastItems.length > 0) {
-        Promise.all(
-          pastItems.map((pastItem) =>
-            deleteDoc(doc(db, "worship_leader_schedules", pastItem.id)).catch((e) =>
-              console.warn("Failed to auto-delete past rotation:", pastItem.id, e)
-            )
-          )
-        );
-      }
-    } catch (e) {
-      console.warn("Failed to fetch ministry schedules from Firestore:", e);
-      try {
-        const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (cached) {
-          const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-          const parsed = JSON.parse(cached).filter((it: any) => it.date >= todayStr);
-          setItems(parsed);
-        }
-      } catch {}
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
+  // ── 1. Real-time Firestore Listener for Ministry Schedules ──────────────────
   useEffect(() => {
-    if (isOpen) {
-      try {
-        const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (cached) {
-          const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-          const parsed = JSON.parse(cached).filter((it: any) => it.date >= todayStr);
-          if (parsed.length > 0) {
-            setItems(parsed);
-            setIsLoading(false);
-          } else {
-            setIsLoading(true);
-          }
+    if (!isOpen) return;
+
+    try {
+      const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (cached) {
+        const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+        const parsed = JSON.parse(cached).filter((it: any) => it.date >= todayStr);
+        if (parsed.length > 0) {
+          setItems(parsed);
+          setIsLoading(false);
         } else {
           setIsLoading(true);
         }
-      } catch {
+      } else {
         setIsLoading(true);
       }
-      fetchItems();
+    } catch {
+      setIsLoading(true);
     }
+
+    const q = query(collection(db, "worship_leader_schedules"), orderBy("date", "asc"));
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        const fetched: WorshipLeaderScheduleItem[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            category: data.category || "worship_leader",
+            preacherServiceType:
+              data.preacherServiceType ||
+              (data.category === "prayer_leader" ? "midweek" : "sunday"),
+            ...data,
+            assignedMembers: Array.isArray(data.assignedMembers) ? data.assignedMembers : [],
+            backupSingers: Array.isArray(data.backupSingers) ? data.backupSingers : [],
+          };
+        }) as WorshipLeaderScheduleItem[];
+
+        const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+        const pastItems = fetched.filter((it) => it.date < todayStr);
+        const currentItems = fetched.filter((it) => it.date >= todayStr);
+
+        setItems(currentItems);
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(currentItems));
+        setIsLoading(false);
+
+        if (pastItems.length > 0) {
+          Promise.all(
+            pastItems.map((pastItem) =>
+              deleteDoc(doc(db, "worship_leader_schedules", pastItem.id)).catch((e) =>
+                console.warn("Failed to auto-delete past rotation:", pastItem.id, e)
+              )
+            )
+          );
+        }
+      },
+      (err) => {
+        console.warn("Failed to listen to ministry schedules from Firestore:", err);
+        setIsLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
   }, [isOpen]);
 
   // ── 2. Auto-Pull Worship Leaders from the Main Service Calendar (`allSchedules`) ─
@@ -884,7 +877,7 @@ export default function WorshipLeadersScheduleModal({
           ? existingForSlot.id
           : `ms_${cat}_${item.date}_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`;
 
-        const newItem: WorshipLeaderScheduleItem = {
+        newItemsToSave.push({
           id: docId,
           date: item.date,
           month: monthStr,
@@ -899,16 +892,21 @@ export default function WorshipLeadersScheduleModal({
           notes: existingForSlot?.notes || "",
           created_at: existingForSlot?.created_at || new Date().toISOString(),
           updated_at: new Date().toISOString(),
-        };
-
-        try {
-          const firestoreData = JSON.parse(JSON.stringify(newItem));
-          await setDoc(doc(db, "worship_leader_schedules", docId), firestoreData);
-        } catch (dbErr) {
-          console.warn("Firestore save warning (persisting locally):", dbErr);
-        }
-        newItemsToSave.push(newItem);
+        });
       }
+
+      let cloudWriteFailures = 0;
+      await Promise.all(
+        newItemsToSave.map(async (newItem) => {
+          try {
+            const firestoreData = JSON.parse(JSON.stringify(newItem));
+            await setDoc(doc(db, "worship_leader_schedules", newItem.id), firestoreData);
+          } catch (dbErr) {
+            cloudWriteFailures++;
+            console.warn("Firestore save warning (persisting locally):", dbErr);
+          }
+        })
+      );
 
       setItems((prev) => {
         const savedIds = new Set(newItemsToSave.map((it) => it.id));
@@ -917,7 +915,11 @@ export default function WorshipLeadersScheduleModal({
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
         return next;
       });
-      showToast("success", `Imported ${newItemsToSave.length} ministry schedule entries!`);
+      if (cloudWriteFailures > 0) {
+        showToast("error", `Saved ${newItemsToSave.length} items locally, but ${cloudWriteFailures} failed to sync to cloud.`);
+      } else {
+        showToast("success", `Imported & synced ${newItemsToSave.length} ministry schedule entries!`);
+      }
       setOcrPreviewItems(null);
     } catch (e) {
       console.error(e);
@@ -1053,33 +1055,43 @@ export default function WorshipLeadersScheduleModal({
 
       {/* Main Modal Container */}
       <div className="relative w-full max-w-4xl max-h-[90vh] bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-white/10 flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5 gap-2">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-violet-500/20 shrink-0">
-              <Users size={18} className="sm:w-5 sm:h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
-                <h3 className="text-sm sm:text-lg font-black text-gray-900 dark:text-white tracking-tight leading-tight">
-                  Ministry Schedule
-                </h3>
-                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 shrink-0">
-                  Sunday & Mid-week Rosters
-                </span>
+        {/* Header (Stacks cleanly on mobile, inline on sm+) */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5 gap-3">
+          <div className="flex items-center justify-between gap-2.5 min-w-0 sm:flex-1">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-violet-500/20 shrink-0">
+                <Users size={18} className="sm:w-5 sm:h-5" />
               </div>
-              <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
-                Worship Leaders (synced from calendar), Preachers, Reminders, Ushers, Children's, Youth, Cleaners & Dishwashers
-              </p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white tracking-tight leading-tight whitespace-nowrap">
+                    Ministry Schedule
+                  </h3>
+                  <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 shrink-0">
+                    Sunday & Mid-week Rosters
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                  Sunday & Mid-week Ministry Rosters
+                </p>
+              </div>
             </div>
+
+            {/* Mobile Close Button (Top-Right) */}
+            <button
+              onClick={onClose}
+              className="sm:hidden w-8 h-8 rounded-xl flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all shrink-0"
+            >
+              <X size={18} />
+            </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 w-full sm:w-auto">
             <button
               onClick={() => handleCopyRoster(filteredItems)}
               disabled={filteredItems.length === 0}
               title="Copy current ministry roster to clipboard"
-              className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
                 filteredItems.length === 0
                   ? "opacity-50 cursor-not-allowed bg-gray-100 dark:bg-white/5 text-gray-400"
                   : isCopied
@@ -1101,11 +1113,11 @@ export default function WorshipLeadersScheduleModal({
             </button>
 
             {canAddRotation && (
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial flex justify-end">
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     onClick={triggerAddFromCurrentFilter}
-                    className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-xs font-bold transition-all shadow-md shadow-violet-500/20 shrink-0"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-xs font-bold transition-all shadow-md shadow-violet-500/20 shrink-0"
                   >
                     <Plus size={15} className="shrink-0" />
                     <span className="whitespace-nowrap">Add Schedule</span>
@@ -1224,7 +1236,7 @@ export default function WorshipLeadersScheduleModal({
 
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-xl flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all"
+              className="hidden sm:flex w-8 h-8 rounded-xl items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all"
             >
               <X size={18} />
             </button>
