@@ -94,15 +94,20 @@ interface RoleMeta {
   iconColor: string;
 }
 
+const ROLE_DISPLAY_ORDER: MinistryScheduleCategory[] = [
+  "preacher",
+  "worship_leader",
+  "reminder",
+  "youth_facilitator",
+  "ushers",
+  "childrens_food_prep",
+  "childrens_teachers",
+  "discipleship_teacher",
+  "dishwashers",
+  "cleaners",
+];
+
 const MINISTRY_ROLES: Record<MinistryScheduleCategory, RoleMeta> = {
-  worship_leader: {
-    category: "worship_leader",
-    label: "Worship Leader",
-    shortLabel: "Worship Leaders",
-    supportsMidweek: false,
-    badgeClass: "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200",
-    iconColor: "text-violet-600 dark:text-violet-400",
-  },
   preacher: {
     category: "preacher",
     label: "Preacher",
@@ -111,6 +116,14 @@ const MINISTRY_ROLES: Record<MinistryScheduleCategory, RoleMeta> = {
     badgeClass: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
     iconColor: "text-amber-600 dark:text-amber-400",
   },
+  worship_leader: {
+    category: "worship_leader",
+    label: "Worship Leader",
+    shortLabel: "Worship Leaders",
+    supportsMidweek: true,
+    badgeClass: "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200",
+    iconColor: "text-violet-600 dark:text-violet-400",
+  },
   reminder: {
     category: "reminder",
     label: "Reminder",
@@ -118,6 +131,14 @@ const MINISTRY_ROLES: Record<MinistryScheduleCategory, RoleMeta> = {
     supportsMidweek: true,
     badgeClass: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
     iconColor: "text-sky-600 dark:text-sky-400",
+  },
+  youth_facilitator: {
+    category: "youth_facilitator",
+    label: "Youth Facilitator",
+    shortLabel: "Youth Facilitators",
+    supportsMidweek: true,
+    badgeClass: "bg-pink-100 text-pink-800 dark:bg-pink-900/40 dark:text-pink-200",
+    iconColor: "text-pink-600 dark:text-pink-400",
   },
   ushers: {
     category: "ushers",
@@ -128,39 +149,49 @@ const MINISTRY_ROLES: Record<MinistryScheduleCategory, RoleMeta> = {
     badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
     iconColor: "text-emerald-600 dark:text-emerald-400",
   },
+  childrens_food_prep: {
+    category: "childrens_food_prep",
+    label: "Children’s Ministry Food Prep",
+    shortLabel: "Children's Food Prep",
+    supportsMidweek: true,
+    isMultiPerson: true,
+    badgeClass: "bg-lime-100 text-lime-800 dark:bg-lime-900/40 dark:text-lime-200",
+    iconColor: "text-lime-600 dark:text-lime-400",
+  },
   childrens_teachers: {
     category: "childrens_teachers",
-    label: "Children's Ministry Teachers",
+    label: "Children’s Ministry Teachers",
     shortLabel: "Children's Teachers",
     supportsMidweek: true,
     isMultiPerson: true,
     badgeClass: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200",
     iconColor: "text-orange-600 dark:text-orange-400",
   },
-  childrens_food_prep: {
-    category: "childrens_food_prep",
-    label: "Children's Ministry Food Prep.",
-    shortLabel: "Children's Food Prep",
-    supportsMidweek: false,
-    isMultiPerson: true,
-    badgeClass: "bg-lime-100 text-lime-800 dark:bg-lime-900/40 dark:text-lime-200",
-    iconColor: "text-lime-600 dark:text-lime-400",
-  },
-  youth_facilitator: {
-    category: "youth_facilitator",
-    label: "Youth Fellowship Facilitator",
-    shortLabel: "Youth Facilitators",
-    supportsMidweek: false,
-    badgeClass: "bg-pink-100 text-pink-800 dark:bg-pink-900/40 dark:text-pink-200",
-    iconColor: "text-pink-600 dark:text-pink-400",
-  },
   discipleship_teacher: {
     category: "discipleship_teacher",
     label: "Discipleship Teacher",
     shortLabel: "Discipleship Teachers",
-    supportsMidweek: false,
+    supportsMidweek: true,
     badgeClass: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200",
     iconColor: "text-indigo-600 dark:text-indigo-400",
+  },
+  dishwashers: {
+    category: "dishwashers",
+    label: "Dishwashers",
+    shortLabel: "Dishwashers",
+    supportsMidweek: true,
+    isGroupRole: true,
+    badgeClass: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-200",
+    iconColor: "text-cyan-600 dark:text-cyan-400",
+  },
+  cleaners: {
+    category: "cleaners",
+    label: "Cleaners",
+    shortLabel: "Cleaners",
+    supportsMidweek: true,
+    isGroupRole: true,
+    badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200",
+    iconColor: "text-teal-600 dark:text-teal-400",
   },
   prayer_leader: {
     category: "prayer_leader",
@@ -170,24 +201,6 @@ const MINISTRY_ROLES: Record<MinistryScheduleCategory, RoleMeta> = {
     midweekOnly: true,
     badgeClass: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200",
     iconColor: "text-purple-600 dark:text-purple-400",
-  },
-  cleaners: {
-    category: "cleaners",
-    label: "Cleaners",
-    shortLabel: "Cleaners",
-    supportsMidweek: false,
-    isGroupRole: true,
-    badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200",
-    iconColor: "text-teal-600 dark:text-teal-400",
-  },
-  dishwashers: {
-    category: "dishwashers",
-    label: "Dishwashers",
-    shortLabel: "Dishwashers",
-    supportsMidweek: false,
-    isGroupRole: true,
-    badgeClass: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-200",
-    iconColor: "text-cyan-600 dark:text-cyan-400",
   },
 };
 
@@ -1065,16 +1078,24 @@ export default function WorshipLeadersScheduleModal({
   // ── 6. Filtering & Grouping ─────────────────────────────────────────────────
   const availableMonths = Array.from(new Set(mergedItems.map((i) => i.month)));
 
-  const filteredItems = mergedItems.filter((item) => {
-    const cat = item.category || "worship_leader";
-    const isMidweek = item.preacherServiceType === "midweek" || cat === "prayer_leader";
+  const filteredItems = mergedItems
+    .filter((item) => {
+      const cat = item.category || "worship_leader";
+      const isMidweek = item.preacherServiceType === "midweek" || cat === "prayer_leader";
 
-    if (selectedServiceFilter === "sunday" && isMidweek) return false;
-    if (selectedServiceFilter === "midweek" && !isMidweek) return false;
+      if (selectedServiceFilter === "sunday" && isMidweek) return false;
+      if (selectedServiceFilter === "midweek" && !isMidweek) return false;
 
-    if (selectedMonth !== "all" && item.month !== selectedMonth) return false;
-    return true;
-  });
+      if (selectedMonth !== "all" && item.month !== selectedMonth) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const dateCmp = (a.date || "").localeCompare(b.date || "");
+      if (dateCmp !== 0) return dateCmp;
+      const idxA = ROLE_DISPLAY_ORDER.indexOf((a.category || "worship_leader") as MinistryScheduleCategory);
+      const idxB = ROLE_DISPLAY_ORDER.indexOf((b.category || "worship_leader") as MinistryScheduleCategory);
+      return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+    });
 
   const groupedByMonth: Record<string, WorshipLeaderScheduleItem[]> = {};
   filteredItems.forEach((it) => {
@@ -1590,11 +1611,14 @@ export default function WorshipLeadersScheduleModal({
                     }}
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-bold"
                   >
-                    {Object.values(MINISTRY_ROLES).map((r) => (
-                      <option key={r.category} value={r.category}>
-                        {r.label}
-                      </option>
-                    ))}
+                    {ROLE_DISPLAY_ORDER.map((cat) => {
+                      const r = MINISTRY_ROLES[cat];
+                      return (
+                        <option key={r.category} value={r.category}>
+                          {r.label}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
               )}
