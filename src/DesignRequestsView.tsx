@@ -4,7 +4,7 @@ import {
   RefreshCw, Loader2, CornerUpLeft, FileText, Lightbulb, Heart, BookMarked,
   PenLine, CheckCircle2, InboxIcon, AlertTriangle, Copy, Check, Info, X,
   Brush, Sparkles, CheckCheck, Link2, ExternalLink, Download, ScanText,
-  LayoutList, LayoutGrid, Trash2, Square, CheckSquare,
+  LayoutList, LayoutGrid, Trash2, Square, CheckSquare, RotateCcw,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -44,6 +44,8 @@ interface SermonDraft {
   designerPhoto?: string;
   designClaimedAt?: string;
   designCompletedAt?: string;
+  designLink?: string;
+  deletedAt?: string;
   // ── External share-link submission ───────────────────────────
   isExternal?: boolean;
   externalNotes?: string;
@@ -254,6 +256,12 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoGlowing, setInfoGlowing] = useState(() => !localStorage.getItem("wf_design_requests_info_seen"));
+  const [showTrash, setShowTrash] = useState(false);
+  const [completeModalItem, setCompleteModalItem] = useState<SermonDraft | null>(null);
+  const [completeLinkInput, setCompleteLinkInput] = useState("");
+  const [editingLinkItem, setEditingLinkItem] = useState<SermonDraft | null>(null);
+  const [editingLinkValue, setEditingLinkValue] = useState("");
+  const [savingLink, setSavingLink] = useState(false);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   // View mode: list | grid2
   const [viewMode, setViewMode] = useState<"list" | "grid2">(() =>
@@ -295,28 +303,55 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
   const handleDeleteConfirm = async () => {
     if (!deleteModal) return;
     const { ids } = deleteModal;
+    const isPermanent = showTrash;
     setDeleteLoading(true);
     try {
       if (ids.length === 1) {
-        const res = await fetch(`/api/preaching-drafts/${ids[0]}`, { method: "DELETE" });
+        const res = await fetch(`/api/preaching-drafts/${ids[0]}${isPermanent ? "?permanent=true" : ""}`, { method: "DELETE" });
         if (!res.ok) throw new Error();
       } else {
         const res = await fetch("/api/preaching-drafts", {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids }),
+          body: JSON.stringify({ ids, permanent: isPermanent }),
         });
         if (!res.ok) throw new Error();
       }
-      setItems(prev => prev.filter(d => !ids.includes(d.id)));
+      if (isPermanent) {
+        setItems(prev => prev.filter(d => !ids.includes(d.id)));
+      } else {
+        const nowIso = new Date().toISOString();
+        setItems(prev => prev.map(d => ids.includes(d.id) ? { ...d, deletedAt: nowIso } : d));
+      }
       setSelectedIds(new Set());
       setDeleteModal(null);
-      onToast?.("success", ids.length > 1 ? `${ids.length} requests deleted` : "Request deleted");
+      onToast?.(
+        "success",
+        isPermanent
+          ? (ids.length > 1 ? `${ids.length} requests permanently deleted` : "Request permanently deleted")
+          : (ids.length > 1 ? `${ids.length} requests moved to Trash` : "Request moved to Trash")
+      );
     } catch {
       onToast?.("error", "Delete failed. Please try again.");
     }
     setDeleteLoading(false);
     setDeletingIds(new Set());
+  };
+
+  const handleRestore = async (item: SermonDraft) => {
+    try {
+      const res = await fetch(`/api/preaching-drafts/${item.id}/restore`, { method: "PATCH" });
+      if (!res.ok) throw new Error();
+      setItems(prev => prev.map(d => {
+        if (d.id !== item.id) return d;
+        const copy = { ...d };
+        delete copy.deletedAt;
+        return copy;
+      }));
+      onToast?.("success", `"${item.title || "Request"}" restored from Trash`);
+    } catch {
+      onToast?.("error", "Failed to restore item.");
+    }
   };
 
   const toggleSelect = (id: string) => {
@@ -335,7 +370,7 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
   const fetchItems = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/preaching-drafts/submitted");
+      const res = await fetch("/api/preaching-drafts/submitted?includeTrashed=1");
       if (res.ok) {
         const data = await res.json();
         setItems(Array.isArray(data) ? data : []);
@@ -441,42 +476,66 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
     });
   };
 
-  // ── Mark slides as done ───────────────────────────────────────────────────
+  // ── Mark slides as done (opens modal with optional Canva/design link) ─────
   const handleComplete = (item: SermonDraft) => {
-    showConfirm({
-      title: "Mark Slides as Done ✅",
-      message: `Confirm that the slides for "${item.title || "this sermon"}" are fully designed and ready.`,
-      detail: "The preacher will receive a push notification that their slides are ready!",
-      confirmLabel: "Slides are Done!",
-      confirmColor: "#10b981",
-      onConfirm: async () => {
-        setConfirmLoading(true);
-        setCompletingId(item.id);
-        try {
-          const res = await fetch(`/api/preaching-drafts/${item.id}/complete`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              designerId: currentUserId,
-              designerName: currentUserName,
-              designerPhoto: currentUserPhoto,
-            }),
-          });
-          if (!res.ok) throw new Error();
-          setItems(prev => prev.map(d => d.id === item.id ? {
-            ...d,
-            designStatus: "design_done",
-            designCompletedAt: new Date().toISOString(),
-          } : d));
-          onToast?.("success", "Slides marked as done! The preacher has been notified 🎉");
-        } catch {
-          onToast?.("error", "Could not mark as done. Please try again.");
-        }
-        setCompletingId(null);
-        closeConfirm();
-      },
-    });
+    setCompleteModalItem(item);
+    setCompleteLinkInput(item.designLink || "");
   };
+
+  const submitComplete = async () => {
+    if (!completeModalItem) return;
+    const item = completeModalItem;
+    const trimmedLink = completeLinkInput.trim();
+    setCompletingId(item.id);
+    try {
+      const res = await fetch(`/api/preaching-drafts/${item.id}/complete`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          designerId: currentUserId,
+          designerName: currentUserName,
+          designerPhoto: currentUserPhoto,
+          designLink: trimmedLink,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      setItems(prev => prev.map(d => d.id === item.id ? {
+        ...d,
+        designStatus: "design_done",
+        designCompletedAt: new Date().toISOString(),
+        ...(trimmedLink ? { designLink: trimmedLink } : {}),
+      } : d));
+      setCompleteModalItem(null);
+      onToast?.("success", "Slides marked as done! The preacher has been notified 🎉");
+    } catch {
+      onToast?.("error", "Could not mark as done. Please try again.");
+    }
+    setCompletingId(null);
+  };
+
+  const submitEditLink = async () => {
+    if (!editingLinkItem) return;
+    const trimmedLink = editingLinkValue.trim();
+    setSavingLink(true);
+    try {
+      const res = await fetch(`/api/preaching-drafts/${editingLinkItem.id}/design-link`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ designLink: trimmedLink }),
+      });
+      if (!res.ok) throw new Error();
+      setItems(prev => prev.map(d => d.id === editingLinkItem.id ? { ...d, designLink: trimmedLink } : d));
+      setEditingLinkItem(null);
+      onToast?.("success", trimmedLink ? "Design link saved!" : "Design link removed.");
+    } catch {
+      onToast?.("error", "Failed to save design link.");
+    }
+    setSavingLink(false);
+  };
+
+  const activeItems = items.filter(d => !d.deletedAt);
+  const trashedItems = items.filter(d => !!d.deletedAt);
+  const displayedItems = showTrash ? trashedItems : activeItems;
 
   const isMyDesign = (item: SermonDraft) =>
     item.designStatus === "in_design" && item.designerId === currentUserId;
@@ -493,13 +552,17 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
           <div>
             <h1 className="text-[18px] font-extrabold text-white tracking-tight">Design Requests</h1>
             <p className="text-[11px] text-white/35 font-medium">
-              {loading ? "Loading…" : `${items.length} submitted sermon${items.length !== 1 ? "s" : ""}`}
+              {loading
+                ? "Loading…"
+                : showTrash
+                  ? `Trash • ${trashedItems.length} deleted item${trashedItems.length !== 1 ? "s" : ""} (auto-purged after 7d)`
+                  : `${activeItems.length} submitted sermon${activeItems.length !== 1 ? "s" : ""}`}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {/* View mode toggle */}
-          <div className="flex items-center rounded-xl overflow-hidden border border-white/[0.08]" style={{ background: "rgba(255,255,255,0.03)" }}>
+          {/* View mode toggle — extra right margin for clean separation */}
+          <div className="flex items-center rounded-xl overflow-hidden border border-white/[0.08] mr-2.5" style={{ background: "rgba(255,255,255,0.03)" }}>
             {(["list", "grid2"] as const).map((m, i) => {
               const icons = [<LayoutList size={15} />, <LayoutGrid size={15} />];
               const titles = ["List view", "2-column grid"];
@@ -516,6 +579,23 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
               );
             })}
           </div>
+          {/* Trash / Deleted Items toggle */}
+          <button
+            onClick={() => { setShowTrash(t => !t); setSelectedIds(new Set()); }}
+            title={showTrash ? "Back to Design Requests" : `Deleted Items (${trashedItems.length})`}
+            className={`relative flex items-center justify-center rounded-full w-9 h-9 border transition-all active:scale-95 ${
+              showTrash
+                ? "bg-red-500/20 border-red-400/40 text-red-300"
+                : "bg-white/5 border-white/10 text-white/50 hover:text-white/80"
+            }`}
+          >
+            <Trash2 size={15} />
+            {trashedItems.length > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
+                {trashedItems.length}
+              </span>
+            )}
+          </button>
           {/* Info button */}
           <button
             onClick={() => { setInfoOpen(true); if (infoGlowing) { localStorage.setItem("wf_design_requests_info_seen", "1"); setInfoGlowing(false); } }}
@@ -585,14 +665,18 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
         )}
 
         {/* Empty state */}
-        {!loading && items.length === 0 && (
+        {!loading && displayedItems.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 px-4">
             <div className="flex items-center justify-center rounded-3xl mb-4 w-16 h-16 bg-violet-500/[0.08] border border-violet-400/15">
-              <InboxIcon size={28} className="text-violet-400/40" />
+              {showTrash ? <Trash2 size={28} className="text-white/25" /> : <InboxIcon size={28} className="text-violet-400/40" />}
             </div>
-            <p className="font-bold text-center text-[15px] text-white/30">No design requests yet</p>
+            <p className="font-bold text-center text-[15px] text-white/30">
+              {showTrash ? "Trash is empty" : "No design requests yet"}
+            </p>
             <p className="text-center mt-1 text-[12px] text-white/15">
-              When a preacher submits a sermon draft,<br />it will appear here for your review.
+              {showTrash
+                ? "Deleted requests and items 15+ days old appear here for 7 days before permanent removal."
+                : <>When a preacher submits a sermon draft,<br />it will appear here for your review.</>}
             </p>
           </div>
         )}
@@ -601,7 +685,7 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
         <div className={`grid gap-3 items-start ${
           viewMode === "list" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"
         }`}>
-        {!loading && items.map(item => {
+        {!loading && displayedItems.map(item => {
           const isSelected = selectedIds.has(item.id);
           const isExpanded = expandedId === item.id;
           const scriptureText = item.scriptures?.[0]?.text || item.mainVerse || "";
@@ -749,7 +833,7 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
                         : <Clock size={20} className="text-white/30" />
                     }
                   </div>
-                  {/* Status text */}
+                  {/* Status text + clickable design link (no underline) */}
                   <div className="flex-1 min-w-0">
                     <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-1">Design Status</p>
                     <p className="text-sm font-bold text-white leading-none">
@@ -760,6 +844,43 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
                           : "Awaiting Designer"
                       }
                     </p>
+                    {item.designLink && (
+                      <div className="flex items-center gap-2 mt-2 flex-wrap">
+                        <a
+                          href={item.designLink.startsWith("http") ? item.designLink : `https://${item.designLink}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ textDecoration: "none" }}
+                          className="no-underline inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-semibold transition-all"
+                        >
+                          <ExternalLink size={12} />
+                          <span>Open Design Link</span>
+                        </a>
+                        {isDone && (isAdmin || item.designerId === currentUserId) && !showTrash && (
+                          <button
+                            type="button"
+                            onClick={() => { setEditingLinkItem(item); setEditingLinkValue(item.designLink || ""); }}
+                            className="text-[11px] text-white/40 hover:text-white/80 font-medium"
+                          >
+                            Edit link
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {!item.designLink && isDone && (isAdmin || item.designerId === currentUserId) && !showTrash && (
+                      <button
+                        type="button"
+                        onClick={() => { setEditingLinkItem(item); setEditingLinkValue(""); }}
+                        className="inline-flex items-center gap-1 mt-2 text-[11px] font-semibold text-violet-300 hover:text-violet-200"
+                      >
+                        <Link2 size={11} /> Add Canva / Design Link
+                      </button>
+                    )}
+                    {showTrash && item.deletedAt && (
+                      <p className="text-[11px] text-red-300/70 mt-1.5 font-medium">
+                        Deletes forever in {Math.max(1, 7 - Math.floor((Date.now() - new Date(item.deletedAt).getTime()) / 86400000))}d
+                      </p>
+                    )}
                   </div>
                   {/* Copy button — lives here, contextually relevant */}
                   <button
@@ -807,7 +928,24 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
                 </div>
 
 
-                {/* Right: Primary action */}
+                {/* Right: Primary action (or Restore / Delete Forever in Trash view) */}
+                {showTrash ? (
+                  <>
+                    <button
+                      onClick={() => handleRestore(item)}
+                      className="flex items-center gap-1.5 px-3.5 py-3 shrink-0 border-l border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-bold transition-all"
+                    >
+                      <RotateCcw size={14} /> Restore
+                    </button>
+                    <button
+                      onClick={() => openDeleteModal([item.id], false)}
+                      className="flex items-center gap-1.5 px-3.5 py-3 shrink-0 border-l border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 text-xs font-bold transition-all"
+                    >
+                      <Trash2 size={14} /> Purge
+                    </button>
+                  </>
+                ) : (
+                  <>
                 {isPending && (
                   <button
                     onClick={() => handleClaim(item)}
@@ -862,6 +1000,8 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
                   >
                     {recallingId === item.id ? <Loader2 size={14} className="animate-spin text-amber-400/60" /> : <CornerUpLeft size={14} className="text-amber-400/60" />}
                   </button>
+                )}
+                  </>
                 )}
               </div>
 
@@ -1049,6 +1189,105 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
                 {deleteLoading ? "Deleting…" : deleteModal.isBulk ? `Delete ${deleteModal.ids.length}` : "Delete"}
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* ── Mark as Done Modal (with optional Canva / Design Link) ── */}
+    {completeModalItem && (
+      <div
+        className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
+        style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
+        onClick={() => !completingId && setCompleteModalItem(null)}
+      >
+        <div
+          className="w-full max-w-md rounded-2xl overflow-hidden p-5 space-y-4"
+          style={{ background: "var(--wf-bg3)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 24px 64px rgba(0,0,0,0.8)" }}
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-emerald-500/15 border border-emerald-500/30">
+              <CheckCheck size={18} className="text-emerald-400" />
+            </div>
+            <div>
+              <p className="font-bold text-white text-sm">Mark Slides as Done</p>
+              <p className="text-xs text-white/55 mt-1">
+                Confirm slides for &ldquo;{completeModalItem.title || "this sermon"}&rdquo; are ready. The preacher will be notified.
+              </p>
+            </div>
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-white/50 uppercase tracking-wider mb-1.5">
+              Design Link (Optional — e.g. Canva link)
+            </label>
+            <input
+              type="url"
+              value={completeLinkInput}
+              onChange={e => setCompleteLinkInput(e.target.value)}
+              placeholder="https://www.canva.com/design/..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder-white/25 focus:outline-none focus:border-emerald-400/60"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setCompleteModalItem(null)}
+              disabled={!!completingId}
+              className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-white/[0.06] border border-white/10 text-white/60"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={submitComplete}
+              disabled={!!completingId}
+              className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              {completingId ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={14} />}
+              Slides are Done!
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* ── Edit Design Link Modal ── */}
+    {editingLinkItem && (
+      <div
+        className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
+        style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
+        onClick={() => !savingLink && setEditingLinkItem(null)}
+      >
+        <div
+          className="w-full max-w-md rounded-2xl overflow-hidden p-5 space-y-4"
+          style={{ background: "var(--wf-bg3)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 24px 64px rgba(0,0,0,0.8)" }}
+          onClick={e => e.stopPropagation()}
+        >
+          <p className="font-bold text-white text-sm flex items-center gap-2">
+            <Link2 size={16} className="text-violet-400" /> Attach Design Link
+          </p>
+          <input
+            type="url"
+            value={editingLinkValue}
+            onChange={e => setEditingLinkValue(e.target.value)}
+            placeholder="https://www.canva.com/design/..."
+            className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder-white/25 focus:outline-none focus:border-violet-400/60"
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={() => setEditingLinkItem(null)}
+              disabled={savingLink}
+              className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-white/[0.06] border border-white/10 text-white/60"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={submitEditLink}
+              disabled={savingLink}
+              className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              {savingLink ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              Save Link
+            </button>
           </div>
         </div>
       </div>

@@ -3789,11 +3789,20 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
         } catch (e) { return json(500, { error: "Failed to update draft" }); }
     }
 
-    // DELETE /preaching-drafts/:id
+    // DELETE /preaching-drafts/:id — soft-delete to Trash (or permanent if ?permanent=true)
     if (preachingDraftMatch && method === "DELETE") {
         const draftId = preachingDraftMatch[1];
+        const permanent = event.queryStringParameters?.permanent === "true" || event.queryStringParameters?.permanent === "1";
         try {
-            await firestore.collection("preachingDrafts").doc(draftId).delete();
+            const ref = firestore.collection("preachingDrafts").doc(draftId);
+            if (permanent) {
+                await ref.delete();
+            } else {
+                await ref.update({
+                    deletedAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                });
+            }
             return json(200, { ok: true });
         } catch (e) { return json(500, { error: "Failed to delete draft" }); }
     }
@@ -3913,8 +3922,8 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
     if (preachingCompleteMatch && method === "PATCH") {
         const draftId = preachingCompleteMatch[1];
         try {
-            const { designerId, designerName, designerPhoto = "" } = body as {
-                designerId: string; designerName: string; designerPhoto?: string;
+            const { designerId, designerName, designerPhoto = "", designLink = "" } = body as {
+                designerId: string; designerName: string; designerPhoto?: string; designLink?: string;
             };
             const ref = firestore.collection("preachingDrafts").doc(draftId);
             const snap = await ref.get();
@@ -3924,11 +3933,15 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
             if (data.designerId && data.designerId !== designerId) {
                 return json(403, { error: "Only the assigned designer can mark this as done" });
             }
-            await ref.update({
+            const updateData: Record<string, any> = {
                 designStatus: "design_done",
                 designCompletedAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
-            });
+            };
+            if (typeof designLink === "string" && designLink.trim()) {
+                updateData.designLink = designLink.trim();
+            }
+            await ref.update(updateData);
             // Notify the preacher via in-app + FCM
             if (data.authorId) {
                 writeNotif(firestore, {
@@ -3950,14 +3963,112 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
         }
     }
 
-    // GET /preaching-drafts/submitted — all submitted drafts (Audio/Tech + Admin)
+    // PATCH /preaching-drafts/:id/design-link — attach or update clickable design link
+    const preachingDesignLinkMatch = rawPath.match(/^\/preaching-drafts\/([^/]+)\/design-link$/);
+    if (preachingDesignLinkMatch && method === "PATCH") {
+        const draftId = preachingDesignLinkMatch[1];
+        const designLink = String((body as any)?.designLink || "").trim();
+        try {
+            await firestore.collection("preachingDrafts").doc(draftId).update({
+                designLink,
+                updatedAt: new Date().toISOString(),
+            });
+            return json(200, { ok: true, designLink });
+        } catch (e: any) {
+            return json(500, { error: "Failed to save design link" });
+        }
+    }
+
+    // PATCH /preaching-drafts/:id/restore — restore trashed submission
+    const preachingRestoreMatch = rawPath.match(/^\/preaching-drafts\/([^/]+)\/restore$/);
+    if (preachingRestoreMatch && method === "PATCH") {
+        const draftId = preachingRestoreMatch[1];
+        try {
+            await firestore.collection("preachingDrafts").doc(draftId).update({
+                deletedAt: admin.firestore.FieldValue.delete(),
+                updatedAt: new Date().toISOString(),
+            });
+            return json(200, { ok: true });
+        } catch (e: any) {
+            return json(500, { error: "Failed to restore" });
+        }
+    }
+
+    // GET /preaching-drafts/submitted — all submitted drafts (Audio/Tech + Admin) with lifecycle rules
     if (rawPath === "/preaching-drafts/submitted" && method === "GET") {
+        const includeTrashed = event.queryStringParameters?.includeTrashed === "1" || event.queryStringParameters?.includeTrashed === "true";
         try {
             const snap = await firestore.collection("preachingDrafts")
                 .where("status", "==", "submitted")
-                .limit(100)
+                .limit(200)
                 .get();
-            const docs = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+            const nowMs = Date.now();
+            const nowIso = new Date(nowMs).toISOString();
+            const DAY_MS = 24 * 60 * 60 * 1000;
+            const batch = firestore.batch();
+            let batchOps = 0;
+
+            const docs: any[] = [];
+            for (const d of snap.docs) {
+                const data = d.data() as Record<string, any>;
+                const ref = firestore.collection("preachingDrafts").doc(d.id);
+
+                if (data.deletedAt) {
+                    const deletedMs = new Date(data.deletedAt).getTime();
+                    if (!isNaN(deletedMs) && nowMs - deletedMs >= 7 * DAY_MS) {
+                        batch.delete(ref);
+                        batchOps++;
+                        continue;
+                    }
+                    if (includeTrashed) docs.push({ id: d.id, ...data });
+                    continue;
+                }
+
+                const refDateStr = data.submittedAt || data.createdAt || data.updatedAt;
+                const refMs = refDateStr ? new Date(refDateStr).getTime() : NaN;
+                const ageMs = !isNaN(refMs) ? nowMs - refMs : 0;
+
+                if (ageMs >= 15 * DAY_MS) {
+                    const updated = {
+                        ...data,
+                        designStatus: data.designStatus || "design_done",
+                        deletedAt: nowIso,
+                        updatedAt: nowIso,
+                    };
+                    batch.update(ref, {
+                        designStatus: updated.designStatus,
+                        deletedAt: nowIso,
+                        updatedAt: nowIso,
+                    });
+                    batchOps++;
+                    if (includeTrashed) docs.push({ id: d.id, ...updated });
+                    continue;
+                }
+
+                if (ageMs >= 7 * DAY_MS && data.designStatus !== "design_done") {
+                    const updated = {
+                        ...data,
+                        designStatus: "design_done",
+                        designCompletedAt: data.designCompletedAt || nowIso,
+                        updatedAt: nowIso,
+                    };
+                    batch.update(ref, {
+                        designStatus: "design_done",
+                        designCompletedAt: updated.designCompletedAt,
+                        updatedAt: nowIso,
+                    });
+                    batchOps++;
+                    docs.push({ id: d.id, ...updated });
+                    continue;
+                }
+
+                docs.push({ id: d.id, ...data });
+            }
+
+            if (batchOps > 0) {
+                await batch.commit().catch(() => {});
+            }
+
             docs.sort((a, b) => (b.submittedAt ?? b.updatedAt ?? "").localeCompare(a.submittedAt ?? a.updatedAt ?? ""));
             return json(200, docs);
         } catch (e: any) {
@@ -3965,13 +4076,18 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
         }
     }
 
-    // DELETE /preaching-drafts (bulk) — body: { ids: string[] }
+    // DELETE /preaching-drafts (bulk) — body: { ids: string[], permanent?: boolean }
     if (rawPath === "/preaching-drafts" && method === "DELETE") {
-        const { ids } = body as { ids?: string[] };
+        const { ids, permanent } = body as { ids?: string[]; permanent?: boolean };
         if (!ids || !Array.isArray(ids) || ids.length === 0) return json(400, { error: "ids array required" });
         try {
             const batch = firestore.batch();
-            ids.forEach(id => batch.delete(firestore.collection("preachingDrafts").doc(id)));
+            const nowIso = new Date().toISOString();
+            ids.forEach(id => {
+                const ref = firestore.collection("preachingDrafts").doc(id);
+                if (permanent) batch.delete(ref);
+                else batch.update(ref, { deletedAt: nowIso, updatedAt: nowIso });
+            });
             await batch.commit();
             return json(200, { ok: true, deleted: ids.length });
         } catch (e: any) {
