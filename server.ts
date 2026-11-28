@@ -113,15 +113,15 @@ function getDb() {
   return db;
 }
 
-// Global 30-second timeout middleware — every API route must respond within 30s
-// (30s allows for slow Firebase connections, e.g. mobile hotspot)
+// Global timeout middleware — 90s for AI OCR routes, 30s for standard API routes
 app.use('/api', (req, res, next) => {
+  const timeoutMs = req.path.startsWith('/ocr') ? 90000 : 30000;
   const timeout = setTimeout(() => {
     if (!res.headersSent) {
-      console.error(`[TIMEOUT] ${req.method} ${req.path} timed out after 30s`);
+      console.error(`[TIMEOUT] ${req.method} ${req.path} timed out after ${timeoutMs / 1000}s`);
       res.status(503).json({ error: 'Service temporarily unavailable. Please try again.' });
     }
-  }, 30000);
+  }, timeoutMs);
   res.on('finish', () => clearTimeout(timeout));
   res.on('close', () => clearTimeout(timeout));
   next();
@@ -1446,7 +1446,7 @@ Rules:
 - Write for a non-technical worship team member`;
 
     const aiRes = await ai.models.generateContent({
-      model: "gemini-1.5-flash",
+      model: "gemini-3.8-flash",
       contents: [{ role: "user", parts: [{ text: prompt }] }],
     });
 
@@ -2870,22 +2870,49 @@ app.post("/api/ocr", async (req, res) => {
 
     const musicPrompt = `You are a precise music document transcriber. Transcribe ALL visible text from this image EXACTLY as it appears, preserving:\n- Every section label (e.g. "Verse:", "Chorus:", "Bridge:", "Pre Chorus:", etc.)\n- Every tag or annotation (e.g. "//JOYFUL", "(3x)", "(Jesus...)")\n- Every song title or header at the top\n- Every chord or lyric line, in the correct order\n- Empty lines between sections for spacing\n\nRules:\n- Do NOT skip any line of text you can see.\n- Do NOT add, invent, or summarize anything.\n- Do NOT use Markdown formatting (no **, no ##, no bullets).\n- Output ONLY the plain text transcription, nothing else.`;
 
-    const schedulePrompt = `You are a precise worship schedule analyzer. Analyze this image showing a monthly schedule of Worship Leaders and Backup Singers for Sunday services.
-Extract every scheduled date entry listed in the image.
+    const schedulePrompt = `You are a precise church ministry schedule analyzer. Analyze this image showing a church ministry roster or wall schedule (either a Sunday Ministry Schedule table, a Mid-week Ministry Schedule table, or a Worship Leaders & Backup Singers schedule).
 
-For each Sunday entry in the image:
-1. Identify the Month and Year (e.g. "August 2026", "September 2026"). If year is missing, assume current/upcoming year (2026).
-2. Identify the day of the month number (e.g. 2, 9, 16, 23, 30). Formulate the ISO date "YYYY-MM-DD" (e.g. "2026-08-02").
-3. Identify the Worship Leader name (the primary bold name, e.g. "PATRICIA", "YEN", "GWEN"). Capitalize properly (e.g. "Patricia").
-4. Identify the Backup Singers (names listed after the leader, e.g. "Jek and Gwen" -> ["Jek", "Gwen"]).
+Extract EVERY scheduled cell/entry across ALL dates and ALL ministry rows visible in the image.
 
-Return ONLY a valid JSON array of objects with NO markdown formatting, NO backticks, NO surrounding text:
+Allowed "category" values:
+- "worship_leader" (Worship Leaders & Backup Singers)
+- "preacher" (PREACHER row)
+- "reminder" (REMINDER row)
+- "ushers" (USHERS row — multiple names)
+- "childrens_teachers" (CHILDREN'S MINISTRY TEACHERS row — multiple names)
+- "childrens_food_prep" (CHILDREN'S MINISTRY FOOD PREP row — multiple names)
+- "youth_facilitator" (YOUTH FELLOWSHIP FACILITATOR row)
+- "discipleship_teacher" (DISCIPLESHIP TEACHER row)
+- "prayer_leader" (PRAYER LEADER row — Mid-week)
+- "cleaners" (CLEANERS row — group name like Mothers, Fathers, Gentlemen, Young Gentlemen, Young Ladies, Ladies)
+- "dishwashers" (DISHWASHERS row — group name like Ladies, Mothers, Fathers, Gentlemen, Young Gentlemen, Young Ladies)
+
+Rules:
+1. Detect whether the schedule is "sunday" or "midweek" from the title ("SUNDAY" vs "MID-WEEK") or day of week, and set "preacherServiceType" to "sunday" or "midweek".
+2. Identify Month and Year (e.g. "November 2026", "December 2026"). If year is missing, assume 2026. Formulate ISO date "YYYY-MM-DD" (e.g. "2026-11-01").
+3. For single-person or fellowship-group rows, set "worshipLeader" to the properly capitalized name/group and "assignedMembers" to []. Whenever you see "Mheljun", "Meljun", "Meljhun", or "Mhel jun", always output "Jay".
+4. For multi-person rows (ushers, childrens_teachers, childrens_food_prep), put all names in "assignedMembers" (e.g. ["Joy", "Anthony", "Verlie", "Bernie", "Mila"]) AND join them with ", " in "worshipLeader".
+5. For worship_leader rows, put the leader in "worshipLeader" and backups in "backupSingers".
+
+Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra text:
 [
   {
-    "date": "2026-08-02",
-    "month": "August 2026",
-    "worshipLeader": "Patricia",
-    "backupSingers": ["Jek", "Gwen"]
+    "date": "2026-11-01",
+    "month": "November 2026",
+    "category": "preacher",
+    "preacherServiceType": "sunday",
+    "worshipLeader": "Pastor",
+    "assignedMembers": [],
+    "backupSingers": []
+  },
+  {
+    "date": "2026-11-01",
+    "month": "November 2026",
+    "category": "ushers",
+    "preacherServiceType": "sunday",
+    "worshipLeader": "Joy, Anthony, Verlie, Bernie, Mila",
+    "assignedMembers": ["Joy", "Anthony", "Verlie", "Bernie", "Mila"],
+    "backupSingers": []
   }
 ]`;
 
@@ -2894,18 +2921,43 @@ Return ONLY a valid JSON array of objects with NO markdown formatting, NO backti
     if (type === "worship_leader_schedule") prompt = schedulePrompt;
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { inlineData: { data: base64Data, mimeType } },
-            { text: prompt },
+    const modelsToTry = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
+    let response: any = null;
+    let lastErr: any = null;
+
+    for (const modelName of modelsToTry) {
+      try {
+        response = await ai.models.generateContent({
+          model: modelName,
+          ...(type === "worship_leader_schedule"
+            ? { config: { responseMimeType: "application/json" } }
+            : {}),
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { inlineData: { data: base64Data, mimeType } },
+                { text: prompt },
+              ],
+            },
           ],
-        },
-      ],
-    });
+        });
+        break;
+      } catch (err: any) {
+        lastErr = err;
+        const msg = String(err?.message || err);
+        const isTransient =
+          msg.includes("503") ||
+          msg.includes("UNAVAILABLE") ||
+          msg.includes("high demand") ||
+          msg.includes("429") ||
+          msg.includes("404") ||
+          msg.includes("NOT_FOUND");
+        console.warn(`[OCR] Model ${modelName} failed (${isTransient ? "retrying fallback" : "fatal"}):`, msg.slice(0, 120));
+        if (!isTransient) throw err;
+      }
+    }
+    if (!response) throw lastErr || new Error("All AI OCR models are currently busy. Please try again.");
 
     // In @google/genai v1.x, response.text throws when candidates are empty or
     // content is safety-filtered. Safely extract from candidates with a fallback.
@@ -2940,6 +2992,11 @@ Return ONLY a valid JSON array of objects with NO markdown formatting, NO backti
     const msg: string = error?.message ?? "";
     if (msg.includes("quota") || msg.includes("RESOURCE_EXHAUSTED")) {
       return res.status(429).json({ error: "AI quota exceeded. Please try again later." });
+    }
+    if (msg.includes("PERMISSION_DENIED") || msg.includes("ACCESS_DENIED") || msg.includes("403")) {
+      return res.status(403).json({
+        error: "Gemini API key permission denied (403). Please update GEMINI_API_KEY in your .env file with an active Google AI Studio key.",
+      });
     }
     if (msg.includes("API key") || msg.includes("INVALID_ARGUMENT")) {
       return res.status(500).json({ error: "OCR service configuration error. Contact the administrator." });
@@ -4041,7 +4098,7 @@ app.post("/api/ocr-preaching", async (req, res) => {
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.8-flash",
       contents: [{
         role: "user",
         parts: [

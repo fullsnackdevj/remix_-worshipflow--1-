@@ -79,27 +79,43 @@ export interface Schedule {
   lineupAcks?: { userId: string; userName: string; photo?: string }[];
 }
 
-export type MinistryScheduleCategory = "worship_leader" | "preacher" | "youth_facilitator";
+export type MinistryScheduleCategory =
+  | "worship_leader"
+  | "preacher"
+  | "youth_facilitator"
+  | "reminder"
+  | "ushers"
+  | "childrens_teachers"
+  | "childrens_food_prep"
+  | "discipleship_teacher"
+  | "prayer_leader"
+  | "cleaners"
+  | "dishwashers";
+
 export type PreacherServiceType = "sunday" | "midweek";
 
 export interface WorshipLeaderScheduleItem {
   id: string;
   date: string; // YYYY-MM-DD
-  month: string; // e.g. "August 2026"
+  month: string; // e.g. "November 2026"
   category?: MinistryScheduleCategory; // defaults to "worship_leader"
-  preacherServiceType?: PreacherServiceType; // "sunday" | "midweek" if category === "preacher"
-  
-  // Primary assigned member name/info
-  worshipLeader: string; // Used as primary assigned person name for worship_leader, preacher, or facilitator
+  preacherServiceType?: PreacherServiceType; // "sunday" | "midweek" for Sunday vs Mid-week schedules
+
+  // Primary assigned member name, fellowship group (Cleaners/Dishwashers), or comma-joined team summary
+  worshipLeader: string;
   worshipLeaderId?: string;
   worshipLeaderPhoto?: string;
+
+  // Multi-person team assignments (Ushers, Children's Ministry Teachers, Food Prep)
+  assignedMembers?: string[];
 
   // Specific role fields
   backupSingers: string[];
   backupSingerIds?: string[];
-  isGuestSpeaker?: boolean; // True if this is a guest speaker (not a member)
+  isGuestSpeaker?: boolean; // True if this is a guest speaker / custom name (not a member)
   sermonTitle?: string; // For Preacher role
   topicSharing?: string; // For Youth Facilitator role
+  fromCalendar?: boolean; // True if auto-pulled from main Service Calendar (allSchedules)
 
   completed?: boolean;
   notes?: string;

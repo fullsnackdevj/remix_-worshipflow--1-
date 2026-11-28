@@ -12,9 +12,10 @@ import {
     Bug, Lightbulb, CheckCircle2, AlertCircle, Shield, Bell, UserCheck,
     AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3,
     TrendingUp, ArrowUpRight, Star, Mic2, BookOpen, Radio, ListMusic, Headphones, ListTodo,
-    Crown, ClipboardCheck, Music2, User, Flame, Copy, Check,
+    Crown, ClipboardCheck, Music2, User, Flame, Copy, Check, Utensils,
+    GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle,
 } from "lucide-react";
-import { formatMinistryScheduleForClipboard, copyTextToClipboard } from "./utils/rosterUtils";
+import { formatMinistryScheduleForClipboard, copyTextToClipboard, getRoleLabel } from "./utils/rosterUtils";
 
 // Member, ScheduleMember, Schedule are imported from ./types
 interface Song { id: string; title: string; artist: string; created_at?: string; }
@@ -577,7 +578,7 @@ function TopListenersCard({ currentUserId }: { currentUserId: string }) {
 }
 
 // ── Ministry Schedule Dashboard Card ──────────────────────────────────────────
-function MinistryScheduleCard({ onNavigate }: { onNavigate: (view: string) => void }) {
+function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: string) => void; schedules: Schedule[] }) {
     const [items, setItems] = useState<WorshipLeaderScheduleItem[]>([]);
     const [copied, setCopied] = useState(false);
 
@@ -600,12 +601,38 @@ function MinistryScheduleCard({ onNavigate }: { onNavigate: (view: string) => vo
     }, []);
 
     const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-    const upcoming = items.filter(it => it.date >= todayStr).sort((a, b) => a.date.localeCompare(b.date));
 
-    const nextWL = upcoming.find(it => (it.category || "worship_leader") === "worship_leader");
-    const nextSundayPreacher = upcoming.find(it => it.category === "preacher" && (it.preacherServiceType || "sunday") === "sunday");
-    const nextMidweekPreacher = upcoming.find(it => it.category === "preacher" && it.preacherServiceType === "midweek");
-    const nextYouthFacilitator = upcoming.find(it => it.category === "youth_facilitator");
+    // Merge live Worship Leaders from the main Service Calendar (`schedules`) with Firestore ministry items
+    const mergedUpcoming = useMemo(() => {
+        const calWLItems: WorshipLeaderScheduleItem[] = [];
+        const calDates = new Set<string>();
+
+        (schedules || []).forEach((ev) => {
+            if (!ev.date || ev.date < todayStr || !ev.worshipLeader?.name?.trim()) return;
+            const dObj = new Date(ev.date + "T00:00:00");
+            if (isNaN(dObj.getTime())) return;
+            const isMidweek = ev.serviceType === "midweek" || dObj.getDay() === 3;
+            calDates.add(ev.date);
+            calWLItems.push({
+                id: `cal_wl_${ev.id}`,
+                date: ev.date,
+                month: dObj.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+                category: "worship_leader",
+                preacherServiceType: isMidweek ? "midweek" : "sunday",
+                worshipLeader: ev.worshipLeader.name.trim(),
+                backupSingers: (ev.backupSingers || []).map(b => b.name).filter(Boolean),
+                fromCalendar: true,
+            });
+        });
+
+        const manualFiltered = items.filter((it) => {
+            if (it.date < todayStr) return false;
+            if ((it.category || "worship_leader") === "worship_leader" && calDates.has(it.date)) return false;
+            return true;
+        });
+
+        return [...calWLItems, ...manualFiltered].sort((a, b) => a.date.localeCompare(b.date));
+    }, [items, schedules, todayStr]);
 
     const formatDateBadge = (dateStr?: string) => {
         if (!dateStr) return "";
@@ -617,50 +644,68 @@ function MinistryScheduleCard({ onNavigate }: { onNavigate: (view: string) => vo
         }
     };
 
-    const roles = [
-        {
-            key: "wl",
-            label: "Worship Leader",
-            icon: <Users size={12} className="text-violet-600 dark:text-violet-400 shrink-0" />,
-            badgeBg: "bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300",
-            item: nextWL,
-        },
-        {
-            key: "sunday_preacher",
-            label: "Sunday Preacher",
-            icon: <BookOpen size={12} className="text-amber-600 dark:text-amber-400 shrink-0" />,
-            badgeBg: "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300",
-            item: nextSundayPreacher,
-        },
-        {
-            key: "midweek_preacher",
-            label: "Mid-week Preacher",
-            icon: <BookOpen size={12} className="text-blue-600 dark:text-blue-400 shrink-0" />,
-            badgeBg: "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300",
-            item: nextMidweekPreacher,
-        },
-        {
-            key: "youth_facilitator",
-            label: "Youth Facilitator",
-            icon: <Flame size={12} className="text-pink-600 dark:text-pink-400 shrink-0" />,
-            badgeBg: "bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300",
-            item: nextYouthFacilitator,
-        },
-    ];
+    const getBadgeStyle = (it: WorshipLeaderScheduleItem) => {
+        const cat = it.category || "worship_leader";
+        const isMidweek = it.preacherServiceType === "midweek" || cat === "prayer_leader";
+        switch (cat) {
+            case "worship_leader":
+                return { icon: <Users size={12} className="text-violet-600 dark:text-violet-400 shrink-0" />, badgeBg: "bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300" };
+            case "preacher":
+                return {
+                    icon: <BookOpen size={12} className={isMidweek ? "text-blue-600 dark:text-blue-400 shrink-0" : "text-amber-600 dark:text-amber-400 shrink-0"} />,
+                    badgeBg: isMidweek ? "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300" : "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300",
+                };
+            case "reminder":
+                return { icon: <Bell size={12} className="text-sky-600 dark:text-sky-400 shrink-0" />, badgeBg: "bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300" };
+            case "ushers":
+                return { icon: <UserCheck size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />, badgeBg: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" };
+            case "childrens_teachers":
+                return { icon: <GraduationCap size={12} className="text-orange-600 dark:text-orange-400 shrink-0" />, badgeBg: "bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300" };
+            case "childrens_food_prep":
+                return { icon: <Utensils size={12} className="text-lime-600 dark:text-lime-400 shrink-0" />, badgeBg: "bg-lime-100 dark:bg-lime-900/40 text-lime-700 dark:text-lime-300" };
+            case "youth_facilitator":
+                return { icon: <Flame size={12} className="text-pink-600 dark:text-pink-400 shrink-0" />, badgeBg: "bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300" };
+            case "discipleship_teacher":
+                return { icon: <HeartHandshake size={12} className="text-indigo-600 dark:text-indigo-400 shrink-0" />, badgeBg: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300" };
+            case "prayer_leader":
+                return { icon: <HandHeart size={12} className="text-purple-600 dark:text-purple-400 shrink-0" />, badgeBg: "bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300" };
+            case "cleaners":
+                return { icon: <Sparkle size={12} className="text-teal-600 dark:text-teal-400 shrink-0" />, badgeBg: "bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300" };
+            case "dishwashers":
+                return { icon: <Droplets size={12} className="text-cyan-600 dark:text-cyan-400 shrink-0" />, badgeBg: "bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300" };
+            default:
+                return { icon: <Users size={12} className="text-violet-500 shrink-0" />, badgeBg: "bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300" };
+        }
+    };
 
-    // Sort roles dynamically by upcoming scheduled date ascending (unscheduled items go to bottom)
-    const sortedRoles = [...roles].sort((a, b) => {
-        const dateA = a.item?.date || "9999-99-99";
-        const dateB = b.item?.date || "9999-99-99";
-        return dateA.localeCompare(dateB);
-    });
+    // Pick next upcoming entry per unique role slot (so all active ministries appear, ordered by nearest date)
+    const nextBySlot: WorshipLeaderScheduleItem[] = [];
+    const seenSlots = new Set<string>();
+    for (const it of mergedUpcoming) {
+        const cat = it.category || "worship_leader";
+        const svc = it.preacherServiceType || "sunday";
+        const slotKey = ["preacher", "reminder", "ushers", "childrens_teachers"].includes(cat) ? `${cat}_${svc}` : cat;
+        if (!seenSlots.has(slotKey)) {
+            seenSlots.add(slotKey);
+            nextBySlot.push(it);
+        }
+    }
 
     const handleCopyRoster = async (e: React.MouseEvent) => {
         e.stopPropagation();
-        const activeItems = sortedRoles.map(r => r.item).filter((it): it is WorshipLeaderScheduleItem => Boolean(it));
-        if (activeItems.length === 0) return;
-        const text = formatMinistryScheduleForClipboard(activeItems, {
-            title: "📋 MINISTRY SCHEDULE — UPCOMING ROSTER",
+        if (mergedUpcoming.length === 0) return;
+
+        // Scope strictly to this week's upcoming Mid-week & Sunday ministries (within 7 days)
+        const todayDate = new Date(todayStr + "T00:00:00");
+        const weekEnd = new Date(todayDate);
+        weekEnd.setDate(todayDate.getDate() + 7);
+        const weekEndStr = `${weekEnd.getFullYear()}-${String(weekEnd.getMonth() + 1).padStart(2, "0")}-${String(weekEnd.getDate()).padStart(2, "0")}`;
+
+        const thisWeekItems = mergedUpcoming.filter(it => it.date >= todayStr && it.date <= weekEndStr);
+        const itemsToCopy = thisWeekItems.length > 0 ? thisWeekItems : nextBySlot;
+
+        const text = formatMinistryScheduleForClipboard(itemsToCopy, {
+            title: "📋 THIS WEEK'S MINISTRY SCHEDULE (MID-WEEK & SUNDAY)",
             shortDate: false,
         });
         const success = await copyTextToClipboard(text);
@@ -670,7 +715,7 @@ function MinistryScheduleCard({ onNavigate }: { onNavigate: (view: string) => vo
         }
     };
 
-    const hasAnySchedule = sortedRoles.some(r => !!r.item);
+    const hasAnySchedule = nextBySlot.length > 0;
 
     return (
         <Tile onClick={() => onNavigate("schedule")}>
@@ -684,7 +729,7 @@ function MinistryScheduleCard({ onNavigate }: { onNavigate: (view: string) => vo
                         <button
                             type="button"
                             onClick={handleCopyRoster}
-                            title="Copy upcoming ministry schedule with assigned roles"
+                            title="Copy this week's ministry schedule (Mid-week & Sunday)"
                             className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border active:scale-95 shadow-xs ${
                                 copied
                                     ? "bg-emerald-500 text-white border-emerald-600 shadow-emerald-500/20"
@@ -706,50 +751,53 @@ function MinistryScheduleCard({ onNavigate }: { onNavigate: (view: string) => vo
                     ) : null
                 }
             />
-            <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                {sortedRoles.map((r) => {
-                    const it = r.item;
+            <div className="p-4 space-y-2 flex-1 overflow-y-auto max-h-[300px]" style={{ scrollbarWidth: "none" }}>
+                {nextBySlot.length === 0 ? (
+                    <div className="py-8 text-center">
+                        <p className="text-xs text-gray-400 dark:text-gray-500 italic">No upcoming ministry schedules</p>
+                    </div>
+                ) : nextBySlot.map((it) => {
+                    const style = getBadgeStyle(it);
+                    const displayNames =
+                        Array.isArray(it.assignedMembers) && it.assignedMembers.length > 0
+                            ? it.assignedMembers.join(", ")
+                            : it.worshipLeader;
                     return (
                         <div
-                            key={r.key}
+                            key={it.id}
                             className="flex items-center justify-between p-2 rounded-xl bg-gray-50 dark:bg-gray-700/30 border border-gray-100 dark:border-gray-700/50 hover:border-violet-300/50 dark:hover:border-violet-600/40 transition-colors gap-2"
                         >
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-1">
-                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${r.badgeBg}`}>
-                                        {r.icon}
-                                        {r.label}
+                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${style.badgeBg}`}>
+                                        {style.icon}
+                                        {getRoleLabel(it)}
                                     </span>
-                                    {it && (
-                                        <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 shrink-0">
-                                            {formatDateBadge(it.date)}
-                                        </span>
-                                    )}
+                                    <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 shrink-0">
+                                        {formatDateBadge(it.date)}
+                                    </span>
                                 </div>
                                 <div className="mt-1 flex items-center gap-1.5 min-w-0">
-                                    {it ? (
-                                        <>
-                                            <span className="text-xs font-black text-gray-900 dark:text-white truncate">
-                                                {it.worshipLeader}
-                                            </span>
-                                            {it.isGuestSpeaker && (
-                                                <span className="px-1.5 py-0.2 bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase rounded shrink-0">
-                                                    Guest
-                                                </span>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <span className="text-xs text-gray-400 dark:text-gray-500 italic">
-                                            Not scheduled
+                                    <span className="text-xs font-black text-gray-900 dark:text-white truncate">
+                                        {displayNames}
+                                    </span>
+                                    {it.fromCalendar && (
+                                        <span className="px-1.5 py-0.2 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold rounded shrink-0">
+                                            Calendar
+                                        </span>
+                                    )}
+                                    {it.isGuestSpeaker && (
+                                        <span className="px-1.5 py-0.2 bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase rounded shrink-0">
+                                            Guest
                                         </span>
                                     )}
                                 </div>
-                                {it && r.key === "wl" && it.backupSingers && it.backupSingers.length > 0 && (
+                                {(it.category || "worship_leader") === "worship_leader" && it.backupSingers && it.backupSingers.length > 0 && (
                                     <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
                                         Backups: {it.backupSingers.join(", ")}
                                     </p>
                                 )}
-                                {it && r.key !== "wl" && (it.sermonTitle || it.topicSharing) && (
+                                {(it.sermonTitle || it.topicSharing) && (
                                     <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate italic mt-0.5">
                                         "{it.sermonTitle || it.topicSharing}"
                                     </p>
@@ -1164,7 +1212,7 @@ export default function AdminDashboard({
                 
                 {/* Mobile-only Ministry Schedule Card — comes after VotD & My Tasks, before 4 metric tiles */}
                 <div className="block lg:hidden">
-                  <MinistryScheduleCard onNavigate={onNavigate} />
+                  <MinistryScheduleCard onNavigate={onNavigate} schedules={schedules} />
                 </div>
 
                 {/* RIGHT — 2×2 metric tiles */}
@@ -1205,7 +1253,7 @@ export default function AdminDashboard({
                 {/* ── ROW 1 ─────────────────────────── */}
 
                 {/* Ministry Schedule Card (Desktop & Tablet) */}
-                <div className="hidden lg:block stagger-3"><MinistryScheduleCard onNavigate={onNavigate} /></div>
+                <div className="hidden lg:block stagger-3"><MinistryScheduleCard onNavigate={onNavigate} schedules={schedules} /></div>
 
                 {/* Top Song Lineup Listeners — height is self-managed (collapses when empty) */}
                 <div className="stagger-3"><TopListenersCard currentUserId={userId} /></div>

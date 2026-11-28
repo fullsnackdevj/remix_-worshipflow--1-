@@ -22,13 +22,33 @@ export function formatRosterDate(dateStr: string, short: boolean = false): strin
  */
 export function getRoleLabel(item: Partial<WorshipLeaderScheduleItem>): string {
   const cat = item.category || "worship_leader";
-  if (cat === "preacher") {
-    return item.preacherServiceType === "midweek" ? "Mid-week Preacher" : "Sunday Preacher";
+  const isMidweek = item.preacherServiceType === "midweek";
+  switch (cat) {
+    case "worship_leader":
+      return "Worship Leader";
+    case "preacher":
+      return isMidweek ? "Mid-week Preacher" : "Sunday Preacher";
+    case "reminder":
+      return isMidweek ? "Mid-week Reminder" : "Sunday Reminder";
+    case "ushers":
+      return isMidweek ? "Mid-week Ushers" : "Sunday Ushers";
+    case "childrens_teachers":
+      return isMidweek ? "Mid-week Children's Teachers" : "Sunday Children's Teachers";
+    case "childrens_food_prep":
+      return "Children's Ministry Food Prep";
+    case "youth_facilitator":
+      return "Youth Facilitator";
+    case "discipleship_teacher":
+      return "Discipleship Teacher";
+    case "prayer_leader":
+      return "Mid-week Prayer Leader";
+    case "cleaners":
+      return "Cleaners";
+    case "dishwashers":
+      return "Dishwashers";
+    default:
+      return "Ministry Role";
   }
-  if (cat === "youth_facilitator") {
-    return "Youth Facilitator";
-  }
-  return "Worship Leader";
 }
 
 /**
@@ -79,8 +99,11 @@ export function formatMinistryScheduleForClipboard(
 
     groupItems.forEach((it) => {
       const role = getRoleLabel(it);
-      let person = it.worshipLeader?.trim() || "Unassigned";
-      if (it.isGuestSpeaker) {
+      const teamList = Array.isArray(it.assignedMembers) && it.assignedMembers.length > 0
+        ? it.assignedMembers.filter(Boolean).join(", ")
+        : "";
+      let person = teamList || it.worshipLeader?.trim() || "Unassigned";
+      if (it.isGuestSpeaker && !teamList) {
         person += " (Guest)";
       }
 
