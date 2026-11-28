@@ -594,7 +594,9 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
             const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
             const current = fetched.filter(it => it.date >= todayStr);
             setItems(current);
-            localStorage.setItem("wf_worship_leader_schedules_cache", JSON.stringify(current));
+            try {
+                localStorage.setItem("wf_worship_leader_schedules_cache", JSON.stringify(current));
+            } catch {}
         }, (err) => {
             console.warn("Failed to listen to ministry schedule card data:", err);
         });
@@ -632,7 +634,26 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
             return true;
         });
 
-        return [...calWLItems, ...manualFiltered].sort((a, b) => a.date.localeCompare(b.date));
+        const roleOrder = [
+            "preacher",
+            "worship_leader",
+            "reminder",
+            "youth_facilitator",
+            "ushers",
+            "childrens_food_prep",
+            "childrens_teachers",
+            "discipleship_teacher",
+            "dishwashers",
+            "cleaners",
+        ];
+
+        return [...calWLItems, ...manualFiltered].sort((a, b) => {
+            const dateCmp = a.date.localeCompare(b.date);
+            if (dateCmp !== 0) return dateCmp;
+            const idxA = roleOrder.indexOf(a.category || "worship_leader");
+            const idxB = roleOrder.indexOf(b.category || "worship_leader");
+            return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+        });
     }, [items, schedules, todayStr]);
 
     const formatDateBadge = (dateStr?: string) => {
