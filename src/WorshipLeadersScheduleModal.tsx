@@ -267,6 +267,7 @@ export default function WorshipLeadersScheduleModal({
 
   // OCR Processing & Preview State
   const [isOcrProcessing, setIsOcrProcessing] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState<{ current: number; total: number } | null>(null);
   const [ocrPreviewItems, setOcrPreviewItems] = useState<Partial<WorshipLeaderScheduleItem>[] | null>(null);
   const [isSavingOcr, setIsSavingOcr] = useState(false);
 
@@ -727,123 +728,166 @@ export default function WorshipLeadersScheduleModal({
     });
   };
 
-  // ── 5. OCR / Image Schedule Import (Supports Full Sunday & Mid-week Charts) ─
-  const processImageFile = async (file: File) => {
+  // ── 5. OCR / Multi-Image Schedule Import (Supports Sunday + Mid-week Photos) ─
+  const processSingleScheduleImage = async (file: File): Promise<Partial<WorshipLeaderScheduleItem>[]> => {
+    // Resize large photos to max 1800px JPEG so OCR uploads & processes fast without timing out
+    const { base64Data, mimeType } = await new Promise<{ base64Data: string; mimeType: string }>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result as string;
+        const img = new Image();
+        img.onload = () => {
+          const MAX_DIM = 1800;
+          let { width, height } = img;
+          if (width > MAX_DIM || height > MAX_DIM) {
+            if (width >= height) {
+              height = Math.round((height * MAX_DIM) / width);
+              width = MAX_DIM;
+            } else {
+              width = Math.round((width * MAX_DIM) / height);
+              height = MAX_DIM;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve({ base64Data: dataUrl.split(",")[1], mimeType: file.type || "image/jpeg" });
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressedUrl = canvas.toDataURL("image/jpeg", 0.88);
+          resolve({ base64Data: compressedUrl.split(",")[1], mimeType: "image/jpeg" });
+        };
+        img.onerror = () => resolve({ base64Data: dataUrl.split(",")[1], mimeType: file.type || "image/png" });
+        img.src = dataUrl;
+      };
+      reader.onerror = (err) => reject(err);
+      reader.readAsDataURL(file);
+    });
+
+    const res = await fetch("/api/ocr", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        base64Data,
+        mimeType,
+        type: "worship_leader_schedule",
+      }),
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || "OCR processing failed.");
+    }
+
+    const data = await res.json();
+    const rawText: string = data.text || "";
+
+    let cleanJsonStr = rawText.trim();
+    cleanJsonStr = cleanJsonStr.replace(/^```(json)?\n?/i, "").replace(/\n?```$/i, "").trim();
+    const jsonArrayMatch = cleanJsonStr.match(/(\[\s*\{[\s\S]*\}\s*\])/m);
+    if (jsonArrayMatch) cleanJsonStr = jsonArrayMatch[1];
+
+    const parsed: any[] = JSON.parse(cleanJsonStr);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      throw new Error(`No schedule entries detected in "${file.name}".`);
+    }
+
+    const validCategories = Object.keys(MINISTRY_ROLES) as MinistryScheduleCategory[];
+
+    // Normalize aliases/nicknames on uploaded schedule screens (e.g. Mheljun / Meljun / Meljhun / Mhel jun -> Jay)
+    const normalizeRosterName = (raw: string): string => {
+      const trimmed = raw.trim();
+      if (!trimmed) return "";
+      if (/^(?:mhel\s*jh?un|mel\s*jh?un)$/i.test(trimmed)) return "Jay";
+      return trimmed.replace(/\b(?:mhel\s*jh?un|mel\s*jh?un)\b/gi, "Jay");
+    };
+
+    return parsed.map((entry, idx) => {
+      const cat: MinistryScheduleCategory = validCategories.includes(entry.category)
+        ? entry.category
+        : "worship_leader";
+      const svc: PreacherServiceType =
+        entry.preacherServiceType === "midweek" || cat === "prayer_leader" ? "midweek" : "sunday";
+      const assigned: string[] = Array.isArray(entry.assignedMembers)
+        ? entry.assignedMembers.map((n: any) => normalizeRosterName(String(n))).filter(Boolean)
+        : [];
+      const backups: string[] = Array.isArray(entry.backupSingers)
+        ? entry.backupSingers.map((n: any) => normalizeRosterName(String(n))).filter(Boolean)
+        : [];
+      const primary =
+        (entry.worshipLeader && normalizeRosterName(String(entry.worshipLeader))) ||
+        (assigned.length > 0 ? assigned.join(", ") : "");
+
+      return {
+        id: `ocr_${cat}_${entry.date || idx}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${idx}`,
+        date: entry.date || "",
+        month: entry.month || "",
+        category: cat,
+        preacherServiceType: svc,
+        worshipLeader: primary,
+        assignedMembers: assigned,
+        backupSingers: backups,
+        completed: false,
+      };
+    });
+  };
+
+  const processImageFiles = async (files: File[]) => {
+    if (!files || files.length === 0) return;
     setShowAddMenu(false);
     setIsOcrProcessing(true);
+    setOcrProgress({ current: 1, total: files.length });
 
     try {
-      // Resize large photos to max 1800px JPEG so OCR uploads & processes fast without timing out
-      const { base64Data, mimeType } = await new Promise<{ base64Data: string; mimeType: string }>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = reader.result as string;
-          const img = new Image();
-          img.onload = () => {
-            const MAX_DIM = 1800;
-            let { width, height } = img;
-            if (width > MAX_DIM || height > MAX_DIM) {
-              if (width >= height) {
-                height = Math.round((height * MAX_DIM) / width);
-                width = MAX_DIM;
-              } else {
-                width = Math.round((width * MAX_DIM) / height);
-                height = MAX_DIM;
-              }
-            }
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            if (!ctx) {
-              resolve({ base64Data: dataUrl.split(",")[1], mimeType: file.type || "image/jpeg" });
-              return;
-            }
-            ctx.drawImage(img, 0, 0, width, height);
-            const compressedUrl = canvas.toDataURL("image/jpeg", 0.88);
-            resolve({ base64Data: compressedUrl.split(",")[1], mimeType: "image/jpeg" });
-          };
-          img.onerror = () => resolve({ base64Data: dataUrl.split(",")[1], mimeType: file.type || "image/png" });
-          img.src = dataUrl;
-        };
-        reader.onerror = (err) => reject(err);
-        reader.readAsDataURL(file);
-      });
+      const combined: Partial<WorshipLeaderScheduleItem>[] = [];
+      const failedNames: string[] = [];
 
-      const res = await fetch("/api/ocr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          base64Data,
-          mimeType,
-          type: "worship_leader_schedule",
-        }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || "OCR processing failed.");
+      for (let i = 0; i < files.length; i++) {
+        setOcrProgress({ current: i + 1, total: files.length });
+        try {
+          const itemsFromFile = await processSingleScheduleImage(files[i]);
+          combined.push(...itemsFromFile);
+        } catch (err: any) {
+          console.warn(`OCR failed for ${files[i].name}:`, err);
+          failedNames.push(`${files[i].name}: ${err?.message || "Failed"}`);
+        }
       }
 
-      const data = await res.json();
-      const rawText: string = data.text || "";
-
-      let cleanJsonStr = rawText.trim();
-      cleanJsonStr = cleanJsonStr.replace(/^```(json)?\n?/i, "").replace(/\n?```$/i, "").trim();
-      const jsonArrayMatch = cleanJsonStr.match(/(\[\s*\{[\s\S]*\}\s*\])/m);
-      if (jsonArrayMatch) cleanJsonStr = jsonArrayMatch[1];
-
-      const parsed: any[] = JSON.parse(cleanJsonStr);
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        throw new Error("No schedule entries could be detected from the image.");
+      if (combined.length === 0) {
+        throw new Error(failedNames[0] || "No schedule entries could be detected from the uploaded image(s).");
       }
 
-      const validCategories = Object.keys(MINISTRY_ROLES) as MinistryScheduleCategory[];
+      // Deduplicate by date + category + serviceType while keeping latest
+      const dedupMap = new Map<string, Partial<WorshipLeaderScheduleItem>>();
+      for (const entry of combined) {
+        const key = `${entry.date}_${entry.category}_${entry.preacherServiceType}`;
+        dedupMap.set(key, entry);
+      }
+      const finalList = Array.from(dedupMap.values()).sort((a, b) =>
+        (a.date || "").localeCompare(b.date || "")
+      );
 
-      // Normalize aliases/nicknames on uploaded schedule screens (e.g. Mheljun / Meljun / Meljhun / Mhel jun -> Jay)
-      const normalizeRosterName = (raw: string): string => {
-        const trimmed = raw.trim();
-        if (!trimmed) return "";
-        if (/^(?:mhel\s*jh?un|mel\s*jh?un)$/i.test(trimmed)) return "Jay";
-        return trimmed.replace(/\b(?:mhel\s*jh?un|mel\s*jh?un)\b/gi, "Jay");
-      };
-
-      const formatted: Partial<WorshipLeaderScheduleItem>[] = parsed.map((entry, idx) => {
-        const cat: MinistryScheduleCategory = validCategories.includes(entry.category)
-          ? entry.category
-          : "worship_leader";
-        const svc: PreacherServiceType =
-          entry.preacherServiceType === "midweek" || cat === "prayer_leader" ? "midweek" : "sunday";
-        const assigned: string[] = Array.isArray(entry.assignedMembers)
-          ? entry.assignedMembers.map((n: any) => normalizeRosterName(String(n))).filter(Boolean)
-          : [];
-        const backups: string[] = Array.isArray(entry.backupSingers)
-          ? entry.backupSingers.map((n: any) => normalizeRosterName(String(n))).filter(Boolean)
-          : [];
-        const primary =
-          (entry.worshipLeader && normalizeRosterName(String(entry.worshipLeader))) ||
-          (assigned.length > 0 ? assigned.join(", ") : "");
-
-        return {
-          id: `ocr_${cat}_${entry.date || idx}_${Date.now()}_${idx}`,
-          date: entry.date || "",
-          month: entry.month || "",
-          category: cat,
-          preacherServiceType: svc,
-          worshipLeader: primary,
-          assignedMembers: assigned,
-          backupSingers: backups,
-          completed: false,
-        };
-      });
-
-      setOcrPreviewItems(formatted);
-      showToast("success", `Recognized ${formatted.length} ministry schedule entries!`);
+      setOcrPreviewItems(finalList);
+      if (failedNames.length > 0) {
+        showToast(
+          "info",
+          `Recognized ${finalList.length} entries (${failedNames.length} photo failed to scan).`
+        );
+      } else {
+        showToast(
+          "success",
+          `Recognized ${finalList.length} entries across ${files.length} photo${files.length > 1 ? "s" : ""}!`
+        );
+      }
     } catch (e: any) {
       console.error("OCR parse failure:", e);
-      showToast("error", e.message || "Failed to parse schedule image.");
+      showToast("error", e.message || "Failed to parse schedule image(s).");
     } finally {
       setIsOcrProcessing(false);
+      setOcrProgress(null);
     }
   };
 
@@ -990,9 +1034,11 @@ export default function WorshipLeadersScheduleModal({
         type="file"
         ref={fileInputRef}
         accept="image/*"
+        multiple
         className="hidden"
         onChange={(e) => {
-          if (e.target.files?.[0]) processImageFile(e.target.files[0]);
+          const files = e.target.files ? Array.from(e.target.files) : [];
+          if (files.length > 0) processImageFiles(files);
           e.target.value = "";
         }}
       />
@@ -1003,7 +1049,8 @@ export default function WorshipLeadersScheduleModal({
         capture="environment"
         className="hidden"
         onChange={(e) => {
-          if (e.target.files?.[0]) processImageFile(e.target.files[0]);
+          const files = e.target.files ? Array.from(e.target.files) : [];
+          if (files.length > 0) processImageFiles(files);
           e.target.value = "";
         }}
       />
@@ -1155,10 +1202,12 @@ export default function WorshipLeadersScheduleModal({
               <div>
                 <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
                   <Sparkles size={16} className="text-indigo-600 dark:text-indigo-400" />
-                  Scanning Ministry Schedule Image...
+                  {ocrProgress && ocrProgress.total > 1
+                    ? `Scanning Ministry Schedule Photo ${ocrProgress.current} of ${ocrProgress.total}...`
+                    : "Scanning Ministry Schedule Image..."}
                 </h4>
                 <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-0.5">
-                  Extracting Sunday / Mid-week dates and all ministry assignments from your photo.
+                  Extracting Sunday & Mid-week dates and all ministry assignments from your photo(s).
                 </p>
               </div>
             </div>
