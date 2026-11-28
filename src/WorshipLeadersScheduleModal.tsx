@@ -240,7 +240,7 @@ export default function WorshipLeadersScheduleModal({
 }: WorshipLeadersScheduleModalProps) {
   const [items, setItems] = useState<WorshipLeaderScheduleItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>("all");
+  const [selectedServiceFilter, setSelectedServiceFilter] = useState<"all" | "sunday" | "midweek">("all");
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
@@ -934,25 +934,10 @@ export default function WorshipLeadersScheduleModal({
 
   const filteredItems = mergedItems.filter((item) => {
     const cat = item.category || "worship_leader";
-    const isMidweek = item.preacherServiceType === "midweek";
+    const isMidweek = item.preacherServiceType === "midweek" || cat === "prayer_leader";
 
-    if (selectedCategoryFilter !== "all") {
-      if (selectedCategoryFilter === "preacher_sunday" && (cat !== "preacher" || isMidweek)) return false;
-      else if (selectedCategoryFilter === "preacher_midweek" && (cat !== "preacher" || !isMidweek)) return false;
-      else if (selectedCategoryFilter === "reminder_sunday" && (cat !== "reminder" || isMidweek)) return false;
-      else if (selectedCategoryFilter === "reminder_midweek" && (cat !== "reminder" || !isMidweek)) return false;
-      else if (selectedCategoryFilter === "ushers_sunday" && (cat !== "ushers" || isMidweek)) return false;
-      else if (selectedCategoryFilter === "ushers_midweek" && (cat !== "ushers" || !isMidweek)) return false;
-      else if (selectedCategoryFilter === "childrens_teachers_sunday" && (cat !== "childrens_teachers" || isMidweek)) return false;
-      else if (selectedCategoryFilter === "childrens_teachers_midweek" && (cat !== "childrens_teachers" || !isMidweek)) return false;
-      else if (
-        !selectedCategoryFilter.endsWith("_sunday") &&
-        !selectedCategoryFilter.endsWith("_midweek") &&
-        cat !== selectedCategoryFilter
-      ) {
-        return false;
-      }
-    }
+    if (selectedServiceFilter === "sunday" && isMidweek) return false;
+    if (selectedServiceFilter === "midweek" && !isMidweek) return false;
 
     if (selectedMonth !== "all" && item.month !== selectedMonth) return false;
     return true;
@@ -971,26 +956,9 @@ export default function WorshipLeadersScheduleModal({
     }
     let sub = "";
     if (selectedMonth !== "all") sub = `Month: ${selectedMonth}`;
-    if (selectedCategoryFilter !== "all") {
-      const labelMap: Record<string, string> = {
-        worship_leader: "Worship Leaders",
-        preacher_sunday: "Sunday Preachers",
-        preacher_midweek: "Mid-week Preachers",
-        reminder_sunday: "Sunday Reminders",
-        reminder_midweek: "Mid-week Reminders",
-        ushers_sunday: "Sunday Ushers",
-        ushers_midweek: "Mid-week Ushers",
-        childrens_teachers_sunday: "Sunday Children's Teachers",
-        childrens_teachers_midweek: "Mid-week Children's Teachers",
-        childrens_food_prep: "Children's Ministry Food Prep",
-        youth_facilitator: "Youth Facilitators",
-        discipleship_teacher: "Discipleship Teachers",
-        prayer_leader: "Mid-week Prayer Leaders",
-        cleaners: "Cleaners",
-        dishwashers: "Dishwashers",
-      };
-      const roleName = labelMap[selectedCategoryFilter] || selectedCategoryFilter;
-      sub = sub ? `${sub} • ${roleName}` : `Role: ${roleName}`;
+    if (selectedServiceFilter !== "all") {
+      const svcName = selectedServiceFilter === "midweek" ? "Mid-Week Service" : "Sunday Service";
+      sub = sub ? `${sub} • ${svcName}` : `Service: ${svcName}`;
     }
 
     const text = formatMinistryScheduleForClipboard(itemsToCopy, {
@@ -1009,20 +977,7 @@ export default function WorshipLeadersScheduleModal({
   };
 
   const triggerAddFromCurrentFilter = () => {
-    if (selectedCategoryFilter === "all") {
-      setShowAddMenu((prev) => !prev);
-      return;
-    }
-    if (selectedCategoryFilter === "preacher_sunday") openManualAdd("preacher", "sunday");
-    else if (selectedCategoryFilter === "preacher_midweek") openManualAdd("preacher", "midweek");
-    else if (selectedCategoryFilter === "reminder_sunday") openManualAdd("reminder", "sunday");
-    else if (selectedCategoryFilter === "reminder_midweek") openManualAdd("reminder", "midweek");
-    else if (selectedCategoryFilter === "ushers_sunday") openManualAdd("ushers", "sunday");
-    else if (selectedCategoryFilter === "ushers_midweek") openManualAdd("ushers", "midweek");
-    else if (selectedCategoryFilter === "childrens_teachers_sunday") openManualAdd("childrens_teachers", "sunday");
-    else if (selectedCategoryFilter === "childrens_teachers_midweek") openManualAdd("childrens_teachers", "midweek");
-    else if (selectedCategoryFilter === "prayer_leader") openManualAdd("prayer_leader", "midweek");
-    else openManualAdd(selectedCategoryFilter as MinistryScheduleCategory, "sunday");
+    setShowAddMenu((prev) => !prev);
   };
 
   const activeFormMeta = MINISTRY_ROLES[formCategory];
@@ -1086,12 +1041,12 @@ export default function WorshipLeadersScheduleModal({
             </button>
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 w-full sm:w-auto">
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
               onClick={() => handleCopyRoster(filteredItems)}
               disabled={filteredItems.length === 0}
               title="Copy current ministry roster to clipboard"
-              className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
                 filteredItems.length === 0
                   ? "opacity-50 cursor-not-allowed bg-gray-100 dark:bg-white/5 text-gray-400"
                   : isCopied
@@ -1113,114 +1068,53 @@ export default function WorshipLeadersScheduleModal({
             </button>
 
             {canAddRotation && (
-              <div className="relative flex-1 sm:flex-initial flex justify-end">
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={triggerAddFromCurrentFilter}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-xs font-bold transition-all shadow-md shadow-violet-500/20 shrink-0"
-                  >
-                    <Plus size={15} className="shrink-0" />
-                    <span className="whitespace-nowrap">Add Schedule</span>
-                  </button>
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    title="Import Church Board Schedule Photo"
-                    className="p-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-white/20 transition-all shrink-0"
-                  >
-                    <Upload size={15} />
-                  </button>
-                </div>
+              <div className="relative flex-1 sm:flex-initial flex items-center gap-1.5">
+                <button
+                  onClick={triggerAddFromCurrentFilter}
+                  className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-xs font-bold transition-all shadow-md shadow-violet-500/20 shrink-0"
+                >
+                  <Plus size={15} className="shrink-0" />
+                  <span className="whitespace-nowrap">Add Schedule</span>
+                </button>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Import Church Board Schedule Photo"
+                  className="p-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-white/20 transition-all shrink-0"
+                >
+                  <Upload size={15} />
+                </button>
 
-                {/* Add Ministry Dropdown Menu */}
-                {showAddMenu && selectedCategoryFilter === "all" && (
-                  <div className="absolute right-0 mt-2 w-72 max-h-[70vh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-white/10 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                {/* Add Ministry Dropdown Menu — Exact 10 Roles */}
+                {showAddMenu && (
+                  <div className="absolute right-0 top-full mt-2 w-72 max-h-[70vh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-white/10 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                     <p className="px-4 py-1 text-[10px] font-black uppercase tracking-wider text-gray-400">
-                      Sunday & Mid-week Ministries
+                      Select Ministry Role
                     </p>
-                    <button
-                      onClick={() => openManualAdd("preacher", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-amber-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("preacher", false)}
-                      <span>Preacher (Sunday)</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("preacher", "midweek")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("preacher", true)}
-                      <span>Preacher (Mid-week)</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("reminder", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-sky-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("reminder")}
-                      <span>Reminder (Sunday / Mid-week)</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("ushers", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("ushers")}
-                      <span>Ushers (Sunday / Mid-week)</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("childrens_teachers", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-orange-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("childrens_teachers")}
-                      <span>Children's Ministry Teachers</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("childrens_food_prep", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-lime-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("childrens_food_prep")}
-                      <span>Children's Ministry Food Prep.</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("youth_facilitator", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-pink-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("youth_facilitator")}
-                      <span>Youth Fellowship Facilitator</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("discipleship_teacher", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("discipleship_teacher")}
-                      <span>Discipleship Teacher</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("prayer_leader", "midweek")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-purple-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("prayer_leader", true)}
-                      <span>Prayer Leader (Mid-week)</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("cleaners", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-teal-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("cleaners")}
-                      <span>Cleaners</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("dishwashers", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-cyan-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("dishwashers")}
-                      <span>Dishwashers</span>
-                    </button>
-                    <button
-                      onClick={() => openManualAdd("worship_leader", "sunday")}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-violet-50 dark:hover:bg-white/5"
-                    >
-                      {renderRoleIcon("worship_leader")}
-                      <span>Worship Leader (Manual)</span>
-                    </button>
+                    {(() => {
+                      const defaultSvc = selectedServiceFilter === "midweek" ? "midweek" : "sunday";
+                      const menuRoles: Array<{ cat: MinistryScheduleCategory; label: string; hover: string }> = [
+                        { cat: "preacher", label: "Preacher", hover: "hover:bg-amber-50 dark:hover:bg-white/5" },
+                        { cat: "worship_leader", label: "Worship Leader", hover: "hover:bg-violet-50 dark:hover:bg-white/5" },
+                        { cat: "reminder", label: "Reminder", hover: "hover:bg-sky-50 dark:hover:bg-white/5" },
+                        { cat: "youth_facilitator", label: "Youth Facilitator", hover: "hover:bg-pink-50 dark:hover:bg-white/5" },
+                        { cat: "ushers", label: "Ushers", hover: "hover:bg-emerald-50 dark:hover:bg-white/5" },
+                        { cat: "childrens_food_prep", label: "Children's Ministry Food Prep", hover: "hover:bg-lime-50 dark:hover:bg-white/5" },
+                        { cat: "childrens_teachers", label: "Children's Ministry Teachers", hover: "hover:bg-orange-50 dark:hover:bg-white/5" },
+                        { cat: "discipleship_teacher", label: "Discipleship Teacher", hover: "hover:bg-indigo-50 dark:hover:bg-white/5" },
+                        { cat: "dishwashers", label: "Dishwashers", hover: "hover:bg-cyan-50 dark:hover:bg-white/5" },
+                        { cat: "cleaners", label: "Cleaners", hover: "hover:bg-teal-50 dark:hover:bg-white/5" },
+                      ];
+                      return menuRoles.map((r) => (
+                        <button
+                          key={r.cat}
+                          onClick={() => openManualAdd(r.cat, defaultSvc)}
+                          className={`w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 ${r.hover}`}
+                        >
+                          {renderRoleIcon(r.cat)}
+                          <span>{r.label}</span>
+                        </button>
+                      ));
+                    })()}
                     <hr className="my-1.5 border-gray-100 dark:border-white/10" />
                     <button
                       onClick={() => fileInputRef.current?.click()}
@@ -1243,33 +1137,20 @@ export default function WorshipLeadersScheduleModal({
           </div>
         </div>
 
-        {/* Dual Filter Bar: Role Dropdown + Month Dropdown */}
+        {/* Dual Filter Bar: Service Dropdown + Month Dropdown */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 px-4 sm:px-6 py-2.5 border-b border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-black/20 w-full">
           <div className="flex items-center gap-2 w-full min-w-0">
             <Filter size={13} className="text-gray-400 shrink-0" />
-            <span className="text-xs font-bold text-gray-500 dark:text-gray-400 shrink-0">Role:</span>
+            <span className="text-xs font-bold text-gray-500 dark:text-gray-400 shrink-0">Service:</span>
             <div className="relative flex-1 w-full min-w-0">
               <select
-                value={selectedCategoryFilter}
-                onChange={(e) => setSelectedCategoryFilter(e.target.value)}
+                value={selectedServiceFilter}
+                onChange={(e) => setSelectedServiceFilter(e.target.value as "all" | "sunday" | "midweek")}
                 className="w-full appearance-none pl-3 pr-8 py-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-bold focus:ring-2 focus:ring-violet-500 shadow-xs cursor-pointer truncate"
               >
-                <option value="all">All Roles</option>
-                <option value="worship_leader">Worship Leaders (From Calendar)</option>
-                <option value="preacher_sunday">Preachers (Sunday)</option>
-                <option value="preacher_midweek">Preachers (Mid-week)</option>
-                <option value="reminder_sunday">Reminders (Sunday)</option>
-                <option value="reminder_midweek">Reminders (Mid-week)</option>
-                <option value="ushers_sunday">Ushers (Sunday)</option>
-                <option value="ushers_midweek">Ushers (Mid-week)</option>
-                <option value="childrens_teachers_sunday">Children's Ministry Teachers (Sunday)</option>
-                <option value="childrens_teachers_midweek">Children's Ministry Teachers (Mid-week)</option>
-                <option value="childrens_food_prep">Children's Ministry Food Prep.</option>
-                <option value="youth_facilitator">Youth Facilitators</option>
-                <option value="discipleship_teacher">Discipleship Teachers</option>
-                <option value="prayer_leader">Prayer Leaders (Mid-week)</option>
-                <option value="cleaners">Cleaners</option>
-                <option value="dishwashers">Dishwashers</option>
+                <option value="all">All Services</option>
+                <option value="sunday">Sunday Service</option>
+                <option value="midweek">Mid-Week Service</option>
               </select>
               <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
             </div>
