@@ -4,7 +4,7 @@ import { getMessaging, getToken, onMessage, type Messaging } from "firebase/mess
 import {
     initializeFirestore,
     persistentLocalCache,
-    persistentMultipleTabManager,
+    persistentSingleTabManager,
 } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
@@ -42,7 +42,7 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 //   • No extra code needed at call sites — it's transparent
 export const db = initializeFirestore(app, {
     localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
+        tabManager: persistentSingleTabManager({ forceOwnership: true }),
     }),
 });
 

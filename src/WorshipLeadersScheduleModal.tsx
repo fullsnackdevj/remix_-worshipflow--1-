@@ -13,6 +13,7 @@ import {
   doc,
   setDoc,
   deleteDoc,
+  writeBatch,
   query,
   orderBy,
 } from "firebase/firestore";
@@ -748,20 +749,28 @@ export default function WorshipLeadersScheduleModal({
       confirmClass: "bg-red-600 hover:bg-red-700 text-white",
       onConfirm: async () => {
         let failures = 0;
-        await Promise.all(
-          deletable.map(async (it) => {
-            try {
-              await deleteDoc(doc(db, "worship_leader_schedules", it.id));
-            } catch (e) {
-              failures++;
-              console.warn("Failed to delete month entry:", it.id, e);
+        const BATCH_LIMIT = 450;
+        for (let i = 0; i < deletable.length; i += BATCH_LIMIT) {
+          const chunk = deletable.slice(i, i + BATCH_LIMIT);
+          try {
+            const batch = writeBatch(db);
+            for (const it of chunk) {
+              batch.delete(doc(db, "worship_leader_schedules", it.id));
             }
-          })
-        );
+            await batch.commit();
+          } catch (e) {
+            failures += chunk.length;
+            console.warn("Failed to batch-delete month entries:", e);
+          }
+        }
         const deletedIds = new Set(deletable.map((it) => it.id));
         setItems((prev) => {
           const next = prev.filter((it) => !deletedIds.has(it.id));
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+          } catch (storageErr) {
+            console.warn("localStorage cache skip (quota):", storageErr);
+          }
           return next;
         });
         if (failures > 0) {
@@ -922,15 +931,21 @@ export default function WorshipLeadersScheduleModal({
         throw new Error(failedNames[0] || "No schedule entries could be detected from the uploaded image(s).");
       }
 
-      // Deduplicate by date + category + serviceType while keeping latest
+      // Deduplicate by date + category + serviceType while keeping latest, and exclude passed dates
+      const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
       const dedupMap = new Map<string, Partial<WorshipLeaderScheduleItem>>();
       for (const entry of combined) {
+        if (!entry.date || entry.date < todayStr) continue;
         const key = `${entry.date}_${entry.category}_${entry.preacherServiceType}`;
         dedupMap.set(key, entry);
       }
       const finalList = Array.from(dedupMap.values()).sort((a, b) =>
         (a.date || "").localeCompare(b.date || "")
       );
+
+      if (finalList.length === 0) {
+        throw new Error("All detected schedule dates have already passed.");
+      }
 
       setOcrPreviewItems(finalList);
       if (failedNames.length > 0) {
@@ -958,10 +973,11 @@ export default function WorshipLeadersScheduleModal({
     setIsSavingOcr(true);
 
     try {
+      const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
       const newItemsToSave: WorshipLeaderScheduleItem[] = [];
 
       for (const item of ocrPreviewItems) {
-        if (!item.date || !item.worshipLeader) continue;
+        if (!item.date || item.date < todayStr || !item.worshipLeader) continue;
         const cat = (item.category || "worship_leader") as MinistryScheduleCategory;
         const svc = (item.preacherServiceType || "sunday") as PreacherServiceType;
 
@@ -983,6 +999,9 @@ export default function WorshipLeadersScheduleModal({
           ? existingForSlot.id
           : `ms_${cat}_${item.date}_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`;
 
+        const safePhoto =
+          leaderMem?.photo && !leaderMem.photo.startsWith("data:") ? leaderMem.photo : "";
+
         newItemsToSave.push({
           id: docId,
           date: item.date,
@@ -991,7 +1010,7 @@ export default function WorshipLeadersScheduleModal({
           preacherServiceType: svc,
           worshipLeader: item.worshipLeader.trim(),
           worshipLeaderId: leaderMem?.id || "",
-          worshipLeaderPhoto: leaderMem?.photo || "",
+          worshipLeaderPhoto: safePhoto,
           assignedMembers: item.assignedMembers || [],
           backupSingers: item.backupSingers || [],
           completed: existingForSlot ? existingForSlot.completed : false,
@@ -1002,23 +1021,31 @@ export default function WorshipLeadersScheduleModal({
       }
 
       let cloudWriteFailures = 0;
-      await Promise.all(
-        newItemsToSave.map(async (newItem) => {
-          try {
+      const BATCH_LIMIT = 450;
+      for (let i = 0; i < newItemsToSave.length; i += BATCH_LIMIT) {
+        const chunk = newItemsToSave.slice(i, i + BATCH_LIMIT);
+        try {
+          const batch = writeBatch(db);
+          for (const newItem of chunk) {
             const firestoreData = JSON.parse(JSON.stringify(newItem));
-            await setDoc(doc(db, "worship_leader_schedules", newItem.id), firestoreData);
-          } catch (dbErr) {
-            cloudWriteFailures++;
-            console.warn("Firestore save warning (persisting locally):", dbErr);
+            batch.set(doc(db, "worship_leader_schedules", newItem.id), firestoreData);
           }
-        })
-      );
+          await batch.commit();
+        } catch (dbErr) {
+          cloudWriteFailures += chunk.length;
+          console.warn("Firestore batch save warning (persisting locally):", dbErr);
+        }
+      }
 
       setItems((prev) => {
         const savedIds = new Set(newItemsToSave.map((it) => it.id));
         const filtered = prev.filter((it) => !savedIds.has(it.id));
         const next = [...filtered, ...newItemsToSave].sort((a, b) => a.date.localeCompare(b.date));
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
+        } catch (storageErr) {
+          console.warn("localStorage cache skip (quota):", storageErr);
+        }
         return next;
       });
       if (cloudWriteFailures > 0) {
