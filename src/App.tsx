@@ -541,13 +541,69 @@ export default function App() {
   const [chatUnread, setChatUnread] = useState(0);
   const notifRef = useRef<HTMLDivElement>(null);
 
+  // ── In-Design Reminder (3x/day modal + live Bell notification for assigned designer) ──
+  const [myPendingDesigns, setMyPendingDesigns] = useState<Array<{ id: string; title: string; scheduledDate?: string; submittedAt?: string }>>([]);
+  const [designReminderOpen, setDesignReminderOpen] = useState(false);
+
+  const fetchMyPendingDesigns = useCallback(async () => {
+    if (!user?.uid || isGuest) {
+      setMyPendingDesigns([]);
+      return;
+    }
+    try {
+      const res = await fetch("/api/preaching-drafts/submitted");
+      if (!res.ok) return;
+      const list = await res.json();
+      if (!Array.isArray(list)) return;
+      const nowMs = Date.now();
+      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+      const mine = list.filter((d: any) => {
+        if (d.deletedAt) return false;
+        if (d.designStatus !== "in_design") return false;
+        if (d.designerId !== user.uid) return false;
+        const refDate = d.submittedAt || d.createdAt || d.updatedAt;
+        const refMs = refDate ? new Date(refDate).getTime() : NaN;
+        if (!isNaN(refMs) && nowMs - refMs >= SEVEN_DAYS_MS) return false; // Exclude 7+ days old cards
+        return true;
+      });
+      setMyPendingDesigns(mine);
+    } catch { /* silent */ }
+  }, [user?.uid, isGuest]);
+
+  useEffect(() => {
+    fetchMyPendingDesigns();
+  }, [fetchMyPendingDesigns, currentView]);
+
+  // Trigger 3x/day modal for the assigned designer while they have <7d "in_design" cards
+  useEffect(() => {
+    if (!user?.uid || myPendingDesigns.length === 0 || currentView === "design-requests") return;
+    const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+    const storageKey = `wf_design_status_reminder_${user.uid}`;
+    const COOLDOWN_MS = 3 * 60 * 60 * 1000; // 3 hours between reminders, max 3x per day
+    try {
+      const raw = localStorage.getItem(storageKey);
+      let state = raw ? JSON.parse(raw) : { date: todayStr, count: 0, lastShownAt: 0 };
+      if (state.date !== todayStr) {
+        state = { date: todayStr, count: 0, lastShownAt: 0 };
+      }
+      if (state.count < 3 && (state.count === 0 || Date.now() - (state.lastShownAt || 0) >= COOLDOWN_MS)) {
+        setDesignReminderOpen(true);
+        localStorage.setItem(storageKey, JSON.stringify({
+          date: todayStr,
+          count: state.count + 1,
+          lastShownAt: Date.now(),
+        }));
+      }
+    } catch { /* noop */ }
+  }, [user?.uid, myPendingDesigns, currentView]);
+
   useEffect(() => {
     const handler = (e: MouseEvent) => { if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false); };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const unreadCount = notifications.filter(n => !n.isRead).length;
+  const unreadCount = notifications.filter(n => !n.isRead).length + myPendingDesigns.length;
 
   const markAllRead = async () => {
     if (!user) return;
@@ -1852,7 +1908,37 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
                     {/* List — scrolls freely on mobile (full height), capped on desktop */}
                     <div className="flex-1 overflow-y-auto sm:max-h-[420px] divide-y divide-gray-100 dark:divide-gray-700/60">
-                      {notifications.length === 0 ? (
+                      {/* Live Designer Status Reminders (only for assigned designer, removed once Slides Done) */}
+                      {myPendingDesigns.map(d => (
+                        <button
+                          key={`design_rem_${d.id}`}
+                          onClick={() => {
+                            setNotifOpen(false);
+                            setPendingDesignDraftId(d.id);
+                            setCurrentView("design-requests");
+                          }}
+                          className="w-full flex items-start gap-3 px-4 py-3 text-left bg-violet-50/70 dark:bg-violet-900/20 hover:bg-violet-100/70 dark:hover:bg-violet-900/30 transition-colors"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center text-white shrink-0 mt-0.5">
+                            <Palette size={14} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start gap-1">
+                              <p className="text-xs font-bold text-gray-900 dark:text-white leading-tight flex-1">
+                                Design Status Update Needed
+                              </p>
+                              <span className="shrink-0 w-2 h-2 rounded-full bg-violet-500 mt-1" />
+                            </div>
+                            <p className="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5 leading-tight">
+                              &ldquo;{d.title || "Sermon Slides"}&rdquo; is still In Design. Mark it as Slides Done if finished!
+                            </p>
+                            <p className="text-[10px] text-violet-600 dark:text-violet-300 font-semibold mt-1">
+                              Tap to open card &rarr;
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                      {notifications.length === 0 && myPendingDesigns.length === 0 ? (
                         <div className="px-4 py-10 text-center">
                           <Bell size={28} className="text-gray-300 mb-2" />
                           <p className="text-sm text-gray-400">You're all caught up!</p>
@@ -2194,6 +2280,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                     onToast={showToast}
                     pendingDraftId={pendingDesignDraftId}
                     onPendingDraftHandled={() => setPendingDesignDraftId(null)}
+                    onStatusChanged={fetchMyPendingDesigns}
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center h-full gap-4 px-6 text-center">
@@ -2436,6 +2523,68 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
           startIndex={libraryStartIndex}
           onClose={() => setLibraryOpen(false)}
         />
+      )}
+
+      {/* ── Design Request Status Update Modal (3x/day for assigned designer) ── */}
+      {designReminderOpen && myPendingDesigns.length > 0 && (
+        <div
+          className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4"
+          onClick={() => setDesignReminderOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 border border-violet-200 dark:border-violet-500/30 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 pt-5 pb-4 border-b border-gray-100 dark:border-white/10 flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-500/20 border border-violet-200 dark:border-violet-400/30 flex items-center justify-center shrink-0">
+                <Palette size={18} className="text-violet-600 dark:text-violet-300" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                  Design Request Status Update
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                  If you&apos;ve already finished designing the slides below, please open the card and mark it as <strong>Slides Done</strong> so the preacher is notified.
+                </p>
+              </div>
+            </div>
+            <div className="p-4 space-y-2.5 max-h-[50vh] overflow-y-auto">
+              {myPendingDesigns.map((d) => (
+                <div
+                  key={d.id}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-white/[0.04] border border-gray-200 dark:border-white/10"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                      {d.title || "Untitled Sermon"}
+                    </p>
+                    <p className="text-[11px] text-violet-600 dark:text-violet-300 font-semibold mt-0.5">
+                      In Design {d.scheduledDate ? `• ${d.scheduledDate}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setDesignReminderOpen(false);
+                      setPendingDesignDraftId(d.id);
+                      setCurrentView("design-requests");
+                    }}
+                    className="shrink-0 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition-all active:scale-95"
+                  >
+                    Mark Done &rarr;
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="px-5 py-3 border-t border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] flex justify-end">
+              <button
+                onClick={() => setDesignReminderOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10"
+              >
+                Remind Me Later
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ── Floating Team Chat FAB — visible to all members ──────────────────── */}

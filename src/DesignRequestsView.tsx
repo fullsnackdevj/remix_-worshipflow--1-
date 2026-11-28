@@ -63,6 +63,7 @@ interface Props {
   onToast?: (type: "success" | "error" | "info", message: string) => void;
   pendingDraftId?: string | null;
   onPendingDraftHandled?: () => void;
+  onStatusChanged?: () => void;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -245,7 +246,7 @@ function DesignStatusBadge({ item }: { item: SermonDraft }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-export default function DesignRequestsView({ currentUserId, currentUserName, currentUserPhoto = "", isAdmin, onToast, pendingDraftId, onPendingDraftHandled }: Props) {
+export default function DesignRequestsView({ currentUserId, currentUserName, currentUserPhoto = "", isAdmin, onToast, pendingDraftId, onPendingDraftHandled, onStatusChanged }: Props) {
   const [items, setItems] = useState<SermonDraft[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -506,6 +507,7 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
         ...(trimmedLink ? { designLink: trimmedLink } : {}),
       } : d));
       setCompleteModalItem(null);
+      onStatusChanged?.();
       onToast?.("success", "Slides marked as done! The preacher has been notified 🎉");
     } catch {
       onToast?.("error", "Could not mark as done. Please try again.");
