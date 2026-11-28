@@ -1042,33 +1042,8 @@ export default function WorshipLeadersScheduleModal({
           </div>
 
           <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
-            <button
-              onClick={() => handleCopyRoster(filteredItems)}
-              disabled={filteredItems.length === 0}
-              title="Copy current ministry roster to clipboard"
-              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                filteredItems.length === 0
-                  ? "opacity-50 cursor-not-allowed bg-gray-100 dark:bg-white/5 text-gray-400"
-                  : isCopied
-                  ? "bg-emerald-500 text-white shadow-md shadow-emerald-500/20"
-                  : "bg-violet-50 hover:bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:hover:bg-violet-900/60 dark:text-violet-300 border border-violet-200 dark:border-violet-800/60 shadow-xs active:scale-95"
-              }`}
-            >
-              {isCopied ? (
-                <>
-                  <Check size={14} className="shrink-0 text-white" />
-                  <span className="whitespace-nowrap font-extrabold">Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Copy size={14} className="shrink-0" />
-                  <span className="whitespace-nowrap">Copy Roster</span>
-                </>
-              )}
-            </button>
-
             {canAddRotation && (
-              <div className="relative flex-1 sm:flex-initial flex items-center gap-1.5">
+              <div className="relative flex items-center gap-2 w-full sm:w-auto">
                 <button
                   onClick={triggerAddFromCurrentFilter}
                   className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-xs font-bold transition-all shadow-md shadow-violet-500/20 shrink-0"
@@ -1079,14 +1054,15 @@ export default function WorshipLeadersScheduleModal({
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   title="Import Church Board Schedule Photo"
-                  className="p-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-white/20 transition-all shrink-0"
+                  className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 hover:bg-gray-200 dark:hover:bg-white/20 active:scale-95 text-xs font-bold transition-all shrink-0 border border-gray-200 dark:border-white/10"
                 >
-                  <Upload size={15} />
+                  <Upload size={15} className="shrink-0" />
+                  <span className="whitespace-nowrap">Upload Photo</span>
                 </button>
 
                 {/* Add Ministry Dropdown Menu — Exact 10 Roles */}
                 {showAddMenu && (
-                  <div className="absolute right-0 top-full mt-2 w-72 max-h-[70vh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-white/10 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-72 max-h-[70vh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-white/10 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                     <p className="px-4 py-1 text-[10px] font-black uppercase tracking-wider text-gray-400">
                       Select Ministry Role
                     </p>
@@ -1115,14 +1091,6 @@ export default function WorshipLeadersScheduleModal({
                         </button>
                       ));
                     })()}
-                    <hr className="my-1.5 border-gray-100 dark:border-white/10" />
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-white/5"
-                    >
-                      <Upload size={15} />
-                      <span>Import Schedule Photo (OCR)</span>
-                    </button>
                   </div>
                 )}
               </div>

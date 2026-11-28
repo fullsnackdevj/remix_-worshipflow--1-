@@ -142,6 +142,15 @@ const [newRoleInput, setNewRoleInput] = useState("");
 // ── Worship Leaders Rotation Schedule Modal state ───────────────────────────
 const [showWorshipLeadersModal, setShowWorshipLeadersModal] = useState(false);
 
+useEffect(() => {
+  try {
+    if (sessionStorage.getItem("wf_open_ministry_roster") === "1") {
+      sessionStorage.removeItem("wf_open_ministry_roster");
+      setShowWorshipLeadersModal(true);
+    }
+  } catch {}
+}, []);
+
 // ── Team Templates state ──────────────────────────────────────────────────────
 const [showTemplateSettings, setShowTemplateSettings] = useState(false);
 const [teamTemplates, setTeamTemplates] = useState<TeamTemplate[]>([]);

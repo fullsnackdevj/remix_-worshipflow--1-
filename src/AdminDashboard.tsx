@@ -718,13 +718,18 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
 
     const hasAnySchedule = nextBySlot.length > 0;
 
+    const openMinistryRoster = () => {
+        try { sessionStorage.setItem("wf_open_ministry_roster", "1"); } catch {}
+        onNavigate("schedule");
+    };
+
     return (
-        <Tile onClick={() => onNavigate("schedule")}>
+        <Tile onClick={openMinistryRoster}>
             <CardHeader
                 icon={<Calendar size={14} className="text-violet-500" />}
                 title="Ministry Schedule"
                 action="Roster"
-                onAction={() => onNavigate("schedule")}
+                onAction={openMinistryRoster}
                 rightContent={
                     hasAnySchedule ? (
                         <button
