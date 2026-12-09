@@ -2906,10 +2906,7 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
     if (type === "worship_leader_schedule") prompt = schedulePrompt;
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const modelsToTry =
-      type === "worship_leader_schedule"
-        ? ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"]
-        : ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
+    const modelsToTry = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"];
     let response: any = null;
     let lastErr: any = null;
 

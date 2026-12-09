@@ -546,7 +546,7 @@ export default function App() {
   const [designReminderOpen, setDesignReminderOpen] = useState(false);
 
   const fetchMyPendingDesigns = useCallback(async () => {
-    if (!user?.uid || isGuest) {
+    if (!user?.uid || effectiveRole === "guest") {
       setMyPendingDesigns([]);
       return;
     }
@@ -568,7 +568,7 @@ export default function App() {
       });
       setMyPendingDesigns(mine);
     } catch { /* silent */ }
-  }, [user?.uid, isGuest]);
+  }, [user?.uid, effectiveRole]);
 
   useEffect(() => {
     fetchMyPendingDesigns();

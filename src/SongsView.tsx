@@ -1219,23 +1219,50 @@ showToast("error", `Image is too large (${(file.size / 1024 / 1024).toFixed(1)} 
 
     setIsOcrLoading(type);
     try {
-      const reader = new FileReader();
-      const base64Promise = new Promise<string>((resolve, reject) => {
+      // Resize/compress large screenshots to max 1800px JPEG so uploads stay well under Netlify's 6MB limit
+      const { base64Data, mimeType } = await new Promise<{ base64Data: string; mimeType: string }>((resolve, reject) => {
+        const reader = new FileReader();
         reader.onload = () => {
-          const base64 = (reader.result as string).split(",")[1];
-          resolve(base64);
+          const dataUrl = reader.result as string;
+          const img = new Image();
+          img.onload = () => {
+            const MAX_DIM = 1800;
+            let { width, height } = img;
+            if (width > MAX_DIM || height > MAX_DIM) {
+              if (width >= height) {
+                height = Math.round((height * MAX_DIM) / width);
+                width = MAX_DIM;
+              } else {
+                width = Math.round((width * MAX_DIM) / height);
+                height = MAX_DIM;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              resolve({ base64Data: dataUrl.split(",")[1], mimeType: file.type || "image/jpeg" });
+              return;
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressedUrl = canvas.toDataURL("image/jpeg", 0.88);
+            resolve({ base64Data: compressedUrl.split(",")[1], mimeType: "image/jpeg" });
+          };
+          img.onerror = () =>
+            resolve({ base64Data: dataUrl.split(",")[1], mimeType: file.type || "image/png" });
+          img.src = dataUrl;
         };
         reader.onerror = reject;
+        reader.readAsDataURL(file);
       });
-      reader.readAsDataURL(file);
-      const base64Data = await base64Promise;
 
       const response = await fetch("/api/ocr", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           base64Data,
-          mimeType: file.type,
+          mimeType,
           type
         })
       });
