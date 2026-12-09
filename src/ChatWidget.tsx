@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { collection, query, orderBy, limitToLast, onSnapshot, setDoc, doc } from "firebase/firestore";
+import { collection, query, orderBy, limitToLast, onSnapshot, setDoc, getDoc, doc } from "firebase/firestore";
 import { db } from "./firebase";
 import { MessageSquare, X, Send, Trash2, Reply, AtSign, Search, Settings, Paperclip, Smile, Pin, PinOff, ImageIcon, Link2, ExternalLink, Code2, Pencil, Check, ChevronUp, ChevronDown, MoreVertical } from "lucide-react";
 import type { Member } from "./types";
@@ -361,7 +361,18 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   const searchInputRef   = useRef<HTMLInputElement>(null);
   const pollRef          = useRef<ReturnType<typeof setInterval> | null>(null);
   const devPollRef       = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastReadRef      = useRef<Record<string, number>>({});
+  const lastReadRef      = useRef<Record<string, number>>(
+    (() => {
+      const init: Record<string, number> = {};
+      try {
+        CH.forEach(ch => {
+          const v = localStorage.getItem(`wf_${widgetId}_read_${ch.id}`);
+          if (v) init[ch.id] = parseInt(v, 10) || 0;
+        });
+      } catch {}
+      return init;
+    })()
+  );
   const mountedRef       = useRef(true);
   const activeChRef      = useRef<string>(CH[0]?.id ?? "");
   const prevLenRef       = useRef(0);
@@ -554,9 +565,9 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
         saveCache(activeChannel, merged);
         setAllChannelMsgs(prev => ({ ...prev, [activeChannel]: merged }));
         if (merged.length > 0) {
-          const lastTs = getMs(merged[merged.length - 1].createdAt);
+          const lastTs = Math.max(getMs(merged[merged.length - 1].createdAt), Date.now());
           lastReadRef.current[activeChannel] = lastTs;
-          localStorage.setItem(`wf_${widgetId}_read_${activeChannel}`, String(lastTs));
+          try { localStorage.setItem(`wf_${widgetId}_read_${activeChannel}`, String(lastTs)); } catch {}
         }
         setUnreadDots(prev => { const n = new Set(prev); n.delete(activeChannel); return n; });
       },
@@ -599,24 +610,40 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     CH.forEach(ch => {
       subs.push(onSnapshot(
         query(collection(db, "chat_channels", ch.id, "messages"), orderBy("createdAt", "asc"), limitToLast(1)),
-        snap => {
+        async snap => {
           if (snap.empty) return;
-          const doc    = snap.docs[0];
-          const data   = doc.data();
+          const msgDoc = snap.docs[0];
+          const data   = msgDoc.data();
           const lastTs = data.createdAt?.toDate?.()?.getTime() ?? 0;
           if (data.userId === userId) return;                              // own message
-          if (lastTs <= (lastReadRef.current[ch.id] ?? 0)) return;         // already read
-          if (notifiedBgMsgIds.current.has(doc.id)) return;               // already processed
-          notifiedBgMsgIds.current.add(doc.id);
+          if (lastTs <= (lastReadRef.current[ch.id] ?? 0)) return;         // already read locally
+          if (notifiedBgMsgIds.current.has(msgDoc.id)) return;             // already processed
+          notifiedBgMsgIds.current.add(msgDoc.id);
           const isViewing = openRef.current && sidebarViewRef.current === "chat" && ch.id === activeChannelRef.current;
-          if (!isViewing) setUnreadDots(prev => new Set([...prev, ch.id]));
+          if (isViewing) return;
+          // Cross-device check: verify Firestore seen_receipts so messages already read on another device/session don't show a red dot
+          try {
+            const receiptSnap = await getDoc(doc(db, "chat_channels", ch.id, "seen_receipts", userId));
+            if (receiptSnap.exists()) {
+              const r = receiptSnap.data() as { lastMsgId?: string; seenAt?: number };
+              if (r.lastMsgId === msgDoc.id || (typeof r.seenAt === "number" && r.seenAt >= lastTs)) {
+                const syncedTs = Math.max(lastTs, r.seenAt || 0);
+                lastReadRef.current[ch.id] = syncedTs;
+                try { localStorage.setItem(`wf_${widgetId}_read_${ch.id}`, String(syncedTs)); } catch {}
+                return;
+              }
+            }
+          } catch { /* best-effort */ }
+          if (!mountedRef.current) return;
+          const stillViewing = openRef.current && sidebarViewRef.current === "chat" && ch.id === activeChannelRef.current;
+          if (!stillViewing) setUnreadDots(prev => new Set([...prev, ch.id]));
           // Push only for @mentions / @everyone (not every message)
           if (!openRef.current && !muteNotifsRef.current && shouldPush(data, lastTs)) {
             playNotifSoundRef.current();
             if (typeof Notification !== "undefined" && Notification.permission === "granted") {
               const isEveryone = (data.text || "").toLowerCase().includes("@everyone");
               const title = isEveryone ? `📢 ${data.userName} — @everyone` : `💬 ${data.userName} mentioned you`;
-              try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-tm-${doc.id}`, renotify: false }); } catch {}
+              try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-tm-${msgDoc.id}`, renotify: false }); } catch {}
             }
           }
         }
@@ -627,26 +654,41 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     DEV_CHANNELS.forEach(ch => {
       subs.push(onSnapshot(
         query(collection(db, "chat_channels", ch.id, "messages"), orderBy("createdAt", "asc"), limitToLast(1)),
-        snap => {
+        async snap => {
           if (snap.empty) return;
-          const doc    = snap.docs[0];
-          const data   = doc.data();
+          const msgDoc = snap.docs[0];
+          const data   = msgDoc.data();
           const lastTs = data.createdAt?.toDate?.()?.getTime() ?? 0;
           const devReadKey = `wf_${widgetId}_dev_read_${ch.id}`;
           const lastSeen = parseInt(localStorage.getItem(devReadKey) ?? "0", 10) || 0;
           if (data.userId === userId) return;                              // own message
-          if (lastTs <= lastSeen) return;                                   // already read
-          if (notifiedBgMsgIds.current.has(doc.id)) return;               // already processed
-          notifiedBgMsgIds.current.add(doc.id);
+          if (lastTs <= lastSeen) return;                                  // already read locally
+          if (notifiedBgMsgIds.current.has(msgDoc.id)) return;             // already processed
+          notifiedBgMsgIds.current.add(msgDoc.id);
           const isViewing = openRef.current && sidebarViewRef.current === "dev" && ch.id === devActiveChannelRef.current;
-          if (!isViewing) setDevUnreadDots(prev => new Set([...prev, ch.id]));
+          if (isViewing) return;
+          // Cross-device check via Firestore seen_receipts
+          try {
+            const receiptSnap = await getDoc(doc(db, "chat_channels", ch.id, "seen_receipts", userId));
+            if (receiptSnap.exists()) {
+              const r = receiptSnap.data() as { lastMsgId?: string; seenAt?: number };
+              if (r.lastMsgId === msgDoc.id || (typeof r.seenAt === "number" && r.seenAt >= lastTs)) {
+                const syncedTs = Math.max(lastTs, r.seenAt || 0);
+                try { localStorage.setItem(devReadKey, String(syncedTs)); } catch {}
+                return;
+              }
+            }
+          } catch { /* best-effort */ }
+          if (!mountedRef.current) return;
+          const stillViewing = openRef.current && sidebarViewRef.current === "dev" && ch.id === devActiveChannelRef.current;
+          if (!stillViewing) setDevUnreadDots(prev => new Set([...prev, ch.id]));
           // Push only for @mentions / @everyone
           if (!openRef.current && !muteNotifsRef.current && shouldPush(data, lastTs)) {
             playNotifSoundRef.current();
             if (typeof Notification !== "undefined" && Notification.permission === "granted") {
               const isEveryone = (data.text || "").toLowerCase().includes("@everyone");
               const title = isEveryone ? `📢 ${data.userName} — @everyone` : `💬 ${data.userName} mentioned you`;
-              try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-dev-${doc.id}`, renotify: false }); } catch {}
+              try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-dev-${msgDoc.id}`, renotify: false }); } catch {}
             }
           }
         }
@@ -695,6 +737,11 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           return [...merged, ...pending];
         });
         setDevSettled(true);
+        if (merged.length > 0) {
+          const lastTs = Math.max(getMs(merged[merged.length - 1].createdAt), Date.now());
+          try { localStorage.setItem(`wf_${widgetId}_dev_read_${devActiveChannel}`, String(lastTs)); } catch {}
+        }
+        setDevUnreadDots(prev => { const n = new Set(prev); n.delete(devActiveChannel); return n; });
       },
       () => { if (mountedRef.current) setDevSettled(true); }
     );
@@ -1288,7 +1335,10 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     const cached = loadCache(id);
     setMessages(cached); setSettled(cached.length > 0);
     setDeletingId(null); setReplyingTo(null); setMentionQuery(null); setReactingMsgId(null);
-    // clear unread dot for the channel we're now viewing
+    // clear unread dot for the channel we're now viewing and record read timestamp immediately
+    const nowTs = Date.now();
+    lastReadRef.current[id] = Math.max(lastReadRef.current[id] ?? 0, nowTs);
+    try { localStorage.setItem(`wf_${widgetId}_read_${id}`, String(lastReadRef.current[id])); } catch {}
     setUnreadDots(prev => { const n = new Set(prev); n.delete(id); return n; });
   };
 
