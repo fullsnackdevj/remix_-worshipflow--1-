@@ -436,6 +436,7 @@ export default function AdminPanel({
     const [members, setMembers] = useState<any[]>([]);
     const [users, setUsers] = useState<ApprovedUser[]>([]);
     const [pending, setPending] = useState<PendingUser[]>([]);
+    const [pendingError, setPendingError] = useState(false);
     const [loading, setLoading] = useState(true);
     const [newEmail, setNewEmail] = useState("");
     const [newRole, setNewRole] = useState("member");
@@ -620,15 +621,31 @@ export default function AdminPanel({
     const fetchAll = async () => {
         setLoading(true);
         try {
-            const [usersRes, pendingRes] = await Promise.all([
+            const [usersRes] = await Promise.all([
                 fetch("/api/auth/users"),
-                fetch("/api/auth/pending"),
+                refreshPending(),
             ]);
             setUsers(await usersRes.json());
-            setPending(await pendingRes.json());
-        } catch { setUsers([]); setPending([]); }
+        } catch { setUsers([]); }
         finally { setLoading(false); }
     };
+
+    // New sign-ups arrive while the panel is open, so keep the pending list fresh
+    const refreshPending = async () => {
+        try {
+            const res = await fetch("/api/auth/pending");
+            const data = await res.json();
+            if (!res.ok || !Array.isArray(data)) throw new Error(`HTTP ${res.status}`);
+            setPending(data);
+            setPendingError(false);
+        } catch { setPendingError(true); }
+    };
+
+    useEffect(() => {
+        if (activeTab !== "team") return;
+        const id = setInterval(refreshPending, 30_000);
+        return () => clearInterval(id);
+    }, [activeTab]);
 
     const fetchPlannerMembers = async () => {
         setPlannerLoading(true);
@@ -1113,6 +1130,12 @@ export default function AdminPanel({
 
 
                 {/* ── Pending Access Requests ─────────────────────────────── */}
+                {pendingError && (
+                    <div role="alert" className="flex items-center justify-between gap-3 bg-red-500/5 border border-red-500/20 rounded-2xl px-4 py-3">
+                        <p className="text-sm text-red-500">Couldn't load access requests.</p>
+                        <button onClick={refreshPending} className="text-sm font-semibold text-red-500 underline">Retry</button>
+                    </div>
+                )}
                 {(loading || pending.length > 0) && (
                     <div className="bg-amber-500/5 border border-amber-500/20 rounded-2xl overflow-hidden">
                         <div className="px-4 py-3 border-b border-amber-500/20 flex items-center justify-between">

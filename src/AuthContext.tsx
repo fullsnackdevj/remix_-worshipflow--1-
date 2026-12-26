@@ -11,11 +11,16 @@ const ADMIN_EMAIL = "jayfullsnackdev@gmail.com";
 
 export type AuthStatus = "loading" | "unauthenticated" | "pending" | "approved" | "denied";
 
+// Whether a not-yet-approved user's access request reached the server
+export type RequestState = "sending" | "sent" | "failed" | "approved";
+
 interface AuthContextValue {
     user: User | null;
     status: AuthStatus;
     isAdmin: boolean;
     userRole: string;
+    requestState: RequestState;
+    requestAccess: () => Promise<void>;
     signInWithGoogle: () => Promise<void>;
     logOut: () => Promise<void>;
 }
@@ -60,10 +65,43 @@ function clearAuthCache() {
 const IS_LOCAL = typeof window !== "undefined" &&
     (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
+// Saves the pending request, retrying because a silent failure means the admin never sees it
+async function sendAccessRequest(u: User): Promise<RequestState> {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            const res = await fetch("/api/auth/request", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: u.email,
+                    name: u.displayName ?? "",
+                    photo: u.photoURL ?? "",
+                }),
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.skipped) return "approved"; // already on the approved list
+                if (data.success) return "sent";
+            }
+            console.error("[WorshipFlow] Access request failed:", res.status);
+        } catch (err) {
+            console.error("[WorshipFlow] Access request failed:", err);
+        }
+        if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 1500));
+    }
+    return "failed";
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser]       = useState<User | null>(null);
     const [status, setStatus]   = useState<AuthStatus>("loading");
     const [userRole, setUserRole] = useState<string>("member");
+    const [requestState, setRequestState] = useState<RequestState>("sending");
+
+    const submitAccessRequest = async (u: User) => {
+        setRequestState("sending");
+        setRequestState(await sendAccessRequest(u));
+    };
 
     useEffect(() => {
         // ── Offline safety net: if on localhost and Firebase takes >5s to resolve,
@@ -119,15 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     setStatus("denied");
                     setUserRole("member");
                     // Auto-log this user as a pending request for admin review
-                    fetch("/api/auth/request", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            email: u.email,
-                            name: u.displayName ?? "",
-                            photo: u.photoURL ?? "",
-                        }),
-                    }).catch(() => { });
+                    submitAccessRequest(u);
                 }
             } catch {
                 // Network error during role check — fall back to cached role
@@ -138,6 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     console.info("[WorshipFlow] Role check offline — using cached role:", cached.role);
                 } else {
                     setStatus("denied");
+                    submitAccessRequest(u); // still record the request if only the check failed
                 }
             }
         });
@@ -171,6 +202,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 status,
                 isAdmin: user?.email === ADMIN_EMAIL,
                 userRole,
+                requestState,
+                requestAccess: async () => { if (user) await submitAccessRequest(user); },
                 signInWithGoogle,
                 logOut,
             }}

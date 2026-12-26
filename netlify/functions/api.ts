@@ -624,7 +624,8 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
 
         if (!alreadyPending) {
             // Only notify admin on the FIRST request from this email
-            writeNotif(firestore, {
+            // Awaited: Netlify can freeze the function once the response is returned
+            await writeNotif(firestore, {
                 type: "access_request",
                 message: "New access request",
                 subMessage: `${name || email} is requesting access to WorshipFlow`,
