@@ -961,7 +961,7 @@ showToast("error", "Could not save acknowledgment. Try again.");
             );
           })()
           ) : (
-            /* LIST VIEW */
+            /* LIST VIEW: a timeline grouped by week */
             (() => {
               // Merge schedule events + birthday celebrants into one date-sorted list
               type ListItem =
@@ -985,85 +985,17 @@ showToast("error", "Could not save acknowledgment. Try again.");
 
               if (items.length === 0) {
                 return (
-                  <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 text-center py-16">
-                    <Calendar size={36} className="mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                    <p className="font-semibold text-gray-500 dark:text-gray-400">No events or birthdays this month</p>
-                    <p className="text-sm mt-1 text-gray-400 dark:text-gray-500">Switch to Month view and click a date to add one.</p>
+                  <div className="rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 text-center px-4 py-14">
+                    <p className="font-bold text-gray-700 dark:text-gray-200">No events or birthdays this month</p>
+                    <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">Switch to Month view and tap a date to add one.</p>
                   </div>
                 );
               }
 
-              return (
-                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-                  <div className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                    {items.map((item) => {
-                      const d = new Date(item.date + "T00:00:00");
-                      const isPast = item.date < todayStr;
-
-                      if (item.kind === "bday") {
-                        return (
-                          <div key={`bday-${item.date}`} className="relative flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-800 border-l-4 border-pink-400 dark:border-pink-600">
-                            <div className={`shrink-0 rounded-xl px-2.5 py-1.5 text-center min-w-[48px] ${
-                              isPast ? "bg-gray-100 dark:bg-gray-700/60" : "bg-pink-50 dark:bg-pink-900/20"
-                            }`}>
-                              <div className={`text-[9px] font-bold uppercase tracking-wide ${isPast ? "text-gray-400" : "text-pink-500"}`}>{d.toLocaleDateString("en", { month: "short" })}</div>
-                              <div className={`text-lg font-extrabold leading-tight ${isPast ? "text-gray-400 dark:text-gray-500" : "text-pink-700 dark:text-pink-300"}`}>{d.getDate()}</div>
-                              <div className={`text-[9px] font-medium ${isPast ? "text-gray-400" : "text-pink-400"}`}>{d.toLocaleDateString("en", { weekday: "short" })}</div>
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-semibold text-pink-600 dark:text-pink-400 text-xs mb-1.5">🎂 Birthday</p>
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                {item.members.map(bm => (
-                                  <div key={bm.id} className="flex items-center gap-1 bg-pink-50 dark:bg-pink-900/20 border border-pink-100 dark:border-pink-800/30 rounded-full pl-0.5 pr-2 py-0.5">
-                                    {bm.photo
-                                      ? <img src={bm.photo} alt={bm.name} className="w-4 h-4 rounded-full object-cover" />
-                                      : <div className="w-4 h-4 rounded-full bg-pink-500 flex items-center justify-center text-white text-[8px] font-bold">{bm.name[0]}</div>
-                                    }
-                                    <span className="text-[11px] font-medium text-pink-700 dark:text-pink-300">{bm.name.split(" ")[0]}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      // ── Schedule event row
-                      const s = item.data;
-                      const evName = (s as any).eventName || (s.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
-                      const isSundaySvc = evName.toLowerCase() === "sunday service";
-                      const isMidweekSvc = evName.toLowerCase() === "midweek service";
-                      const accentBorder = isSundaySvc ? "border-indigo-500" : isMidweekSvc ? "border-violet-500" : selectedEventId === s.id ? "border-indigo-400" : "border-transparent";
-                      const dateBadgeBg = isPast ? "bg-gray-100 dark:bg-gray-700/40" : isSundaySvc ? "bg-indigo-50 dark:bg-indigo-900/20" : isMidweekSvc ? "bg-violet-50 dark:bg-violet-900/20" : "bg-gray-50 dark:bg-gray-700/30";
-                      const dateNumClr = isPast ? "text-gray-400 dark:text-gray-500" : isSundaySvc ? "text-indigo-700 dark:text-indigo-300" : isMidweekSvc ? "text-violet-700 dark:text-violet-300" : "text-gray-700 dark:text-gray-200";
-                      const dateLblClr = isPast ? "text-gray-400" : isSundaySvc ? "text-indigo-400" : isMidweekSvc ? "text-violet-400" : "text-gray-400";
-                      const wlClr = isMidweekSvc ? "text-violet-500 dark:text-violet-400" : "text-indigo-500 dark:text-indigo-400";
-                      return (
-                        <div
-                          key={s.id}
-                          className={`relative flex items-center gap-3 px-4 py-3 cursor-pointer group transition-all duration-150 border-l-4 ${
-                            selectedEventId === s.id
-                              ? `bg-indigo-50/80 dark:bg-indigo-900/20 ${accentBorder}`
-                              : `bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/30 ${accentBorder}`
-                          }`}
-                          onClick={() => openEventById(s.id, s.date)}
-                        >
-                          <div className={`shrink-0 rounded-xl px-2.5 py-1.5 text-center min-w-[48px] ${dateBadgeBg}`}>
-                            <div className={`text-[9px] font-bold uppercase tracking-wide ${dateLblClr}`}>{d.toLocaleDateString("en", { month: "short" })}</div>
-                            <div className={`text-lg font-extrabold leading-tight ${dateNumClr}`}>{d.getDate()}</div>
-                            <div className={`text-[9px] font-medium ${dateLblClr}`}>{d.toLocaleDateString("en", { weekday: "short" })}</div>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-gray-900 dark:text-white text-sm leading-snug">{eventEmoji(evName)} {evName}</p>
-                            {s.worshipLeader && <p className={`text-xs font-semibold mt-0.5 ${wlClr}`}>{s.worshipLeader.name}</p>}
-                            {s.notes && <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate mt-0.5">{s.notes}</p>}
-                          </div>
-                          <button
-                            type="button"
-                            title="Copy event details"
-                            onClick={e => {
-                              e.stopPropagation();
-                              const dateLabel = d.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+              const copyEvent = (s: typeof monthSchedules[0]) => {
+                const d = new Date(s.date + "T00:00:00");
+                const evName = scheduleName(s);
+              const dateLabel = d.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
                               const isServiceEvt = ["sunday service", "midweek service"].includes(evName.toLowerCase());
                               const lines: string[] = [evName, dateLabel];
                               if (isServiceEvt) {
@@ -1084,15 +1016,69 @@ showToast("error", "Could not save acknowledgment. Try again.");
                               }
                               if (s.notes) { lines.push(""); lines.push("*Notes:"); lines.push(s.notes); }
 navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", "Copied!"));
-                            }}
-                            className="absolute top-3 right-3 p-1.5 text-gray-400 dark:text-gray-500 hover:text-indigo-500 dark:hover:text-indigo-400 opacity-40 sm:opacity-0 sm:group-hover:opacity-100 transition-all rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/20"
-                          >
-                            <Copy size={14} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
+              };
+
+              // Weeks run Sunday to Saturday
+              const weeks = new Map<string, ListItem[]>();
+              items.forEach(item => {
+                const d = new Date(item.date + "T00:00:00");
+                d.setDate(d.getDate() - d.getDay());
+                const key = d.toLocaleDateString("en", { month: "long", day: "numeric" });
+                weeks.set(key, [...(weeks.get(key) ?? []), item]);
+              });
+
+              return (
+                <div className="max-w-3xl mx-auto">
+                  {[...weeks].map(([weekStart, weekItems]) => (
+                    <section key={weekStart} data-week>
+                      <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 mt-4 first:mt-0 mb-1">Week of {weekStart}</h3>
+                      <div className="ml-[7px] pl-5 border-l-2 border-gray-200 dark:border-gray-700">
+                        {weekItems.map(item => {
+                          const d = new Date(item.date + "T00:00:00");
+                          const isPast = item.date < todayStr;
+                          const when = `${d.toLocaleDateString("en", { weekday: "short" })} ${d.getDate()}`;
+                          const name = item.kind === "event" ? scheduleName(item.data) : "";
+                          const dot = item.kind === "event" ? eventColor(name).dot : "bg-pink-500";
+                          return (
+                            <div key={item.kind === "event" ? item.data.id : `bday-${item.date}`}
+                              className={`relative border-b border-gray-200 dark:border-gray-700/60 ${isPast ? "opacity-60" : ""}`}>
+                              <span className={`absolute -left-[27px] top-4 w-3 h-3 rounded-full ${dot}`} />
+                              {item.kind === "bday" ? (
+                                <div data-bday className="py-2.5">
+                                  <p className="text-xs text-gray-500 dark:text-gray-400">{when}</p>
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-gray-900 dark:text-white">
+                                    <span>🎂</span>
+                                    {item.members.map(bm => (
+                                      <span key={bm.id} className="inline-flex items-center gap-1.5">
+                                        {bm.photo && <img src={bm.photo} alt="" className="w-5 h-5 rounded-full object-cover" />}
+                                        {bm.name}
+                                      </span>
+                                    ))}
+                                    <span className="font-medium text-gray-500 dark:text-gray-400">birthday</span>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <button type="button" data-event onClick={() => openEventById(item.data.id, item.date)}
+                                    className={`block w-full text-left py-2.5 pr-14 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800/70 ${selectedEventId === item.data.id ? "bg-gray-100 dark:bg-gray-800" : ""}`}>
+                                    <span className="block text-xs text-gray-500 dark:text-gray-400">{when}</span>
+                                    <span className="block text-sm font-bold text-gray-900 dark:text-white">{name}</span>
+                                    {item.data.worshipLeader && <span className="block text-xs text-gray-500 dark:text-gray-400">Led by {item.data.worshipLeader.name}</span>}
+                                    {item.data.notes && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{item.data.notes}</span>}
+                                  </button>
+                                  <button type="button" title="Copy event details" aria-label="Copy event details"
+                                    onClick={() => copyEvent(item.data)}
+                                    className={`absolute top-2.5 right-0 ${TOOL_BTN} ${TOOL_IDLE} min-w-[44px]`}>
+                                    <Copy size={15} />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
                 </div>
               );
             })()
