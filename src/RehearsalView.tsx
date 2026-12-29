@@ -4,6 +4,7 @@ import {
     Minus, Plus, Pencil, Check, X, Undo2, Redo2, Loader2, ImagePlus,
     ZoomIn, ZoomOut, Maximize2, Minimize2,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { Song, Schedule } from "./types";
 import { LineupTrack } from "./LineupPlayer";
 
@@ -107,52 +108,49 @@ function useEditColumn(initialValue: string) {
     return { isEditing, draft, onChange, undo, redo, canUndo, canRedo, isDirty, startEdit, cancelEdit, setIsEditing };
 }
 
-// ── Confirmation dialog ───────────────────────────────────────────────────────
 interface ConfirmDialogProps {
     open: boolean;
     title: string;
     message: string;
-    confirmLabel?: string;
-    cancelLabel?: string;
+    songTitle?: string;
+    detail?: string;
+    confirmLabel: string;
     danger?: boolean;
     onConfirm: () => void;
     onCancel: () => void;
 }
-function ConfirmDialog({ open, title, message, confirmLabel = "Confirm", cancelLabel = "Cancel", danger, onConfirm, onCancel }: ConfirmDialogProps) {
+
+// Bottom sheet on phones, centred on desktop — same style as the delete note popup
+function ConfirmDialog({ open, title, message, songTitle, detail, confirmLabel, danger, onConfirm, onCancel }: ConfirmDialogProps) {
     if (!open) return null;
-    return (
-        <div className="fixed inset-0 z-[9000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="rounded-2xl shadow-2xl max-w-sm w-full p-6"
-                style={{ background: "#13151f", border: "1px solid rgba(255,255,255,0.09)" }}>
-                <h2 className="text-base font-bold text-white mb-1">{title}</h2>
-                <p className="text-sm mb-5" style={{ color: "rgba(255,255,255,0.5)" }}>{message}</p>
-                <div className="flex gap-3 justify-end">
-                    <button
-                        onClick={onCancel}
-                        className="px-4 py-2 rounded-xl text-sm font-semibold transition-all"
-                        style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.55)", border: "1px solid rgba(255,255,255,0.09)" }}
-                        onMouseEnter={e => (e.currentTarget.style.background = "rgba(255,255,255,0.1)")}
-                        onMouseLeave={e => (e.currentTarget.style.background = "rgba(255,255,255,0.06)")}
-                    >
-                        {cancelLabel}
+    return createPortal(
+        <div className="fixed inset-0 z-[9000] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+            <div role="alertdialog" aria-label={title}
+                className="w-full sm:max-w-sm max-h-[94dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+                <h2 className="text-[19px] font-extrabold text-gray-900 dark:text-white mb-1.5">{title}</h2>
+                <p className="text-[13.5px] leading-relaxed text-gray-500 dark:text-gray-400 mb-4">{message}</p>
+                {songTitle && (
+                    <div className="flex items-center gap-2.5 p-3 mb-4 rounded-2xl border border-gray-200 dark:border-gray-700">
+                        <Music size={18} className="shrink-0 text-gray-500 dark:text-gray-400" />
+                        <div className="min-w-0">
+                            <p className="text-sm font-bold text-gray-900 dark:text-white line-clamp-2 break-words">{songTitle}</p>
+                            {detail && <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{detail}</p>}
+                        </div>
+                    </div>
+                )}
+                <div className="flex gap-2">
+                    <button type="button" onClick={onCancel}
+                        className="flex-1 min-h-[46px] rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                        Keep editing
                     </button>
-                    <button
-                        onClick={onConfirm}
-                        className="px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"
-                        style={{
-                            background: danger
-                                ? "linear-gradient(135deg,#ef4444,#dc2626)"
-                                : "linear-gradient(135deg,#6366f1,#8b5cf6)",
-                            boxShadow: danger
-                                ? "0 4px 12px rgba(239,68,68,0.3)"
-                                : "0 4px 12px rgba(99,102,241,0.35)"
-                        }}
-                    >
+                    <button type="button" onClick={onConfirm}
+                        className={`flex-1 min-h-[46px] rounded-2xl text-sm font-bold text-white ${danger ? "bg-red-500 hover:bg-red-600" : "bg-indigo-600 hover:bg-indigo-700"}`}>
                         {confirmLabel}
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }
 
@@ -820,10 +818,11 @@ export default function RehearsalView({
             {/* Save confirmation */}
             <ConfirmDialog
                 open={confirmSave !== null}
-                title={`Save ${confirmSave === "lyrics" ? "Lyrics" : "Chords"}`}
-                message={`Save changes to "${currentSong?.title}"? This will update the ${confirmSave} for this song across the entire app.`}
-                confirmLabel="Save"
-                cancelLabel="Keep Editing"
+                title={`Save ${confirmSave}?`}
+                message={`This updates the ${confirmSave} of this song across the whole app.`}
+                songTitle={currentSong?.title}
+                detail={`${confirmSave === "lyrics" ? "Lyrics" : "Chords"} · ${safeActiveSong === "joyful" ? "Joyful" : "Solemn"}`}
+                confirmLabel={`Save ${confirmSave}`}
                 onConfirm={() => confirmSave && performSave(confirmSave)}
                 onCancel={() => setConfirmSave(null)}
             />
@@ -832,9 +831,10 @@ export default function RehearsalView({
             <ConfirmDialog
                 open={confirmDiscard !== null}
                 title="Discard changes?"
-                message="You have unsaved changes. Are you sure you want to discard them?"
+                message="Your unsaved changes will be lost."
+                songTitle={currentSong?.title}
+                detail={`${confirmDiscard === "lyrics" ? "Lyrics" : "Chords"} · ${safeActiveSong === "joyful" ? "Joyful" : "Solemn"}`}
                 confirmLabel="Discard"
-                cancelLabel="Keep Editing"
                 danger
                 onConfirm={() => {
                     if (confirmDiscard === "lyrics") lyricsEdit.cancelEdit();
