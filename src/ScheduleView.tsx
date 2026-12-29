@@ -485,11 +485,8 @@ const openScheduleEditor = (dateStr: string) => {
     setSchedPanelMode("view");
     setSelectedEventId(null);
     if (hasBirthdays || hasTasks) onEventPanelOpen?.();
-  } else if (eventsOnDate.length === 1) {
-    openEventById(eventsOnDate[0].id, dateStr);
-    // onEventPanelOpen called inside openEventById
   } else {
-    // Day view — show list
+    // Day panel, even for one event; tapping an event there opens its details
     setSelectedEventId(null);
     setSchedPanelMode("view");
     onEventPanelOpen?.();
