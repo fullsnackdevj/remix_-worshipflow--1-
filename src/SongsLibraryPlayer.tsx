@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { X, ListMusic, Shuffle, Repeat, Repeat1, Music2 } from "lucide-react";
+import { X, ListMusic, Shuffle, Repeat, Repeat1, Music2, Play, Pause, ChevronLeft, ChevronRight, Check } from "lucide-react";
 
 export interface LibraryTrack { id: string; title: string; artist: string; videoUrl: string; isFutureLineup?: boolean; }
 interface Props { tracks: LibraryTrack[]; futureLineupSongs?: LibraryTrack[]; startIndex?: number; onClose: () => void; }
@@ -25,7 +25,7 @@ const MINI_W = 288, MEDIUM_W = 360;
 function DragDots() {
   return (
     <div className="grid grid-cols-3 gap-[3px] pointer-events-none shrink-0">
-      {Array.from({ length: 9 }).map((_, i) => <div key={i} className="w-[3px] h-[3px] rounded-full bg-white/40" />)}
+      {Array.from({ length: 9 }).map((_, i) => <div key={i} className="w-[3px] h-[3px] rounded-full bg-gray-400" />)}
     </div>
   );
 }
@@ -249,7 +249,7 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
   const videoId = current ? extractVideoId(current.videoUrl) : "";
   const hasPrev = currentIdx > 0, hasNext = currentIdx < queue.length - 1;
 
-  const btnCls = "p-1.5 rounded-full hover:bg-white/10 text-white/50 hover:text-white transition-colors";
+  const btnCls = "w-10 h-10 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white transition-colors";
   const CycleBtn = () => (
     <button onClick={() => setMode(m => m === "full" ? "medium" : m === "medium" ? "mini" : "full")} title="Cycle size" className={btnCls}>
       <svg width="16" height="16" viewBox="0 0 19 19" fill="none">
@@ -259,12 +259,38 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
   );
   const CloseBtn = () => <button onClick={onClose} title="Close" className={btnCls}><X size={mode === "mini" ? 13 : 15} /></button>;
 
-  const PlayPauseBtn = ({ sz }: { sz: number }) => (
-    <button onClick={togglePlay} className="flex items-center justify-center rounded-full bg-white text-gray-900 hover:bg-gray-100 active:scale-95 transition-all shadow-md shrink-0" style={{ width: sz * 2.6, height: sz * 2.6 }}>
-      {isPlaying
-        ? <svg viewBox="0 0 24 24" fill="currentColor" style={{ width: sz, height: sz }}><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
-        : <svg viewBox="0 0 24 24" fill="currentColor" style={{ width: sz, height: sz }}><polygon points="5,3 19,12 5,21"/></svg>}
+  const PlayPauseBtn = ({ size }: { size: number }) => (
+    <button onClick={togglePlay} title={isPlaying ? "Pause" : "Play"} aria-label={isPlaying ? "Pause" : "Play"}
+      className="flex items-center justify-center rounded-full bg-indigo-600 hover:bg-indigo-700 text-white active:scale-95 transition-all shrink-0" style={{ width: size, height: size }}>
+      {isPlaying ? <Pause size={size * 0.38} fill="currentColor" /> : <Play size={size * 0.38} fill="currentColor" />}
     </button>
+  );
+
+  const toggleCls = (on: boolean) => `w-11 h-11 flex items-center justify-center rounded-xl transition-colors shrink-0 ${on ? "bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300" : "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"}`;
+  const stepCls = "w-11 h-11 flex items-center justify-center rounded-xl text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 transition-colors shrink-0";
+  const loopLabel = loopMode === "none" ? "No Loop" : loopMode === "all" ? "Loop All" : "Loop One";
+  const ShuffleBtn = () => <button onClick={toggleShuffle} title="Shuffle" aria-label="Shuffle" aria-pressed={isShuffled} className={toggleCls(isShuffled)}><Shuffle size={18} /></button>;
+  const LoopBtn = () => <button onClick={cycleLoop} title={loopLabel} aria-label={loopLabel} className={toggleCls(loopMode !== "none")}>{loopMode === "one" ? <Repeat1 size={18} /> : <Repeat size={18} />}</button>;
+  const PrevBtn = () => <button onClick={playPrev} disabled={!hasPrev} title="Previous" aria-label="Previous" className={stepCls}><ChevronLeft size={20} /></button>;
+  const NextBtn = () => <button onClick={playNext} disabled={!hasNext} title="Next" aria-label="Next" className={stepCls}><ChevronRight size={20} /></button>;
+
+  const Transport = () => (
+    <div className="flex items-center justify-center gap-3">
+      <ShuffleBtn /><PrevBtn /><PlayPauseBtn size={56} /><NextBtn /><LoopBtn />
+    </div>
+  );
+
+  const Thumb = () => (
+    <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-gray-200 dark:bg-gray-700">
+      {videoId && !thumbErr ? <img src={ytThumb(videoId)} alt={current.title} className="w-full h-full object-cover" onError={() => setThumbErr(true)} /> : <div className="w-full h-full flex items-center justify-center"><Music2 size={18} className="text-gray-400" /></div>}
+    </div>
+  );
+
+  const nowTitle = () => (
+    <div className="flex-1 min-w-0 overflow-hidden">
+      <MarqueeText text={current.title} className="text-sm font-bold text-gray-900 dark:text-white" />
+      {current.artist && <MarqueeText text={current.artist} className="text-xs text-gray-500 dark:text-gray-400" />}
+    </div>
   );
 
   const TrackRow = ({ t, i, isDisplayOnly }: { t: LibraryTrack; i: number; isDisplayOnly?: boolean }) => {
@@ -274,31 +300,31 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
       <button
         onClick={() => { if (isDisplayOnly && !hasVideo) return; if (!isDisplayOnly) setCurrentIdx(i); }}
         disabled={isDisplayOnly && !hasVideo}
-        className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left border-l-2 border-b border-b-white/[0.12] ${
+        className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left transition-colors ${
           isActive
-            ? "bg-emerald-600/[0.15] border-l-emerald-500"
+            ? "bg-indigo-100 dark:bg-indigo-900/40"
             : isDisplayOnly && !hasVideo
-              ? "opacity-50 cursor-not-allowed border-l-transparent"
-              : "hover:bg-white/[0.04] border-l-transparent"
+              ? "opacity-50 cursor-not-allowed"
+              : "hover:bg-gray-100 dark:hover:bg-gray-700/60"
         }`}
       >
-        <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-gray-800">
-          {vid ? <img src={ytThumb(vid)} alt={t.title} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><Music2 size={16} className="text-gray-600" /></div>}
+        <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-gray-200 dark:bg-gray-700">
+          {vid ? <img src={ytThumb(vid)} alt={t.title} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><Music2 size={16} className="text-gray-400" /></div>}
           {isActive && (
             <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
               <div className="flex gap-0.5 items-end h-4">
-                <span className="w-[3px] bg-emerald-400 animate-bounce rounded-sm" style={{ height: "100%", animationDelay: "0ms" }} />
-                <span className="w-[3px] bg-emerald-400 animate-bounce rounded-sm" style={{ height: "65%",  animationDelay: "150ms" }} />
-                <span className="w-[3px] bg-emerald-400 animate-bounce rounded-sm" style={{ height: "85%",  animationDelay: "300ms" }} />
+                <span className="w-[3px] bg-white animate-bounce rounded-sm" style={{ height: "100%", animationDelay: "0ms" }} />
+                <span className="w-[3px] bg-white animate-bounce rounded-sm" style={{ height: "65%",  animationDelay: "150ms" }} />
+                <span className="w-[3px] bg-white animate-bounce rounded-sm" style={{ height: "85%",  animationDelay: "300ms" }} />
               </div>
             </div>
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className={`text-sm font-semibold truncate leading-tight ${isActive ? "text-white" : "text-gray-200"}`}>{t.title}</p>
-          <p className="text-xs text-gray-500 truncate mt-0.5">{t.artist || "—"}</p>
+          <p className={`text-sm font-semibold truncate leading-tight ${isActive ? "text-indigo-700 dark:text-indigo-300" : "text-gray-900 dark:text-white"}`}>{t.title}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{t.artist || "—"}</p>
           {isDisplayOnly && !hasVideo && (
-            <span className="inline-block mt-1 text-[10px] font-semibold text-yellow-500/70 bg-yellow-500/10 px-1.5 py-0.5 rounded">No video link</span>
+            <span className="inline-block mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">No video link</span>
           )}
         </div>
       </button>
@@ -317,13 +343,15 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
     <>
       <style>{`@keyframes slpMarquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }`}</style>
 
-      {mode === "full" && <div className="fixed inset-0 z-[9998] bg-black/80 backdrop-blur-sm" onClick={() => setMode("medium")} />}
+      {mode === "full" && <div className="fixed inset-0 z-[9998] bg-black/70 backdrop-blur-sm" onClick={() => setMode("medium")} />}
 
       <div
         ref={shellRef}
-        className="fixed z-[9999] bg-[#0c0c14] shadow-[0_8px_40px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.07] rounded-2xl overflow-hidden flex flex-col"
+        className={`fixed z-[9999] border border-gray-200 dark:border-gray-700 shadow-[0_8px_40px_rgba(0,0,0,0.35)] rounded-2xl overflow-hidden flex flex-col ${
+          mode === "mini" ? "bg-gradient-to-br from-indigo-100 to-white dark:from-indigo-950 dark:to-gray-800" : "bg-white dark:bg-gray-800"
+        }`}
         style={mode === "full"
-          ? { top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "min(95vw,960px)", maxHeight: "95vh" }
+          ? { top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "min(95vw,960px)", height: "min(95vh,660px)" }
           : mobileSnap
             ? {
                 bottom: 0, left: 0, right: 0, width: "100%",
@@ -337,11 +365,11 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
 
         {/* ── FULL HEADER ─────────────────────────────────────────────── */}
         {mode === "full" && (
-          <div className="flex items-center justify-between px-5 py-3 bg-black/60 border-b border-white/[0.06] shrink-0">
+          <div className="flex items-center justify-between pl-4 pr-2 py-1.5 border-b border-gray-200 dark:border-gray-700 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <ListMusic size={15} className="text-emerald-400 shrink-0" />
-              <span className="text-sm font-bold text-white">Song Library</span>
-              <span className="text-xs text-white/40 shrink-0">· {queue.length} songs</span>
+              <ListMusic size={16} className="text-indigo-500 shrink-0" />
+              <span className="text-sm font-bold text-gray-900 dark:text-white">Song Library</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">{queue.length} songs</span>
             </div>
             <div className="flex items-center gap-1 shrink-0"><CycleBtn /><CloseBtn /></div>
           </div>
@@ -349,75 +377,48 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
 
         {/* ── MEDIUM HEADER ───────────────────────────────────────────── */}
         {mode === "medium" && (
-          <div className="flex items-center gap-3 px-4 py-4 bg-[#0c0c14] shrink-0 select-none border-b border-white/[0.06]">
+          <div className="flex items-center gap-3 pl-4 pr-2 py-2 shrink-0 select-none border-b border-gray-200 dark:border-gray-700">
             <DragDots />
-            <span className="text-lg font-bold text-white flex-1 tracking-tight truncate">Song Library</span>
+            <span className="text-sm font-bold text-gray-900 dark:text-white flex-1 truncate">Song Library</span>
             <div className="flex items-center gap-0.5"><CycleBtn /><CloseBtn /></div>
           </div>
         )}
 
         {/* ── MINI HEADER ─────────────────────────────────────────────── */}
         {mode === "mini" && (
-          <div className="flex items-center gap-2 px-3 py-2.5 bg-[#0c0c14] select-none shrink-0 border-b border-white/[0.06]">
+          <div className="flex items-center gap-2 pl-3 pr-1.5 pt-1 select-none shrink-0">
             <DragDots />
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <ListMusic size={12} className="text-emerald-400 shrink-0" />
-              <MarqueeText text={`${currentIdx + 1}/${queue.length} · ${current.title}`} className="text-xs font-bold text-white" />
-            </div>
-            <div className="flex items-center gap-0.5 shrink-0"><CycleBtn /><CloseBtn /></div>
+            <span className="flex-1 min-w-0 truncate text-xs font-semibold text-gray-500 dark:text-gray-400">
+              {currentIdx + 1}/{queue.length} in {showFutureOnly ? "Future Line-Up" : "Library"}
+            </span>
+            <div className="flex items-center shrink-0"><CycleBtn /><CloseBtn /></div>
           </div>
         )}
 
-        {/* ══════════════════════════════════════════════════════════════════
-            VIDEO — ALWAYS MOUNTED, NEVER UNMOUNTED.
-            Full width at top. height:0 in medium/mini so audio keeps playing.
-            ══════════════════════════════════════════════════════════════════ */}
-        <div
-          className="relative w-full bg-black shrink-0 overflow-hidden"
-          style={mode === "full" ? { paddingBottom: "min(56.25%, 46vh)" } : { height: 0 }}
-        >
-          <div id={playerDivId} className="absolute inset-0 w-full h-full" />
-        </div>
-
-        {/* ══════════════════════════════════════════════════════════════════
-            FULL MODE — 3 rows below header:
-            ROW 1: video (above, always mounted)
-            ROW 2: controls bar — full width
-            ROW 3: song library — full width, fills remaining space
-            ══════════════════════════════════════════════════════════════════ */}
-        {mode === "full" && (
-          <>
-            {/* ROW 2 ─ Controls bar, full width ─────────────────────────── */}
-            <div className="shrink-0 flex items-center gap-4 px-5 py-3 border-b border-white/[0.08] flex-wrap">
-              {/* Title + Artist */}
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-white truncate leading-tight">{current.title}</p>
-                {current.artist && <p className="text-xs text-gray-400 truncate">{current.artist}</p>}
-              </div>
-              {/* All controls in one row on the right */}
-              <div className="flex items-center gap-2 shrink-0 flex-wrap">
-
-                <button onClick={toggleShuffle} className={`flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 transition-colors ${isShuffled ? "bg-emerald-600/20 text-emerald-400" : "bg-white/[0.06] text-white/50 hover:text-white hover:bg-white/[0.1]"}`}>
-                  <Shuffle size={12} /><span className="hidden sm:inline">Shuffle</span>
-                </button>
-                <button onClick={cycleLoop} className={`flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 transition-colors ${loopMode !== "none" ? "bg-emerald-600/20 text-emerald-400" : "bg-white/[0.06] text-white/50 hover:text-white hover:bg-white/[0.1]"}`}>
-                  {loopMode === "one" ? <Repeat1 size={12}/> : <Repeat size={12}/>}
-                  <span className="hidden sm:inline">{loopMode === "none" ? "No Loop" : loopMode === "all" ? "Loop All" : "Loop One"}</span>
-                </button>
-                <button onClick={playPrev} disabled={!hasPrev}
-                  className="flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 transition-colors bg-white/[0.06] text-white/50 hover:text-white hover:bg-white/[0.1] disabled:opacity-30">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="w-3 h-3"><polyline points="15 18 9 12 15 6"/></svg><span className="hidden sm:inline">Prev</span>
-                </button>
-                <button onClick={playNext} disabled={!hasNext}
-                  className="flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 transition-colors bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 disabled:opacity-30">
-                  <span className="hidden sm:inline">Next</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="w-3 h-3"><polyline points="9 18 15 12 9 6"/></svg>
-                </button>
-              </div>
+        {/* Full size puts the video and the list side by side on wide screens.
+            The video stays at this spot in the tree in every size, so it is never
+            reloaded and audio keeps playing when it is hidden. */}
+        <div className={mode === "full" ? "flex-1 min-h-0 flex flex-col md:grid md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]" : "shrink-0"}>
+          <div className={mode === "full" ? "shrink-0 md:min-h-0 md:overflow-y-auto" : ""}>
+            <div
+              className="relative w-full bg-black overflow-hidden"
+              style={mode === "full" ? { paddingBottom: "min(56.25%, 36vh)" } : { height: 0 }}
+            >
+              <div id={playerDivId} className="absolute inset-0 w-full h-full" />
             </div>
+            {mode === "full" && (
+              <div className="px-4 py-3 space-y-3">
+                <div className="min-w-0">
+                  <p className="text-base font-bold text-gray-900 dark:text-white truncate leading-tight">{current.title}</p>
+                  {current.artist && <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{current.artist}</p>}
+                </div>
+                <Transport />
+              </div>
+            )}
+          </div>
 
-            {/* ROW 3 ─ Song Library — full width, fills all remaining space ─ */}
-            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              {/* Future Line-Up toggle — full-width row, always visible on all screen sizes */}
+          {mode === "full" && (
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden border-t md:border-t-0 md:border-l border-gray-200 dark:border-gray-700">
               <button
                 onClick={() => {
                   setShowFutureOnly(v => !v);
@@ -425,95 +426,51 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
                   setIsShuffled(false);
                   shufflePool.current = [];
                 }}
-                className={`w-full shrink-0 flex items-center gap-3 px-5 py-3 transition-all border-b ${
-                  showFutureOnly
-                    ? "bg-green-500/[0.08] border-green-500/30"
-                    : "bg-black/10 border-white/[0.07] hover:bg-white/[0.04]"
-                }`}
+                aria-pressed={showFutureOnly}
+                className="w-full min-h-[48px] shrink-0 flex items-center gap-3 px-4 border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors"
               >
-                {/* Checkbox */}
-                <div className={`w-4 h-4 rounded flex items-center justify-center border-2 transition-colors shrink-0 ${
-                  showFutureOnly ? "bg-green-500 border-green-500" : "border-gray-600"
-                }`}>
-                  {showFutureOnly && <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
-                </div>
-                {/* Label */}
-                <span className={`text-sm font-bold flex-1 text-left transition-colors ${
-                  showFutureOnly ? "text-green-400" : "text-white/50"
-                }`}>All Future Line-Up</span>
-                {/* Count badge */}
+                <span className={`w-5 h-5 rounded-md flex items-center justify-center border-2 shrink-0 ${showFutureOnly ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-400"}`}>
+                  {showFutureOnly && <Check size={13} strokeWidth={3} />}
+                </span>
+                <span className="text-sm font-semibold flex-1 text-left text-gray-900 dark:text-white">All Future Line-Up</span>
                 {futurePlayableTracks.length > 0 && (
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                    showFutureOnly ? "bg-green-500/30 text-green-300" : "bg-white/10 text-white/40"
-                  }`}>{futurePlayableTracks.length} song{futurePlayableTracks.length !== 1 ? "s" : ""}</span>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
+                    {futurePlayableTracks.length} song{futurePlayableTracks.length !== 1 ? "s" : ""}
+                  </span>
                 )}
               </button>
-              {/* Playlist label */}
-              <div className="px-5 py-2 border-b border-white/[0.1] bg-black/20 shrink-0 flex items-center justify-between">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
-                  {showFutureOnly && allFutureDisplayTracks.length > 0 ? (
-                    <span className="text-green-400">Future Line-Up · {allFutureDisplayTracks.length} song{allFutureDisplayTracks.length !== 1 ? "s" : ""}</span>
-                  ) : showFutureOnly && allFutureDisplayTracks.length === 0 ? (
-                    <span className="text-yellow-500/80">Future Line-Up · No songs tagged yet</span>
-                  ) : (
-                    `Song Library`
-                  )}
-                </p>
-              </div>
-              <div
-                className="flex-1 min-h-0 overflow-y-auto divide-y divide-white/[0.1]"
-                style={{ WebkitOverflowScrolling: "touch", scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.08) transparent" }}
-              >
+              <div className="flex-1 min-h-0 overflow-y-auto p-1.5" style={{ WebkitOverflowScrolling: "touch", scrollbarWidth: "thin" }}>
+                {showFutureOnly && allFutureDisplayTracks.length === 0 && (
+                  <p className="px-3 py-4 text-sm text-amber-600 dark:text-amber-400">No songs tagged for the Future Line-Up yet.</p>
+                )}
                 {showFutureOnly
                   ? allFutureDisplayTracks.map((t, i) => <React.Fragment key={t.id + i}><TrackRow t={t} i={i} isDisplayOnly={true} /></React.Fragment>)
                   : queue.map((t, i) => <React.Fragment key={t.id + i}><TrackRow t={t} i={i} /></React.Fragment>)
                 }
               </div>
             </div>
-          </>
-        )}
+          )}
+        </div>
 
-        {/* ── MEDIUM: scrollable playlist + sticky bar ─────────────────── */}
+        {/* ── MEDIUM: controls on top, playlist below ─────────────────── */}
         {mode === "medium" && (
           <>
-            <div className="overflow-y-auto divide-y divide-white/[0.1]" style={{ maxHeight: 380, WebkitOverflowScrolling: "touch", scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.06) transparent" }}>
-              {queue.map((t, i) => <React.Fragment key={t.id + i}><TrackRow t={t} i={i}/></React.Fragment>)}
+            <div className="shrink-0 px-3 py-3 space-y-2 border-b border-gray-200 dark:border-gray-700">
+              <div className="flex items-center gap-3"><Thumb />{nowTitle()}</div>
+              <Transport />
             </div>
-            <div className="shrink-0 bg-black/70 border-t border-white/[0.1] px-4 py-3 flex items-center gap-3">
-              <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-gray-700">
-                {videoId && !thumbErr ? <img src={ytThumb(videoId)} alt={current.title} className="w-full h-full object-cover" onError={() => setThumbErr(true)} /> : <div className="w-full h-full flex items-center justify-center"><Music2 size={16} className="text-gray-500"/></div>}
-              </div>
-              <div className="flex-1 min-w-0 overflow-hidden">
-                <MarqueeText text={current.title} className="text-sm font-bold text-white" />
-                {current.artist && <MarqueeText text={current.artist} className="text-xs text-gray-400" />}
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button onClick={toggleShuffle} className={`p-1.5 rounded-full transition-colors ${isShuffled ? "text-emerald-400" : "text-white/40 hover:text-white"}`}><Shuffle size={14}/></button>
-                <button onClick={playPrev} disabled={!hasPrev} className="p-1.5 rounded-full text-white/60 hover:text-white disabled:opacity-30 transition-colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="w-4 h-4"><polyline points="15 18 9 12 15 6"/></svg></button>
-                <PlayPauseBtn sz={14}/>
-                <button onClick={playNext} disabled={!hasNext} className="p-1.5 rounded-full text-white/60 hover:text-white disabled:opacity-30 transition-colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="w-4 h-4"><polyline points="9 18 15 12 9 6"/></svg></button>
-                <button onClick={cycleLoop} className={`p-1.5 rounded-full transition-colors ${loopMode !== "none" ? "text-emerald-400" : "text-white/40 hover:text-white"}`}>{loopMode === "one" ? <Repeat1 size={14}/> : <Repeat size={14}/>}</button>
-              </div>
+            <div className="min-h-0 overflow-y-auto p-1.5" style={{ maxHeight: 320, WebkitOverflowScrolling: "touch", scrollbarWidth: "thin" }}>
+              {queue.map((t, i) => <React.Fragment key={t.id + i}><TrackRow t={t} i={i}/></React.Fragment>)}
             </div>
           </>
         )}
 
-        {/* ── MINI: compact row ────────────────────────────────────────── */}
+        {/* ── MINI: song with play button, other controls below ────────── */}
         {mode === "mini" && (
-          <div className="flex items-center gap-3 px-3 py-2.5 bg-[#0a0a10] shrink-0">
-            <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-gray-700">
-              {videoId && !thumbErr ? <img src={ytThumb(videoId)} alt={current.title} className="w-full h-full object-cover" onError={() => setThumbErr(true)} /> : <div className="w-full h-full flex items-center justify-center"><Music2 size={18} className="text-gray-500"/></div>}
-            </div>
-            <div className="flex-1 min-w-0 overflow-hidden">
-              <MarqueeText text={current.title} className="text-sm font-bold text-white" />
-              {current.artist && <MarqueeText text={current.artist} className="text-xs text-gray-400" />}
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <button onClick={toggleShuffle} className={`p-1.5 rounded-full transition-colors ${isShuffled ? "text-emerald-400" : "text-white/40 hover:text-white"}`}><Shuffle size={13}/></button>
-              <button onClick={playPrev} disabled={!hasPrev} className="p-1.5 rounded-full text-white/60 hover:text-white disabled:opacity-30 transition-colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="w-3.5 h-3.5"><polyline points="15 18 9 12 15 6"/></svg></button>
-              <PlayPauseBtn sz={13}/>
-              <button onClick={playNext} disabled={!hasNext} className="p-1.5 rounded-full text-white/60 hover:text-white disabled:opacity-30 transition-colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="w-3.5 h-3.5"><polyline points="9 18 15 12 9 6"/></svg></button>
-              <button onClick={cycleLoop} className={`p-1.5 rounded-full transition-colors ${loopMode !== "none" ? "text-emerald-400" : "text-white/40 hover:text-white"}`}>{loopMode === "one" ? <Repeat1 size={13}/> : <Repeat size={13}/>}</button>
+          <div className="px-3 pb-2 shrink-0">
+            <div className="flex items-center gap-3"><Thumb />{nowTitle()}<PlayPauseBtn size={48} /></div>
+            <div className="flex items-center justify-around pt-1">
+              <ShuffleBtn /><PrevBtn /><NextBtn /><LoopBtn />
             </div>
           </div>
         )}
