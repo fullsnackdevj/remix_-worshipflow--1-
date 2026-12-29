@@ -45,6 +45,7 @@ const FORM_ADD = "w-full min-h-[44px] mb-2 rounded-2xl border border-dashed bord
 // Bottom sheet on phones, centred popup on larger screens
 const POPUP_WRAP = "fixed inset-0 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4";
 const POPUP_BOX = "w-full sm:max-w-[460px] max-h-[92dvh] sm:max-h-[min(90dvh,720px)] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl";
+const isPastDay = (date: string) => date < new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
 const DAY_BOX = "w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-left transition-colors";
 const LIST_CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60";
 const TOOL_BTN = "flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-sm font-bold whitespace-nowrap transition-colors";
@@ -514,6 +515,7 @@ const closeScheduleEditor = () => {
 
 const handleSaveSchedule = async () => {
   if (!selectedScheduleDate || isSavingSchedule) return;
+if (isPastDay(editingExisting?.date ?? selectedScheduleDate)) { showToast("error", "This date has passed. It can no longer be changed."); return; }
 if (!editSchedEventName.trim()) { showToast("error", "Event name is required."); return; }
   const isServiceEvent = ["sunday service", "midweek service"].includes(editSchedEventName.toLowerCase());
   const isMidweekSvc = editSchedEventName.toLowerCase() === "midweek service";
@@ -606,6 +608,7 @@ showToast("error", err.message || "Could not save event.");
 
 const handleDeleteSchedule = () => {
   if (!editingExisting) return;
+  if (isPastDay(editingExisting.date)) { showToast("error", "This date has passed. It can no longer be changed."); return; }
   const targetEvent = editingExisting; // capture before state changes
   showConfirm({
     title: "Remove Event",
@@ -862,17 +865,8 @@ showToast("error", "Could not save acknowledgment. Try again.");
         <div className="flex-1 min-w-0">
           {scheduleView === "month" ? ((() => {
             const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
-            const from = pickedDate?.startsWith(monthKey) ? pickedDate
-              : todayStr.startsWith(monthKey) ? todayStr : `${monthKey}-01`;
-            const upcoming = monthSchedules.filter(s => s.date >= from).sort((a, b) => a.date.localeCompare(b.date));
-            const fromBirthdays = birthdayMap[from.slice(5)] ?? [];
-            const fromTasks = myPlannerCards.filter(c => c.dueDate === from || c.startDate === from);
-            const panelOpen = !!selectedScheduleDate && (selectedDateEvents.length > 0 || schedPanelMode === "edit"
-              || (birthdayMap[selectedScheduleDate.slice(5)] ?? []).length > 0
-              || myPlannerCards.some(c => c.dueDate === selectedScheduleDate || c.startDate === selectedScheduleDate));
             return (
-            // The list sits beside the calendar when there is room, otherwise below it
-            <div className={`grid gap-4 items-start grid-cols-1 ${panelOpen ? "" : "xl:grid-cols-[minmax(0,1fr)_320px]"}`}>
+            <div>
               <div className="min-w-0">
                 {/* Day-of-week header */}
                 <div className="grid grid-cols-7">
@@ -929,44 +923,6 @@ showToast("error", "Could not save acknowledgment. Try again.");
                     );
                   })}
                 </div>
-              </div>
-
-              {/* Coming up, from the date picked */}
-              <div className="min-w-0" data-agenda>
-                <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">
-                  From {new Date(from + "T00:00:00").toLocaleDateString("en", { month: "long", day: "numeric" })}
-                </h3>
-                {fromBirthdays.length > 0 && (
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">🎂 {fromBirthdays.map(m => m.name).join(", ")}: birthday</p>
-                )}
-                {fromTasks.length > 0 && (
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">Ministry Hub tasks: {fromTasks.filter(c => c.completed).length}/{fromTasks.length} done</p>
-                )}
-                {upcoming.length === 0 ? (
-                  <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                    No events from this date to the end of the month.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {upcoming.map(ev => {
-                      const d = new Date(ev.date + "T00:00:00");
-                      const name = scheduleName(ev);
-                      return (
-                        <button key={ev.id} data-upcoming onClick={() => openEventById(ev.id, ev.date)}
-                          className={`w-full flex items-center gap-3 p-3 text-left rounded-2xl bg-white dark:bg-gray-800/90 border border-l-4 border-gray-200 dark:border-gray-700/60 hover:bg-gray-50 dark:hover:bg-gray-800 ${eventColor(name).edge}`}>
-                          <span className="w-10 shrink-0 text-center leading-tight">
-                            <span className="block text-xs text-gray-500 dark:text-gray-400">{d.toLocaleDateString("en", { weekday: "short" })}</span>
-                            <span className="block text-xl font-extrabold text-gray-900 dark:text-white">{d.getDate()}</span>
-                          </span>
-                          <span className="flex-1 min-w-0">
-                            <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{name}</span>
-                            {ev.worshipLeader && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">Led by {ev.worshipLeader.name}</span>}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             </div>
             );
