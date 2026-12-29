@@ -433,78 +433,109 @@ export default function LeaveCalendarView({
       )}
 
       {/* ── List View ──────────────────────────────────────────────────────── */}
-      {viewMode === "list" && (
-        <div className="flex-1 flex flex-col bg-white dark:bg-gray-900/90 rounded-2xl border border-gray-200 dark:border-white/8 overflow-hidden shadow-xl dark:shadow-black/40">
-          <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/30">
-            <h3 className="font-bold text-gray-700 dark:text-gray-300">All Leave Requests</h3>
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as any)}
-                  className="appearance-none bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm px-3 py-1.5 pr-8 focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium text-gray-700 dark:text-gray-200 cursor-pointer"
-                >
-                  <option value="all">All Statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="approved">Approved</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 dark:text-gray-400 pointer-events-none" />
+      {viewMode === "list" && (() => {
+        const waiting = listViewLeaves.filter(l => l.status === "pending");
+        const decided = listViewLeaves.filter(l => l.status !== "pending");
+        const when = (l: LeaveRequest) => {
+          const days = getDurationDays(l.startDate, l.endDate);
+          const thisYear = String(new Date().getFullYear());
+          const year = l.startDate.startsWith(thisYear) && l.endDate.startsWith(thisYear) ? "" : ` ${l.endDate.slice(0, 4)}`;
+          return `${formatRange(l.startDate, l.endDate)}${year}, ${days} ${days === 1 ? "day" : "days"}`;
+        };
+        const avatar = (l: LeaveRequest) => (
+          <span className={`w-10 h-10 shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(l.id)}`}>
+            {(l.memberName || "?")[0].toUpperCase()}
+          </span>
+        );
+        const pill = (l: LeaveRequest) => (
+          <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${
+            l.status === "approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+            : l.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200"
+            : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+          }`}>{l.status[0].toUpperCase() + l.status.slice(1)}</span>
+        );
+        const openOnKey = (l: LeaveRequest) => (e: React.KeyboardEvent) => {
+          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSelectedLeave(l); }
+        };
+
+        return (
+          <div className="w-full max-w-3xl mx-auto">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex-1 max-w-md grid grid-cols-4 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60" role="group" aria-label="Filter by status">
+                {([["all", "All"], ["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"]] as const).map(([value, label]) => (
+                  <button key={value} onClick={() => setStatusFilter(value)} aria-pressed={statusFilter === value}
+                    className={`min-h-[40px] rounded-xl text-[13px] font-bold transition-colors ${statusFilter === value ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+                    {label}
+                  </button>
+                ))}
               </div>
-              <button
-                onClick={(e) => { e.stopPropagation(); fetchLeaves(); }}
-                className="p-1.5 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                title="Refresh leaves"
-              >
-                <RefreshCw size={16} />
+              <button onClick={() => fetchLeaves()} title="Refresh leaves" aria-label="Refresh leaves" className={`${TOOL} w-10 shrink-0`}>
+                <RefreshCw size={16} className={isLoading ? "animate-spin" : ""} />
               </button>
             </div>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+
             {listViewLeaves.length === 0 ? (
-              <div className="text-center text-gray-500 py-10 font-medium">No leave requests found.</div>
+              <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+                {isLoading ? "Loading…" : "No leave requests found."}
+              </p>
             ) : (
-              listViewLeaves.map((leave) => (
-                <div key={leave.id} onClick={() => setSelectedLeave(leave)} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800/50 hover:border-teal-300 dark:hover:border-teal-700 cursor-pointer transition-colors">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded uppercase tracking-wider ${
-                        leave.status === "approved" ? "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200"
-                        : leave.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200"
-                        : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
-                      }`}>
-                        {leave.status}
-                      </span>
-                      <span className="font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
+              <>
+                {waiting.length > 0 && (
+                  <section className="mb-5" data-waiting>
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Waiting for approval ({waiting.length})</h3>
+                    <div className="space-y-2.5">
+                      {waiting.map(leave => (
+                        <div key={leave.id} role="button" tabIndex={0} onClick={() => setSelectedLeave(leave)} onKeyDown={openOnKey(leave)}
+                          className="p-3.5 rounded-2xl cursor-pointer bg-white dark:bg-gray-800/90 border border-amber-400 dark:border-amber-500/80 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                          <div className="flex items-center gap-3">
+                            {avatar(leave)}
+                            <span className="flex-1 min-w-0">
+                              <span className="block break-words text-[15px] font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
+                              <span className="block text-[13px] text-gray-500 dark:text-gray-400">{when(leave)}</span>
+                            </span>
+                            {pill(leave)}
+                          </div>
+                          {leave.reason && (
+                            <p className="mt-2.5 px-3 py-2 rounded-xl text-[13px] break-words line-clamp-3 bg-gray-100 dark:bg-gray-700/50 text-gray-700 dark:text-gray-200">{leave.reason}</p>
+                          )}
+                          {canApprove && (
+                            <div className="flex gap-2 mt-2.5">
+                              <button onClick={e => { e.stopPropagation(); handleUpdateStatus(leave.id, "rejected"); }}
+                                className="flex-1 min-h-[42px] rounded-xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30">Reject</button>
+                              <button onClick={e => { e.stopPropagation(); handleUpdateStatus(leave.id, "approved"); }}
+                                className="flex-1 min-h-[42px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">Approve</button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                    <div className="text-sm text-gray-500 dark:text-gray-400">
-                      <span className="font-semibold text-gray-700 dark:text-gray-300">{leave.startDate}</span> to <span className="font-semibold text-gray-700 dark:text-gray-300">{leave.endDate}</span>
-                      <span className="ml-2 text-xs opacity-70">({getDurationDays(leave.startDate, leave.endDate)} days)</span>
+                  </section>
+                )}
+
+                {decided.length > 0 && (
+                  <section data-decided>
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Already decided</h3>
+                    <div className="rounded-2xl overflow-hidden bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 divide-y divide-gray-200 dark:divide-gray-700/60">
+                      {decided.map(leave => (
+                        <button key={leave.id} onClick={() => setSelectedLeave(leave)}
+                          className="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                          {avatar(leave)}
+                          <span className="flex-1 min-w-0">
+                            <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
+                            <span className="block text-xs text-gray-500 dark:text-gray-400">{when(leave)}</span>
+                            {leave.reason && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{leave.reason}</span>}
+                          </span>
+                          {pill(leave)}
+                        </button>
+                      ))}
                     </div>
-                    {leave.reason && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400 italic mt-1 line-clamp-1">"{leave.reason}"</p>
-                    )}
-                  </div>
-                  
-                  {/* Quick Actions (Admin) */}
-                  {canApprove && leave.status === "pending" && (
-                    <div className="flex gap-2 shrink-0">
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); handleUpdateStatus(leave.id, "approved"); }}
-                        className="px-4 py-1.5 text-sm font-bold bg-teal-500 hover:bg-teal-600 text-white rounded-lg transition-colors"
-                      >Approve</button>
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); handleUpdateStatus(leave.id, "rejected"); }}
-                        className="px-4 py-1.5 text-sm font-bold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors"
-                      >Reject</button>
-                    </div>
-                  )}
-                </div>
-              ))
+                  </section>
+                )}
+              </>
             )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── Request Form Modal ──────────────────────────────────────────────── */}
       {showRequestForm && (
