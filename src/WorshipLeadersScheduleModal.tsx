@@ -1427,7 +1427,7 @@ export default function WorshipLeadersScheduleModal({
                   <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
                     Service Type
                   </label>
-                  <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     {(["sunday", "midweek"] as PreacherServiceType[]).map((svc) => (
                       <button
                         key={svc}
@@ -1720,7 +1720,7 @@ export default function WorshipLeadersScheduleModal({
 
               {/* Worship Leader Backup Singers */}
               {formCategory === "worship_leader" && (
-                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
                       Backup Singer 1
