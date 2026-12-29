@@ -1455,16 +1455,6 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   }, [messages]);
 
   // Back button — mobile only, returns to chat view from any sub-view
-  const BackBtn = ({ onBack }: { onBack?: () => void }) => (
-    <button
-      onClick={onBack ?? (() => setSidebarView("chat"))}
-      className="flex items-center gap-1 p-1.5 pr-2 text-gray-500 hover:text-indigo-300 hover:bg-indigo-900/20 rounded-lg transition-colors text-xs font-medium mr-1"
-    >
-      <ChevronDown size={14} className="rotate-90" />
-      <span>Back</span>
-    </button>
-  );
-
   // ── Computed: pinned in active channel ───────────────────────────────────
   const pinnedMessages = React.useMemo(() =>
     messages.filter(m => m.pinned).sort((a, b) => getMs(b.createdAt) - getMs(a.createdAt)),
@@ -1610,6 +1600,91 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   const isSharedView = SHARED_TABS.some(t => t.view === sharedView);
 
   // Plain function so the search box keeps its focus while typing
+  // Settings, shared by the team and dev chats. The sample chat on top uses the
+  // same styles as real messages, so a choice can be seen before leaving.
+  const renderSettings = () => {
+    const back = () => isDevMode ? setDevSubView("chat") : setSidebarView("chat");
+    const fill = isDevMode ? "bg-emerald-600" : "bg-indigo-600";
+    const save = (key: string, value: string) => { try { localStorage.setItem(`wf_${widgetId}_${key}`, value); } catch {} };
+    const card = "rounded-[18px] border border-gray-200 dark:border-gray-700 p-3.5";
+    const label = "text-[13px] font-extrabold text-gray-900 dark:text-white mb-2.5";
+
+    const segmented = <T extends string>(title: string, key: string, value: T, set: (v: T) => void, options: readonly (readonly [T, string])[]) => (
+      <div className={card}>
+        <p className={label}>{title}</p>
+        <div className="flex gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-800">
+          {options.map(([id, name]) => (
+            <button key={id} aria-pressed={value === id} onClick={() => { set(id); save(key, id); }}
+              className={`flex-1 min-h-[36px] rounded-xl text-[13px] font-extrabold transition-colors ${value === id ? `${fill} text-white` : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+
+    const sample = (mine: boolean, initials: string, name: string, nameCls: string, text: string) => (
+      <div className={`flex items-start gap-2.5 ${bubbles && mine ? "flex-row-reverse" : ""}`}>
+        {!(bubbles && mine) && <span className={`w-9 h-9 shrink-0 flex items-center justify-center text-xs font-extrabold text-white ${mine ? fill : "bg-sky-600"} ${avatarCls}`}>{initials}</span>}
+        <div className={bodyCls(mine)}>
+          <p className={`flex items-baseline gap-1.5 mb-0.5 ${bubbles && mine ? "justify-end" : ""}`}>
+            <span className={`text-[13px] font-extrabold ${nameCls}`}>{name}</span>
+            {timestampStyle !== "hidden" && <span className="text-[11px] text-gray-500">{timestampStyle === "absolute" ? "2:30 PM" : "5m ago"}</span>}
+          </p>
+          <div className={bubbleCls(mine, fill)}><p className="text-sm text-gray-800 dark:text-gray-200 break-words">{text}</p></div>
+        </div>
+      </div>
+    );
+
+    return (
+      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-gray-900">
+        <div className="flex items-center gap-1.5 px-2.5 py-2.5 border-b border-gray-200 dark:border-gray-700 shrink-0">
+          <button onClick={back} aria-label="Back" title="Back" className="w-10 h-10 flex items-center justify-center rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">
+            <ChevronDown size={20} className="rotate-90" />
+          </button>
+          <h3 className="flex-1 text-base font-extrabold text-gray-900 dark:text-white">Settings</h3>
+        </div>
+
+        <div aria-label="Preview" className="shrink-0 px-3.5 py-3 space-y-2.5 bg-gray-100 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700" style={bgPatternStyle}>
+          {sample(false, "MT", "Mia Tan", "text-gray-900 dark:text-white", "Rehearsal at 4, see you!")}
+          {sample(true, userName?.[0]?.toUpperCase() ?? "Y", "You", theme.nameClass, "I'll bring the charts.")}
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-3.5 space-y-3">
+          <div className={card}>
+            <p className={label}>Name color</p>
+            <div className="flex justify-between">
+              {THEMES.map(t => (
+                <button key={t.id} aria-label={t.label} title={t.label} aria-pressed={chatTheme === t.id}
+                  onClick={() => { setChatTheme(t.id); save("theme", t.id); }}
+                  className={`w-11 h-11 flex items-center justify-center rounded-full border-2 ${chatTheme === t.id ? "border-gray-900 dark:border-white" : "border-transparent"}`}>
+                  <span className={`w-[30px] h-[30px] rounded-full flex items-center justify-center text-white ${t.dotClass}`}>{chatTheme === t.id && <Check size={16} strokeWidth={3} />}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {segmented("Bubble style", "bubble", bubbleStyle, setBubbleStyle, [["flat", "Flat"], ["bubble", "Bubble"], ["minimal", "Minimal"]])}
+          {segmented("Background", "pattern", bgPattern, setBgPattern, [["none", "None"], ["dots", "Dots"], ["grid", "Grid"]])}
+          {segmented("Avatar shape", "avatar", avatarShape, setAvatarShape, [["circle", "Circle"], ["squircle", "Squircle"]])}
+          {segmented("Timestamps", "timestamp", timestampStyle, setTimestampStyle, [["relative", "Relative"], ["absolute", "Absolute"], ["hidden", "Hidden"]])}
+
+          <button role="switch" aria-checked={soundEnabled}
+            onClick={() => { const n = !soundEnabled; setSoundEnabled(n); save("sound", String(n)); }}
+            className="w-full flex items-center gap-3 text-left rounded-[18px] border border-gray-200 dark:border-gray-700 px-3.5 py-3">
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-extrabold text-gray-900 dark:text-white">Mention sound</span>
+              <span className="block text-[11.5px] font-semibold text-gray-500 dark:text-gray-400">Chime when @mentioned or @everyone</span>
+            </span>
+            <span className={`relative w-11 h-[26px] shrink-0 rounded-full transition-colors ${soundEnabled ? fill : "bg-gray-300 dark:bg-gray-700"}`}>
+              <span className={`absolute top-[3px] w-5 h-5 rounded-full bg-white shadow transition-all ${soundEnabled ? "left-[21px]" : "left-[3px]"}`} />
+            </span>
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderShared = () => {
     const ch = isDevMode ? devActiveCh : activeCh;
     const q = isDevMode ? devSearchQuery : searchQuery;
@@ -2155,103 +2230,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                   </>
                 )}
 
-                {devSubView === "settings" && (<div className="dark flex-1 min-h-0 flex flex-col bg-[#09090b]">
-                {/* ── Dev Settings sub-view (reuses shared theme settings) ── */}
-                {devSubView === "settings" && (
-                  <>
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800/60 shrink-0">
-                      <div className="flex items-center gap-2">
-                        <Settings size={14} className="text-emerald-400" />
-                        <h3 className="text-sm font-bold text-white leading-tight">Settings</h3>
-                      </div>
-                      <BackBtn onBack={() => setDevSubView("chat")} />
-                    </div>
-                    <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
-                      {/* Name color */}
-                      <div>
-                        <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>🎨</span> Name Color</p>
-                        <div className="grid grid-cols-3 gap-2">
-                          {THEMES.map(t => (
-                            <button key={t.id} onClick={() => { localStorage.setItem(`wf_${widgetId}_theme`, t.id); setChatTheme(t.id as ThemeId); }}
-                              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border transition-all ${chatTheme === t.id ? "bg-emerald-950/40 border-emerald-500/50 text-emerald-300" : "bg-gray-800/40 border-gray-700/40 text-gray-400 hover:bg-gray-800/70 hover:text-gray-300"}`}>
-                              <span className={`w-3 h-3 rounded-full shrink-0 ${t.dotClass}`} />
-                              <span className="text-xs font-medium">{t.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      {/* Bubble style */}
-                      <div className="border-t border-gray-800/60 pt-4">
-                        <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>💬</span> Bubble Style</p>
-                        <div className="grid grid-cols-3 gap-2">
-                          {([{id:"flat",label:"Flat",desc:"Slack-style"},{id:"bubble",label:"Bubble",desc:"iMessage"},{id:"minimal",label:"Minimal",desc:"Ultra clean"}] as const).map(opt => (
-                            <button key={opt.id} onClick={() => { setBubbleStyle(opt.id); try { localStorage.setItem(`wf_${widgetId}_bubble`, opt.id); } catch {} }}
-                              className={`flex flex-col items-start px-3 py-2.5 rounded-xl border transition-all ${bubbleStyle === opt.id ? "border-emerald-500/60 bg-emerald-900/20 text-emerald-300" : "border-gray-700/60 bg-gray-800/40 text-gray-400 hover:bg-gray-800/70"}`}>
-                              <span className="text-[11px] font-semibold">{opt.label}</span>
-                              <span className="text-[9px] text-gray-600">{opt.desc}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      {/* Background pattern */}
-                      <div className="border-t border-gray-800/60 pt-4">
-                        <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>🌐</span> Background</p>
-                        <div className="grid grid-cols-3 gap-2">
-                          {([{id:"none",label:"None",bg:""},{id:"dots",label:"Dots",bg:"radial-gradient(circle,rgba(255,255,255,0.15) 1px,transparent 1px)"},{id:"grid",label:"Grid",bg:"linear-gradient(rgba(255,255,255,0.1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.1) 1px,transparent 1px)"}] as const).map(opt => (
-                            <button key={opt.id} onClick={() => { setBgPattern(opt.id); try { localStorage.setItem(`wf_${widgetId}_pattern`, opt.id); } catch {} }}
-                              className={`flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-xl border transition-all ${bgPattern === opt.id ? "border-emerald-500/60 bg-emerald-900/20" : "border-gray-700/60 bg-gray-800/40 hover:bg-gray-800/70"}`}>
-                              <div className="w-full h-6 rounded-lg bg-gray-900" style={opt.bg ? {backgroundImage:opt.bg,backgroundSize:opt.id==="grid"?"14px 14px":"8px 8px"} : {}} />
-                              <span className={`text-[10px] font-medium ${bgPattern === opt.id ? "text-emerald-300" : "text-gray-400"}`}>{opt.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      {/* Avatar shape */}
-                      <div className="border-t border-gray-800/60 pt-4">
-                        <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>👤</span> Avatar Shape</p>
-                        <div className="grid grid-cols-2 gap-2">
-                          {([{id:"circle",label:"Circle",cls:"rounded-full"},{id:"squircle",label:"Squircle",cls:"rounded-[35%]"}] as const).map(opt => (
-                            <button key={opt.id} onClick={() => { setAvatarShape(opt.id); try { localStorage.setItem(`wf_${widgetId}_avatar`, opt.id); } catch {} }}
-                              className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border transition-all ${avatarShape === opt.id ? "border-emerald-500/60 bg-emerald-900/20 text-emerald-300" : "border-gray-700/60 bg-gray-800/40 text-gray-400 hover:bg-gray-800/70"}`}>
-                              <div className={`w-8 h-8 shrink-0 bg-emerald-800/60 flex items-center justify-center text-emerald-300 text-xs font-bold ${opt.cls}`}>J</div>
-                              <span className="text-[11px] font-semibold">{opt.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      {/* Timestamp style */}
-                      <div className="border-t border-gray-800/60 pt-4">
-                        <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>🕐</span> Timestamps</p>
-                        <div className="grid grid-cols-3 gap-2">
-                          {([{id:"relative",label:"Relative",ex:"5m ago"},{id:"absolute",label:"Absolute",ex:"2:30 PM"},{id:"hidden",label:"Hidden",ex:"—"}] as const).map(opt => (
-                            <button key={opt.id} onClick={() => { setTimestampStyle(opt.id); try { localStorage.setItem(`wf_${widgetId}_timestamp`, opt.id); } catch {} }}
-                              className={`flex flex-col items-start px-3 py-2.5 rounded-xl border transition-all ${timestampStyle === opt.id ? "border-emerald-500/60 bg-emerald-900/20 text-emerald-300" : "border-gray-700/60 bg-gray-800/40 text-gray-400 hover:bg-gray-800/70"}`}>
-                              <span className="text-[11px] font-semibold">{opt.label}</span>
-                              <span className="text-[10px] text-gray-600">{opt.ex}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      {/* Notifications */}
-                      <div className="border-t border-gray-800/60 pt-4 pb-4">
-                        <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>🔔</span> Notifications</p>
-                        <div className="space-y-2">
-                          <button onClick={() => { const n = !soundEnabled; setSoundEnabled(n); try { localStorage.setItem(`wf_${widgetId}_sound`, String(n)); } catch {} }}
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border transition-all ${soundEnabled ? "border-emerald-500/60 bg-emerald-900/20" : "border-gray-700/60 bg-gray-800/40"}`}>
-                            <div className="flex items-center gap-2">
-                              <span className="text-base">🔊</span>
-                              <div className="text-left"><p className="text-[11px] font-semibold text-gray-200">Mention Sound</p><p className="text-[9px] text-gray-600">Chime when @mentioned or @everyone</p></div>
-                            </div>
-                            <div className={`w-9 h-5 rounded-full transition-colors relative ${soundEnabled ? "bg-emerald-500" : "bg-gray-700"}`}>
-                              <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${soundEnabled ? "left-4" : "left-0.5"}`} />
-                            </div>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-                </div>)}
+                {devSubView === "settings" && renderSettings()}
               </>
             )}
 
@@ -2574,116 +2553,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
               </>
             )}
 
-            {sidebarView === "settings" && (<div className="dark flex-1 min-h-0 flex flex-col bg-[#09090b]">
-            {/* ══════════ SETTINGS VIEW ══════════ */}
-            {sidebarView === "settings" && (
-              <>
-                <div className="flex items-center px-3 py-2.5 border-b border-gray-800/60 shrink-0">
-                  <BackBtn />
-                  <Settings size={14} className="text-indigo-400 shrink-0" />
-                  <h3 className="text-sm font-bold text-white ml-1.5">Settings</h3>
-                  <div className="flex-1" />
-
-                </div>
-                <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
-
-                  {/* Name color */}
-                  <div>
-                    <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>🎨</span> Name Color</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {THEMES.map(t => (
-                        <button key={t.id} onClick={() => { setChatTheme(t.id); try { localStorage.setItem(`wf_${widgetId}_theme`, t.id); } catch {} }}
-                          className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border transition-all ${
-                            chatTheme === t.id ? "border-white/30 bg-white/10 scale-105" : "border-gray-700/60 bg-gray-800/40 hover:bg-gray-800/70"
-                          }`}>
-                          <div className={`w-3.5 h-3.5 rounded-full ${t.dotClass} shrink-0 ${chatTheme === t.id ? "ring-2 ring-white/40" : ""}`} />
-                          <span className={`text-[11px] font-medium ${chatTheme === t.id ? "text-white" : "text-gray-400"}`}>{t.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <div className="mt-3 p-2.5 bg-gray-900/60 border border-gray-800/60 rounded-xl flex items-center gap-2">
-                      <div className={`w-7 h-7 shrink-0 bg-indigo-900/60 flex items-center justify-center text-[10px] text-indigo-300 font-bold ${avatarCls}`}>J</div>
-                      <div><span className={`text-xs font-semibold ${theme.nameClass}`}>Your Name</span><span className="ml-1.5 text-[9px] text-indigo-500/70">you</span><p className="text-xs text-gray-300">Sample message</p></div>
-                    </div>
-                  </div>
-
-                  {/* Bubble style */}
-                  <div className="border-t border-gray-800/60 pt-4">
-                    <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>💬</span> Bubble Style</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {([{id:"flat",label:"Flat",desc:"Slack-style"},{id:"bubble",label:"Bubble",desc:"iMessage"},{id:"minimal",label:"Minimal",desc:"Ultra clean"}] as const).map(opt => (
-                        <button key={opt.id} onClick={() => { setBubbleStyle(opt.id); try { localStorage.setItem(`wf_${widgetId}_bubble`, opt.id); } catch {} }}
-                          className={`flex flex-col items-start px-3 py-2.5 rounded-xl border transition-all ${bubbleStyle === opt.id ? "border-indigo-500/60 bg-indigo-900/20 text-indigo-300" : "border-gray-700/60 bg-gray-800/40 text-gray-400 hover:bg-gray-800/70"}`}>
-                          <span className="text-[11px] font-semibold">{opt.label}</span>
-                          <span className="text-[9px] text-gray-600">{opt.desc}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Background pattern */}
-                  <div className="border-t border-gray-800/60 pt-4">
-                    <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>🌐</span> Background</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {([{id:"none",label:"None",bg:""},{id:"dots",label:"Dots",bg:"radial-gradient(circle,rgba(255,255,255,0.15) 1px,transparent 1px)"},{id:"grid",label:"Grid",bg:"linear-gradient(rgba(255,255,255,0.1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.1) 1px,transparent 1px)"}] as const).map(opt => (
-                        <button key={opt.id} onClick={() => { setBgPattern(opt.id); try { localStorage.setItem(`wf_${widgetId}_pattern`, opt.id); } catch {} }}
-                          className={`flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-xl border transition-all ${bgPattern === opt.id ? "border-indigo-500/60 bg-indigo-900/20" : "border-gray-700/60 bg-gray-800/40 hover:bg-gray-800/70"}`}>
-                          <div className="w-full h-6 rounded-lg bg-gray-900" style={opt.bg ? {backgroundImage:opt.bg,backgroundSize:opt.id==="grid"?"14px 14px":"8px 8px"} : {}} />
-                          <span className={`text-[10px] font-medium ${bgPattern === opt.id ? "text-indigo-300" : "text-gray-400"}`}>{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Avatar shape */}
-                  <div className="border-t border-gray-800/60 pt-4">
-                    <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>👤</span> Avatar Shape</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {([{id:"circle",label:"Circle",cls:"rounded-full"},{id:"squircle",label:"Squircle",cls:"rounded-[35%]"}] as const).map(opt => (
-                        <button key={opt.id} onClick={() => { setAvatarShape(opt.id); try { localStorage.setItem(`wf_${widgetId}_avatar`, opt.id); } catch {} }}
-                          className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border transition-all ${avatarShape === opt.id ? "border-indigo-500/60 bg-indigo-900/20 text-indigo-300" : "border-gray-700/60 bg-gray-800/40 text-gray-400 hover:bg-gray-800/70"}`}>
-                          <div className={`w-8 h-8 shrink-0 bg-indigo-800/60 flex items-center justify-center text-indigo-300 text-xs font-bold ${opt.cls}`}>J</div>
-                          <span className="text-[11px] font-semibold">{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Timestamp style */}
-                  <div className="border-t border-gray-800/60 pt-4">
-                    <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>🕐</span> Timestamps</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {([{id:"relative",label:"Relative",ex:"5m ago"},{id:"absolute",label:"Absolute",ex:"2:30 PM"},{id:"hidden",label:"Hidden",ex:"—"}] as const).map(opt => (
-                        <button key={opt.id} onClick={() => { setTimestampStyle(opt.id); try { localStorage.setItem(`wf_${widgetId}_timestamp`, opt.id); } catch {} }}
-                          className={`flex flex-col items-start px-3 py-2.5 rounded-xl border transition-all ${timestampStyle === opt.id ? "border-indigo-500/60 bg-indigo-900/20 text-indigo-300" : "border-gray-700/60 bg-gray-800/40 text-gray-400 hover:bg-gray-800/70"}`}>
-                          <span className="text-[11px] font-semibold">{opt.label}</span>
-                          <span className="text-[10px] text-gray-600">{opt.ex}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Notifications */}
-                  <div className="border-t border-gray-800/60 pt-4 pb-4">
-                    <p className="text-[10px] text-gray-500 mb-2.5 font-bold uppercase tracking-wider flex items-center gap-1.5"><span>🔔</span> Notifications</p>
-                    <div className="space-y-2">
-                      <button onClick={() => { const n = !soundEnabled; setSoundEnabled(n); try { localStorage.setItem(`wf_${widgetId}_sound`, String(n)); } catch {} }}
-                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border transition-all ${soundEnabled ? "border-indigo-500/60 bg-indigo-900/20" : "border-gray-700/60 bg-gray-800/40"}`}>
-                        <div className="flex items-center gap-2">
-                          <span className="text-base">🔊</span>
-                          <div className="text-left"><p className="text-[11px] font-semibold text-gray-200">Mention Sound</p><p className="text-[9px] text-gray-600">Chime when @mentioned or @everyone</p></div>
-                        </div>
-                        <div className={`w-9 h-5 rounded-full transition-colors relative ${soundEnabled ? "bg-indigo-500" : "bg-gray-700"}`}>
-                          <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${soundEnabled ? "left-4" : "left-0.5"}`} />
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-
-                </div>
-              </>
-            )}
-            </div>)}
+            {sidebarView === "settings" && renderSettings()}
           </div>{/* end main content */}
         </div>
       )}
