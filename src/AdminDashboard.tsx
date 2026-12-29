@@ -1,4 +1,5 @@
-import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
+import React, { useMemo, useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { gsap } from "gsap";
 import { db } from "./firebase";
 import { collection, getDocs, onSnapshot, query, orderBy } from "firebase/firestore";
 import { Member, ScheduleMember, Schedule, WorshipLeaderScheduleItem } from "./types";
@@ -133,6 +134,83 @@ function CardHeader({ title, action, onAction, rightContent }: {
     );
 }
 
+// ── Motion ────────────────────────────────────────────────────────────────────
+// Runs a GSAP animation only for people who have not asked for reduced motion
+function useMotion(run: () => void, deps: React.DependencyList) {
+    useLayoutEffect(() => {
+        const mm = gsap.matchMedia();
+        mm.add("(prefers-reduced-motion: no-preference)", run);
+        return () => mm.revert();
+    }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+function CountUp({ value }: { value: number }) {
+    const ref = useRef<HTMLSpanElement>(null);
+    useMotion(() => {
+        const n = { v: 0 };
+        gsap.to(n, { v: value, duration: 0.8, ease: "power2.out", onUpdate: () => { if (ref.current) ref.current.textContent = String(Math.round(n.v)); } });
+        return () => { if (ref.current) ref.current.textContent = String(value); };
+    }, [value]);
+    return <span ref={ref}>{value}</span>;
+}
+
+// ── Tabbed card ───────────────────────────────────────────────────────────────
+// Holds one card per tab. All stay mounted; only the picked one is shown.
+function TabbedCard({ labels, children }: { labels: string[]; children: React.ReactNode }) {
+    const [active, setActive] = useState(0);
+    const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+    const ink = useRef<HTMLSpanElement>(null);
+    const panel = useRef<HTMLDivElement>(null);
+    const first = useRef(true);
+
+    useLayoutEffect(() => {
+        const place = (animate: boolean) => {
+            const t = tabs.current[active];
+            if (!t || !ink.current) return;
+            const still = !animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            gsap.to(ink.current, { x: t.offsetLeft, width: t.offsetWidth, duration: still ? 0 : 0.35, ease: "power3.out", overwrite: true });
+        };
+        place(!first.current);
+        if (!first.current && panel.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            gsap.fromTo(panel.current, { opacity: 0 }, { opacity: 1, duration: 0.3, clearProps: "opacity" });
+        }
+        first.current = false;
+        const onResize = () => place(false);
+        window.addEventListener("resize", onResize);
+        return () => window.removeEventListener("resize", onResize);
+    }, [active]);
+
+    const onKey = (e: React.KeyboardEvent) => {
+        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        const next = (active + step + labels.length) % labels.length;
+        setActive(next);
+        tabs.current[next]?.focus();
+    };
+
+    return (
+        <div className={`${CARD} overflow-hidden`}>
+            <div role="tablist" onKeyDown={onKey} className="relative flex gap-1 p-1.5 border-b border-gray-100 dark:border-gray-700/60">
+                <span ref={ink} aria-hidden="true" className="absolute top-1.5 bottom-1.5 left-0 rounded-xl bg-gray-100 dark:bg-gray-700/70" />
+                {labels.map((label, i) => (
+                    <button key={label} ref={el => { tabs.current[i] = el; }} type="button" role="tab" id={`dash-tab-${i}`}
+                        aria-selected={i === active} aria-controls="dash-panel" tabIndex={i === active ? 0 : -1} onClick={() => setActive(i)}
+                        className={`relative flex-1 min-h-[44px] rounded-xl text-sm font-semibold ${i === active ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-gray-400"}`}>
+                        {label}
+                    </button>
+                ))}
+            </div>
+            <div ref={panel} id="dash-panel" role="tabpanel" aria-labelledby={`dash-tab-${active}`}>
+                {React.Children.toArray(children).map((child, i) => (
+                    <div key={i} hidden={i !== active} className="[&>div]:border-0 [&>div]:shadow-none [&>div]:rounded-none [&>div]:bg-transparent">
+                        {child}
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 // ── Stat strip ────────────────────────────────────────────────────────────────
 function StatStrip({ stats }: { stats: { label: string; value: number; sub: string; onClick?: () => void }[] }) {
     return (
@@ -140,7 +218,7 @@ function StatStrip({ stats }: { stats: { label: string; value: number; sub: stri
             {stats.map(st => (
                 <button key={st.label} type="button" onClick={st.onClick} disabled={!st.onClick}
                     className="min-h-[76px] px-1 py-3 text-center enabled:hover:bg-gray-50 dark:enabled:hover:bg-gray-700/40 transition-colors">
-                    <span className="block text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{st.value}</span>
+                    <span className="block text-2xl font-bold tabular-nums text-gray-900 dark:text-white"><CountUp value={st.value} /></span>
                     <span className="block text-xs text-gray-700 dark:text-gray-200 font-semibold">{st.label}</span>
                     <span className="block text-xs text-gray-500 dark:text-gray-400">{st.sub}</span>
                 </button>
@@ -670,8 +748,10 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
             title: "📋 THIS WEEK'S MINISTRY SCHEDULE (MID-WEEK & SUNDAY)",
             shortDate: false,
         });
+        const button = e.currentTarget;
         const success = await copyTextToClipboard(text);
         if (success) {
+            if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) gsap.fromTo(button, { scale: 0.8 }, { scale: 1, duration: 0.35, ease: "back.out(3)", clearProps: "transform" });
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         }
@@ -780,6 +860,9 @@ export default function AdminDashboard({
         return Object.entries(g).sort((a, b) => b[1] - a[1]);
     }, [members]);
 
+    const rootRef = useRef<HTMLDivElement>(null);
+    useMotion(() => { gsap.from(rootRef.current, { opacity: 0, duration: 0.35, clearProps: "opacity" }); }, []);
+
     const myMember = useMemo(() => members.find(m => m.email?.toLowerCase().trim() === userEmail?.toLowerCase().trim()), [members, userEmail]);
     const myMemberId = myMember?.id ?? null;
     const first = userName.split(" ")[0] || "Admin";
@@ -885,7 +968,7 @@ export default function AdminDashboard({
 
 
     return (
-        <div className="space-y-5 p-0">
+        <div ref={rootRef} className="space-y-5 p-0">
             {/* ── Greeting ────────────────────────────────────────────────── */}
             <div className="flex items-end justify-between gap-3">
                 <div className="min-w-0">
@@ -999,39 +1082,21 @@ export default function AdminDashboard({
             )}
 
             {/* ── Main section: service first, then numbers and extras ── */}
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
-                <div className="lg:col-span-3 min-w-0 flex flex-col gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                <div className="min-w-0 flex flex-col gap-5">
                     <NextServiceCard ev={nextEvent} songs={songs} members={members} myMemberId={myMemberId}
                         onDetails={() => onNavigate("schedule")}
                         onPlayLineup={onOpenLineup && lineupTrackCount > 0 ? onOpenLineup : undefined}
                         lineupDisabled={isLineupOpen || isLibraryOpen}
                         lineupTitle={isLineupOpen ? "Now Playing" : isLibraryOpen ? "Close Library Player first" : "Lineup Available"} />
-                    <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} />
-                    <MinistryScheduleCard onNavigate={onNavigate} schedules={schedules} />
-                </div>
-                <div className="lg:col-span-2 min-w-0 flex flex-col gap-5">
                     <StatStrip stats={[
                         { label: "Songs", value: songs.length, sub: `${songsUsed} in services`, onClick: () => onNavigate("songs") },
                         { label: "Members", value: members.length, sub: `${members.length} registered`, onClick: () => onNavigate("members") },
                         { label: "Events", value: totalEvents, sub: `${upcomingEvents.length} upcoming`, onClick: () => onNavigate("schedule") },
                         { label: "Issues", value: openBugs + openFeqs, sub: `${openBugs} bugs · ${openFeqs} req` },
                     ]} />
-                    <VerseOfTheDay userId={userId} userName={userName.split(" ")[0] || userName} userPhoto="" compact />
-                    <TopListenersCard currentUserId={userId} />
-                </div>
-            </div>
-
-            {/*
-             * BENTO GRID — Design System v2.0 responsive breakpoints:
-             * Mobile  (0–639px):   1-col, vertical stack
-             * Tablet  (640–1023px): 2-col grid (sm:grid-cols-2)
-             * Desktop (1024–1279px): 2-col grid (lg:grid-cols-2)
-             * Wide    (1280px+):   3-col grid (xl:grid-cols-3)
-             */}
-            <div className="grid gap-5 grid-cols-1 md:grid-cols-2">
-
-                {/* ── ROW 1 ─────────────────────────── */}
-
+                    <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} />
+                    <TabbedCard labels={["Events", "Songs", "Team", "News"]}>
                 {/* Upcoming Events — current + next month, including birthdays */}
                 {(() => {
                     const now = new Date(); now.setHours(0,0,0,0);
@@ -1111,8 +1176,6 @@ export default function AdminDashboard({
                     );
                 })()}
 
-
-                {/* ── ROW 2 ─────────────────────────── */}
 
                 {/* Recently Added Songs */}
                 <Tile onClick={() => onNavigate("songs")}>
@@ -1207,8 +1270,13 @@ export default function AdminDashboard({
                         )}
                     </div>
                 </Tile>
-
-
+                    </TabbedCard>
+                </div>
+                <div className="min-w-0 flex flex-col gap-5">
+                    <MinistryScheduleCard onNavigate={onNavigate} schedules={schedules} />
+                    <VerseOfTheDay userId={userId} userName={userName.split(" ")[0] || userName} userPhoto="" compact />
+                    <TopListenersCard currentUserId={userId} />
+                </div>
             </div>
 
         </div>
