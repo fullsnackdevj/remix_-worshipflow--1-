@@ -77,7 +77,7 @@ const SHOW_PLAYLIST: boolean = false;
 // Hidden modules. Set to true to bring one back (Ministry Hub: see features.ts).
 const SHOW_EVENTS: boolean = false;
 const SHOW_FREEDOM_WALL: boolean = false;
-const SHOW_LIVE_STAGE: boolean = false; // Guests keep it: it is their only screen
+const SHOW_LIVE_STAGE: boolean = false; // Also the only guest screen: guests see a notice while off
 const LiveStageView       = lazy(() => import("./LiveStageView"));
 // AutoTextarea & DatePicker are tiny UI primitives — import statically to avoid extra chunk round-trips
 import AutoTextarea from "./AutoTextarea";
@@ -1663,7 +1663,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
           </>)}
 
           {/* Live Stage — Admin OR members with liveStageAccess OR Guest role */}
-          {(SHOW_LIVE_STAGE ? (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) : isGuest) && (
+          {SHOW_LIVE_STAGE && (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && (
             <div className="relative group/tip">
               <button
                 onClick={() => { setCurrentView("live-stage"); setIsMobileMenuOpen(false); }}
@@ -1810,7 +1810,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               Mobile  : always shown (sidebar is hidden, user needs an escape route)
               Desktop : only on "detached" views (rehearsal, admin, playground, team-notes)
                         — sidebar handles navigation for songs / members / schedule       */}
-          {currentView !== "dashboard" && (
+          {currentView !== "dashboard" && !isGuest && (
             <button
               onClick={() => {
                 // If we're on songs and a song detail is open, go BACK to the song list
@@ -1835,7 +1835,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
           <div className="flex-1 flex items-center gap-2.5 min-w-0">
             <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white whitespace-nowrap truncate">
-              {currentView === "dashboard" ? "Dashboard" : currentView === "schedule" ? "Scheduling" : currentView === "leave-calendar" ? "Leave Calendar" : currentView === "members" ? "Team Members" : currentView === "admin" ? "Team Access" : currentView === "playground" ? "Playground" : currentView === "planner" ? "Ministry Hub" : currentView === "team-notes" ? "Notes" : currentView === "rehearsal" ? "Rehearsal" : currentView === "freedom-wall" ? "Freedom Wall" : currentView === "preaching" ? "Preaching" : currentView === "design-requests" ? "Design Requests" : currentView === "events" ? "Events" : currentView === "bible" ? "Bible" : currentView === "playlist" ? "Playlist" : currentView === "live-stage" ? "Live Stage" : "Song Management"}
+              {isGuest && !SHOW_LIVE_STAGE ? "WorshipFlow" : currentView === "dashboard" ? "Dashboard" : currentView === "schedule" ? "Scheduling" : currentView === "leave-calendar" ? "Leave Calendar" : currentView === "members" ? "Team Members" : currentView === "admin" ? "Team Access" : currentView === "playground" ? "Playground" : currentView === "planner" ? "Ministry Hub" : currentView === "team-notes" ? "Notes" : currentView === "rehearsal" ? "Rehearsal" : currentView === "freedom-wall" ? "Freedom Wall" : currentView === "preaching" ? "Preaching" : currentView === "design-requests" ? "Design Requests" : currentView === "events" ? "Events" : currentView === "bible" ? "Bible" : currentView === "playlist" ? "Playlist" : currentView === "live-stage" ? "Live Stage" : "Song Management"}
             </h1>
             {/* Mobile offline badge — shows in topbar on mobile since sidebar is hidden */}
             {!isOnline && (
@@ -2029,8 +2029,14 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
              4000px canvas from bleeding into the rest of the app layout */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden wf-page-bg">
           <div className="flex flex-col h-full">
+            {isGuest && !SHOW_LIVE_STAGE ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center">
+                <h2 className="text-lg font-bold text-gray-900 dark:text-white">Nothing to show yet</h2>
+                <p className="max-w-xs text-sm text-gray-500 dark:text-gray-400">Guest accounts have no screens right now. Ask your admin if you need access.</p>
+              </div>
+            ) : (<>
             {/* ── Keep-alive LiveStageView — always mounted, shown/hidden via CSS ── */}
-            {(SHOW_LIVE_STAGE ? (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) : isGuest) && (
+            {SHOW_LIVE_STAGE && (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && (
               <div
                 style={{
                   display: currentView === "live-stage" ? "flex" : "none",
@@ -2332,6 +2338,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               </Suspense>
               </ModuleErrorBoundary>
             </div>
+            </>)}
           </div>
         </main>
       </div>
