@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight, ChevronDown, X, Clock } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight, ChevronDown, X, CalendarDays } from "lucide-react";
 
 interface DateTimePickerProps {
   /** "YYYY-MM-DDTHH:mm" (datetime-local format) or "" */
@@ -15,7 +16,7 @@ const MONTHS = [
   "January","February","March","April","May","June",
   "July","August","September","October","November","December",
 ];
-const DAY_LABELS = ["Su","Mo","Tu","We","Th","Fr","Sa"];
+const DAY_LABELS = ["S","M","T","W","T","F","S"];
 
 function parseVal(s: string) {
   if (!s) return null;
@@ -38,7 +39,7 @@ function formatDisplay(s: string) {
   const h12  = p.hh % 12 || 12;
   const ampm = p.hh >= 12 ? "PM" : "AM";
   const mm   = String(p.mm).padStart(2, "0");
-  return `${MONTHS[p.m - 1]} ${p.d}, ${p.y}  ·  ${h12}:${mm} ${ampm}`;
+  return `${MONTHS[p.m - 1].slice(0, 3)} ${p.d}, ${p.y} at ${h12}:${mm} ${ampm}`;
 }
 
 export default function DateTimePicker({
@@ -52,7 +53,7 @@ export default function DateTimePicker({
 
   const [open, setOpen]         = useState(false);
   const [yearMode, setYearMode] = useState(false);
-  const [openUp, setOpenUp]     = useState(false); // flip above trigger when space below is tight
+  const [tab, setTab]           = useState<"date" | "time">("date");
 
   const parsed = parseVal(value);
   const [viewYear,  setViewYear]  = useState(parsed?.y  ?? now.getFullYear());
@@ -62,7 +63,8 @@ export default function DateTimePicker({
   const [selHour,   setSelHour]   = useState(parsed?.hh ?? now.getHours());
   const [selMin,    setSelMin]    = useState(parsed?.mm ?? 0);
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const hourRef = useRef<HTMLDivElement>(null);
+  const minRef  = useRef<HTMLDivElement>(null);
 
   // Sync inbound value → local state
   useEffect(() => {
@@ -78,17 +80,14 @@ export default function DateTimePicker({
     }
   }, [value]);
 
-  // Close on outside click
+  // Bring the chosen hour and minute into view when the Time tab opens
   useEffect(() => {
-    if (!open) return;
-    const fn = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) {
-        setOpen(false); setYearMode(false);
-      }
-    };
-    document.addEventListener("mousedown", fn);
-    return () => document.removeEventListener("mousedown", fn);
-  }, [open]);
+    if (!open || tab !== "time") return;
+    [hourRef.current, minRef.current].forEach(list => {
+      const chosen = list?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (list && chosen) list.scrollTop = chosen.offsetTop - list.clientHeight / 2 + chosen.clientHeight / 2;
+    });
+  }, [open, tab]);
 
   const emit = useCallback((date: string, hh: number, mm: number) => {
     if (!date) return;
@@ -100,18 +99,11 @@ export default function DateTimePicker({
     if (p) { setViewYear(p.y); setViewMonth(p.m); }
     else   { setViewYear(now.getFullYear()); setViewMonth(now.getMonth() + 1); }
     setYearMode(false);
-
-    // ── Smart flip: open upward if not enough space below ──
-    if (containerRef.current) {
-      const rect       = containerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
-      const DROPDOWN_H = 430; // approximate dropdown pixel height
-      setOpenUp(spaceBelow < DROPDOWN_H && spaceAbove > spaceBelow);
-    }
-
-    setOpen(o => !o);
+    setTab("date");
+    setOpen(true);
   };
+
+  const close = () => { setOpen(false); setYearMode(false); };
 
   const prevMonth = () => setViewMonth(m => { if (m === 1) { setViewYear(y => y - 1); return 12; } return m - 1; });
   const nextMonth = () => setViewMonth(m => { if (m === 12) { setViewYear(y => y + 1); return 1; } return m + 1; });
@@ -141,6 +133,7 @@ export default function DateTimePicker({
   const setMin5   = (m: number) => { setSelMin(m);  emit(selDate, selHour, m); };
 
   const fmt12 = (h: number) => { const h12 = h % 12 || 12; return String(h12).padStart(2,"0"); };
+  const picked = parseVal(value);
 
   // Year range: current year ± 10
   const maxYear  = now.getFullYear() + 5;
@@ -148,198 +141,134 @@ export default function DateTimePicker({
   const yearRange: number[] = [];
   for (let y = maxYear; y >= minYear; y--) yearRange.push(y);
 
+  const iconBtn = "w-10 h-10 shrink-0 flex items-center justify-center rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800";
+  const tabCls = (on: boolean) => `flex-1 min-h-[46px] rounded-xl text-[11.5px] font-bold transition-colors ${on ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`;
+  const timeList = "relative h-[258px] overflow-y-auto no-scrollbar rounded-2xl p-1 bg-gray-100 dark:bg-gray-800";
+  const timeItem = (on: boolean) => `block w-full min-h-[36px] rounded-[10px] text-[13px] font-extrabold ${on ? "bg-indigo-600 text-white" : "text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700"}`;
+
   return (
-    <div ref={containerRef} className="relative">
+    <div>
       {label && (
-        <label className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1 block">
-          {label}
-        </label>
+        <label className="block mb-1.5 text-xs font-extrabold text-gray-500 dark:text-gray-400">{label}</label>
       )}
 
       {/* ── Trigger ── */}
-      <button
-        type="button"
-        onClick={handleOpen}
-        className={[
-          "w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-left text-sm font-medium transition-all",
-          "bg-white dark:bg-gray-800/80",
-          open
-            ? "border-amber-500 ring-2 ring-amber-500/20"
-            : "border-gray-300 dark:border-gray-600 hover:border-amber-400 dark:hover:border-amber-500",
-        ].join(" ")}
-      >
-        <span className="shrink-0 text-amber-500 text-base leading-none">
-          {icon ?? <Clock size={15} />}
-        </span>
-        <span className={`flex-1 ${value ? "text-gray-900 dark:text-gray-100" : "text-gray-400 dark:text-gray-500"} text-xs`}>
-          {formatDisplay(value) || placeholder}
-        </span>
-        <span className="flex items-center gap-1">
-          {value && (
-            <span
-              role="button"
-              onClick={e => { e.stopPropagation(); onChange(""); setSelDate(""); }}
-              className="p-0.5 text-gray-300 dark:text-gray-600 hover:text-red-400 transition-colors rounded cursor-pointer"
-            >
-              <X size={13} />
-            </span>
-          )}
-          <ChevronDown size={14} className={`text-gray-400 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
-        </span>
-      </button>
+      <div className={`flex items-center rounded-2xl border bg-white dark:bg-gray-900 transition-shadow ${open ? "border-indigo-500 ring-2 ring-indigo-500/20" : "border-gray-300 dark:border-gray-600"}`}>
+        <button type="button" onClick={handleOpen} aria-haspopup="dialog" aria-expanded={open}
+          className="flex-1 min-w-0 min-h-[48px] flex items-center gap-2.5 pl-3 text-left">
+          <span className="shrink-0 text-gray-500 dark:text-gray-400">{icon ?? <CalendarDays size={17} />}</span>
+          <span className={`flex-1 truncate text-[13.5px] ${value ? "font-extrabold text-gray-900 dark:text-white" : "font-bold text-gray-500 dark:text-gray-400"}`}>
+            {formatDisplay(value) || placeholder}
+          </span>
+          {!value && <ChevronDown size={16} className="mr-3 shrink-0 text-gray-400" />}
+        </button>
+        {value && (
+          <button type="button" aria-label={`Clear ${label ?? "date and time"}`}
+            onClick={() => { onChange(""); setSelDate(""); }}
+            className="w-11 h-11 shrink-0 flex items-center justify-center text-gray-400 hover:text-red-500">
+            <X size={16} />
+          </button>
+        )}
+      </div>
 
-      {/* ── Dropdown ── */}
-      {open && (
-        <div className={[
-          "absolute z-[400]",
-          openUp ? "bottom-full mb-2" : "top-full mt-2",
-          "w-full min-w-[300px] max-w-[360px]",
-          "bg-gray-900 border border-gray-700",
-          "rounded-2xl shadow-2xl overflow-hidden",
-        ].join(" ")}>
+      {/* ── Sheet on phones, centred on wider screens ── */}
+      {open && createPortal(
+        <div className="fixed inset-0 z-[600] flex items-end sm:items-center justify-center bg-black/60 sm:p-4"
+          onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) close(); }}>
+          <div role="dialog" aria-label={label ?? placeholder}
+            className="w-full sm:max-w-[370px] max-h-[94dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-2xl pb-[env(safe-area-inset-bottom)]">
 
-          {/* ── Calendar Header ── */}
-          <div className="flex items-center px-4 pt-4 pb-2 gap-1">
-            {!yearMode && (
-              <button type="button" onClick={prevMonth}
-                className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-800 hover:text-gray-300 transition-colors">
-                <ChevronLeft size={15} />
+            <div className="flex gap-1 mx-3.5 mt-3.5 p-1 rounded-2xl bg-gray-100 dark:bg-gray-800">
+              <button type="button" aria-pressed={tab === "date"} onClick={() => { setTab("date"); setYearMode(false); }} className={tabCls(tab === "date")}>
+                Date<span className="block text-sm font-extrabold">{picked ? `${MONTHS[picked.m - 1].slice(0, 3)} ${picked.d}` : "Pick a day"}</span>
               </button>
-            )}
-            <button type="button" onClick={() => setYearMode(y => !y)}
-              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl hover:bg-gray-800 transition-colors">
-              <span className="font-bold text-sm text-white">{MONTHS[viewMonth - 1]} {viewYear}</span>
-              <ChevronDown size={12} className={`text-amber-400 transition-transform duration-200 ${yearMode ? "rotate-180" : ""}`} />
-            </button>
-            {!yearMode && (
-              <button type="button" onClick={nextMonth}
-                className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-800 hover:text-gray-300 transition-colors">
-                <ChevronRight size={15} />
+              <button type="button" aria-pressed={tab === "time"} onClick={() => { setTab("time"); setYearMode(false); }} className={tabCls(tab === "time")}>
+                Time<span className="block text-sm font-extrabold">{selHour % 12 || 12}:{String(selMin).padStart(2,"0")} {selHour >= 12 ? "PM" : "AM"}</span>
               </button>
-            )}
-          </div>
-
-          {/* ── Year grid ── */}
-          {yearMode && (
-            <div className="px-4 pb-3 grid grid-cols-4 gap-1 max-h-40 overflow-y-auto">
-              {yearRange.map(y => (
-                <button key={y} type="button"
-                  onClick={() => { setViewYear(y); setYearMode(false); }}
-                  className={[
-                    "py-1.5 text-xs rounded-lg font-semibold transition-all",
-                    y === viewYear
-                      ? "bg-amber-500 text-white shadow-sm"
-                      : "text-gray-400 hover:bg-gray-800 hover:text-amber-400",
-                  ].join(" ")}
-                >{y}</button>
-              ))}
             </div>
-          )}
 
-          {/* ── Calendar grid ── */}
-          {!yearMode && (
-            <div className="px-4">
-              {/* Day-of-week row */}
-              <div className="grid grid-cols-7 mb-1">
-                {DAY_LABELS.map(d => (
-                  <div key={d} className="text-center py-1 text-[11px] font-bold text-gray-600 uppercase tracking-wide">{d}</div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-7 gap-y-1">
-                {Array.from({ length: firstDow }).map((_, i) => <div key={`e${i}`} />)}
-                {Array.from({ length: daysInMonth }).map((_, i) => {
-                  const day  = i + 1;
-                  const ymd  = toYMD(viewYear, viewMonth, day);
-                  const isSel    = ymd === selDate;
-                  const isToday  = ymd === today;
-                  const disabled = isDayDisabled(day);
-                  return (
-                    <button key={day} type="button" disabled={disabled}
-                      onClick={() => selectDay(day)}
-                      className={[
-                        "relative flex items-center justify-center h-9 w-full rounded-xl text-[13px] font-medium transition-all",
-                        isSel
-                          ? "bg-amber-500 text-white shadow-md shadow-amber-500/30 scale-105"
-                          : isToday
-                            ? "text-amber-400 font-bold bg-amber-500/10"
-                            : disabled
-                              ? "text-gray-700 cursor-not-allowed"
-                              : "text-gray-300 hover:bg-gray-800 hover:text-amber-400",
-                      ].join(" ")}
-                    >
-                      {day}
-                      {isToday && !isSel && (
-                        <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-amber-500" />
-                      )}
+            <div className="min-h-[304px] pt-2">
+              {tab === "date" ? (
+                <>
+                  <div className="flex items-center gap-1 px-2.5">
+                    {!yearMode && <button type="button" aria-label="Previous month" onClick={prevMonth} className={iconBtn}><ChevronLeft size={18} /></button>}
+                    <button type="button" onClick={() => setYearMode(y => !y)} aria-expanded={yearMode}
+                      className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 rounded-xl text-[15px] font-extrabold text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800">
+                      {MONTHS[viewMonth - 1]} {viewYear}
+                      <ChevronDown size={14} className={`transition-transform ${yearMode ? "rotate-180" : ""}`} />
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                    {!yearMode && <button type="button" aria-label="Next month" onClick={nextMonth} className={iconBtn}><ChevronRight size={18} /></button>}
+                  </div>
 
-          {/* ── Time Picker ── */}
-          <div className="mx-4 mt-3 mb-1 pt-3 border-t border-gray-800">
-            <div className="flex items-center gap-1.5 mb-2">
-              <Clock size={11} className="text-amber-400" />
-              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Time</p>
-            </div>
-            <div className="flex gap-2">
-              {/* Hour scroll */}
-              <div className="flex-1">
-                <p className="text-[9px] text-gray-600 uppercase font-bold tracking-wider mb-1 text-center">Hour</p>
-                <div className="h-28 overflow-y-auto rounded-xl bg-gray-800/60 border border-gray-700/60 no-scrollbar">
-                  {HOURS_24.map(h => (
-                    <button key={h} type="button" onClick={() => setHour24(h)}
-                      className={[
-                        "w-full py-1.5 text-xs font-semibold text-center transition-all",
-                        h === selHour
-                          ? "bg-amber-500 text-white"
-                          : "text-gray-400 hover:bg-gray-700 hover:text-amber-400",
-                      ].join(" ")}
-                    >
-                      {fmt12(h)} {h >= 12 ? "PM" : "AM"}
-                    </button>
-                  ))}
+                  {yearMode ? (
+                    <div className="grid grid-cols-4 gap-1.5 px-3.5 py-2">
+                      {yearRange.map(y => (
+                        <button key={y} type="button" onClick={() => { setViewYear(y); setYearMode(false); }}
+                          className={`min-h-[40px] rounded-xl text-[13px] font-extrabold ${y === viewYear ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"}`}>
+                          {y}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="px-2.5">
+                      <div className="grid grid-cols-7">
+                        {DAY_LABELS.map((d, i) => <div key={i} className="py-1 text-center text-[11.5px] font-extrabold text-gray-400 dark:text-gray-500">{d}</div>)}
+                      </div>
+                      <div className="grid grid-cols-7 gap-0.5">
+                        {Array.from({ length: firstDow }).map((_, i) => <div key={`e${i}`} />)}
+                        {Array.from({ length: daysInMonth }).map((_, i) => {
+                          const day = i + 1;
+                          const ymd = toYMD(viewYear, viewMonth, day);
+                          const isSel = ymd === selDate;
+                          return (
+                            <button key={day} type="button" disabled={isDayDisabled(day)} onClick={() => selectDay(day)}
+                              aria-label={`${MONTHS[viewMonth - 1]} ${day}`} aria-pressed={isSel}
+                              className={`h-[38px] rounded-full text-[13.5px] disabled:opacity-30 disabled:cursor-not-allowed ${
+                                isSel ? "bg-indigo-600 text-white font-extrabold"
+                                  : `font-bold text-gray-800 dark:text-gray-200 enabled:hover:bg-gray-100 dark:enabled:hover:bg-gray-800 ${ymd === today ? "ring-[1.5px] ring-inset ring-indigo-500" : ""}`
+                              }`}>
+                              {day}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 px-3.5 pt-1">
+                  <div ref={hourRef} aria-label="Hour" className={timeList}>
+                    {HOURS_24.map(h => (
+                      <button key={h} type="button" aria-pressed={h === selHour} onClick={() => setHour24(h)} className={timeItem(h === selHour)}>
+                        {fmt12(h)} {h >= 12 ? "PM" : "AM"}
+                      </button>
+                    ))}
+                  </div>
+                  <div ref={minRef} aria-label="Minute" className={timeList}>
+                    {MINS.map(m => (
+                      <button key={m} type="button" aria-pressed={m === selMin} onClick={() => setMin5(m)} className={timeItem(m === selMin)}>
+                        :{String(m).padStart(2,"0")}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              {/* Minute scroll */}
-              <div className="flex-1">
-                <p className="text-[9px] text-gray-600 uppercase font-bold tracking-wider mb-1 text-center">Minute</p>
-                <div className="h-28 overflow-y-auto rounded-xl bg-gray-800/60 border border-gray-700/60 no-scrollbar">
-                  {MINS.map(m => (
-                    <button key={m} type="button" onClick={() => setMin5(m)}
-                      className={[
-                        "w-full py-1.5 text-xs font-semibold text-center transition-all",
-                        m === selMin
-                          ? "bg-amber-500 text-white"
-                          : "text-gray-400 hover:bg-gray-700 hover:text-amber-400",
-                      ].join(" ")}
-                    >
-                      :{String(m).padStart(2,"0")}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              )}
+            </div>
+
+            <div className="flex gap-2 px-3.5 pt-3 pb-3.5">
+              <button type="button" onClick={() => { onChange(""); setSelDate(""); close(); }}
+                className="w-24 min-h-[46px] rounded-2xl text-sm font-extrabold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
+                Clear
+              </button>
+              <button type="button" disabled={!selDate}
+                onClick={() => { if (selDate) { emit(selDate, selHour, selMin); close(); } }}
+                className="flex-1 min-h-[46px] rounded-2xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 disabled:cursor-not-allowed">
+                Confirm
+              </button>
             </div>
           </div>
-
-          {/* ── Footer ── */}
-          <div className="flex items-center justify-between px-4 py-3 mt-1 border-t border-gray-800">
-            <button type="button"
-              onClick={() => { onChange(""); setSelDate(""); setOpen(false); }}
-              className="text-xs font-semibold text-gray-600 hover:text-red-400 transition-colors">
-              Clear
-            </button>
-            <button type="button"
-              disabled={!selDate}
-              onClick={() => { if (selDate) { emit(selDate, selHour, selMin); setOpen(false); } }}
-              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed">
-              Confirm
-            </button>
-          </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
