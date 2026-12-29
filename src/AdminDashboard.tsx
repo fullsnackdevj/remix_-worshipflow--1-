@@ -61,8 +61,8 @@ function svcColor(t?: string) {
     return ({
         sunday_service: "bg-indigo-100 dark:bg-indigo-600/30 text-indigo-700 dark:text-indigo-200",
         sunday: "bg-indigo-100 dark:bg-indigo-600/30 text-indigo-700 dark:text-indigo-200",
-        midweek_service: "bg-violet-100 dark:bg-violet-600/30 text-violet-700 dark:text-violet-200",
-        midweek: "bg-violet-100 dark:bg-violet-600/30 text-violet-700 dark:text-violet-200",
+        midweek_service: "bg-fuchsia-100 dark:bg-fuchsia-600/30 text-fuchsia-700 dark:text-fuchsia-200",
+        midweek: "bg-fuchsia-100 dark:bg-fuchsia-600/30 text-fuchsia-700 dark:text-fuchsia-200",
         practice: "bg-green-100 dark:bg-green-600/30 text-green-700 dark:text-green-200",
         special: "bg-amber-100 dark:bg-amber-600/30 text-amber-700 dark:text-amber-200",
     })[t ?? ""] ?? "bg-violet-100 dark:bg-violet-600/30 text-violet-700 dark:text-violet-200";

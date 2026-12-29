@@ -15,7 +15,7 @@ interface PianoKeyboardProps {
 }
 
 const ACCENT_RH = "45,212,191";   // Teal (#2dd4bf)
-const ACCENT_LH = "129,140,248";  // Indigo (#818cf8)
+const ACCENT_LH = "129,140,248";  // Indigo (#a78bfa)
 
 export default function PianoKeyboard({
   leftHand,
@@ -276,7 +276,7 @@ export default function PianoKeyboard({
                 glow = `0 0 12px rgba(${ACCENT_RH},0.55)`;
                 border = `1.5px solid rgb(${ACCENT_RH})`;
               } else if (inLh) {
-                bg = `linear-gradient(180deg, rgba(${ACCENT_LH},0.9) 0%, rgba(99,102,241,0.95) 100%)`;
+                bg = `linear-gradient(180deg, rgba(${ACCENT_LH},0.9) 0%, rgba(109,40,217,0.95) 100%)`;
                 textColor = "#ffffff";
                 glow = `0 0 12px rgba(${ACCENT_LH},0.55)`;
                 border = `1.5px solid rgb(${ACCENT_LH})`;
@@ -347,7 +347,7 @@ export default function PianoKeyboard({
 
               const leftPx = k.boundary * whiteKeyW - blackKeyW / 2;
 
-              let bg = "linear-gradient(180deg, #1e293b 0%, #0f172a 100%)";
+              let bg = "linear-gradient(180deg, #140f24 0%, #07050d 100%)";
               let glow = "none";
               let border = "1px solid rgba(255,255,255,0.15)";
               let dotColor = "transparent";
@@ -363,7 +363,7 @@ export default function PianoKeyboard({
                 border = `1.5px solid rgb(${ACCENT_RH})`;
                 dotColor = "#ffffff";
               } else if (inLh) {
-                bg = `linear-gradient(180deg, rgba(${ACCENT_LH},0.95) 0%, rgba(99,102,241,1) 100%)`;
+                bg = `linear-gradient(180deg, rgba(${ACCENT_LH},0.95) 0%, rgba(109,40,217,1) 100%)`;
                 glow = `0 0 10px rgba(${ACCENT_LH},0.6)`;
                 border = `1.5px solid rgb(${ACCENT_LH})`;
                 dotColor = "#ffffff";

@@ -216,7 +216,7 @@ export default function RehearsalView({
             <button onClick={zoomOut} disabled={fontSizeIdx === 0} title="Decrease text size"
                 className="w-9 h-9 md:w-7 md:h-7 flex items-center justify-center rounded-xl md:rounded-lg disabled:opacity-20 disabled:cursor-not-allowed transition-all active:scale-95"
                 style={{ color: "rgba(255,255,255,0.4)" }}
-                onMouseEnter={e => (e.currentTarget.style.color = "rgba(99,102,241,0.9)")}
+                onMouseEnter={e => (e.currentTarget.style.color = "rgba(109,40,217,0.9)")}
                 onMouseLeave={e => (e.currentTarget.style.color = "rgba(255,255,255,0.4)")}>
                 <ZoomOut size={18} className="md:hidden" />
                 <ZoomOut size={14} className="hidden md:block" />
@@ -226,7 +226,7 @@ export default function RehearsalView({
             <button onClick={zoomIn} disabled={fontSizeIdx === FONT_SIZES.length - 1} title="Increase text size"
                 className="w-9 h-9 md:w-7 md:h-7 flex items-center justify-center rounded-xl md:rounded-lg disabled:opacity-20 disabled:cursor-not-allowed transition-all active:scale-95"
                 style={{ color: "rgba(255,255,255,0.4)" }}
-                onMouseEnter={e => (e.currentTarget.style.color = "rgba(99,102,241,0.9)")}
+                onMouseEnter={e => (e.currentTarget.style.color = "rgba(109,40,217,0.9)")}
                 onMouseLeave={e => (e.currentTarget.style.color = "rgba(255,255,255,0.4)")}>
                 <ZoomIn size={18} className="md:hidden" />
                 <ZoomIn size={14} className="hidden md:block" />

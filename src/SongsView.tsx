@@ -247,7 +247,7 @@ function AddToPlaylistBtn({ song, showToast, variant }: { song: Song; showToast:
           onClick={openDropdown}
           title="Add to Playlist"
           className="flex items-center justify-center gap-2 py-3.5 text-sm font-semibold transition-all hover:bg-white/[0.04] active:bg-white/[0.07] w-full"
-          style={{ color: inPlaylistIds.size > 0 ? "rgba(99,102,241,0.85)" : "rgba(255,255,255,0.55)" }}
+          style={{ color: inPlaylistIds.size > 0 ? "rgba(109,40,217,0.85)" : "rgba(255,255,255,0.55)" }}
         >
           <Plus size={15} />
           {inPlaylistIds.size > 0 ? `IN ${inPlaylistIds.size} PLAYLIST${inPlaylistIds.size > 1 ? "S" : ""}` : "ADD TO PLAYLIST"}

@@ -1890,9 +1890,9 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     <>
       <style>{`
         @keyframes msgPulseFind {
-          0%   { background: rgba(99,102,241,0.22); box-shadow: 0 0 0 2px rgba(99,102,241,0.6); }
-          35%  { background: rgba(99,102,241,0.08); box-shadow: 0 0 0 1px rgba(99,102,241,0.2); }
-          65%  { background: rgba(99,102,241,0.16); box-shadow: 0 0 0 2px rgba(99,102,241,0.45); }
+          0%   { background: rgba(109,40,217,0.22); box-shadow: 0 0 0 2px rgba(109,40,217,0.6); }
+          35%  { background: rgba(109,40,217,0.08); box-shadow: 0 0 0 1px rgba(109,40,217,0.2); }
+          65%  { background: rgba(109,40,217,0.16); box-shadow: 0 0 0 2px rgba(109,40,217,0.45); }
           100% { background: transparent;            box-shadow: none; }
         }
         .msg-found {

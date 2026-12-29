@@ -1,0 +1,69 @@
+/**
+ * Midnight Violet: the default look, built on the 60-30-10 rule.
+ *   60%  black            page backgrounds
+ *   30%  dark violet      cards, panels, fields and borders
+ *   10%  violet / purple  buttons, active states, links
+ * Coloured icons and status colours (amber, green, red, teal...) are left alone.
+ * To go back to the old indigo look, remove this file's import in main.tsx.
+ * The Luxury and Blush themes set data-theme and are not affected.
+ */
+html:not([data-theme]) {
+  /* Accent (10%): every indigo-* utility becomes violet */
+  --color-indigo-50:  #f5f2ff;
+  --color-indigo-100: #ede7ff;
+  --color-indigo-200: #ddd2ff;
+  --color-indigo-300: #c4b1fd;
+  --color-indigo-400: #a78bfa;
+  --color-indigo-500: #8b47f0;
+  --color-indigo-600: #6d28d9;
+  --color-indigo-700: #5b21b6;
+  --color-indigo-800: #4a1d95;
+  --color-indigo-900: #35146e;
+  --color-indigo-950: #210b49;
+
+  /* Neutrals: black (60%) and dark violet (30%) in dark mode, soft lavender greys in light */
+  --color-gray-50:  #f8f7fb;
+  --color-gray-100: #f1eff7;
+  --color-gray-200: #e5e2ee;
+  --color-gray-300: #d1ccdf;
+  --color-gray-400: #a39db8;
+  --color-gray-500: #726b8d;
+  --color-gray-600: #43366a;
+  --color-gray-700: #2b2145;
+  --color-gray-800: #140f24;
+  --color-gray-900: #07050d;
+  --color-gray-950: #030206;
+
+  /* The same colours for the inline-styled screens */
+  --wf-c1: 109,40,217;
+  --wf-c2: 139,71,240;
+  --wf-c3: 167,139,250;
+  --wf-c1-hex: #6d28d9;
+  --wf-c2-hex: #8b47f0;
+  --wf-c3-hex: #a78bfa;
+  --wf-c1-grd: linear-gradient(135deg, #6d28d9, #8b47f0);
+  --wf-bg1: #05030a;
+  --wf-bg2: #0e0a1a;
+  --wf-bg3: #140f24;
+  --wf-bg4: #07050d;
+  --wf-bg5: #040308;
+  --wf-bg6: #0a0713;
+  --wf-bg7: #171029;
+  --wf-bg8: #1b1430;
+  --wf-at:  #a78bfa;
+  --wf-at2: #c4b1fd;
+  --wf-at3: #b794f6;
+  --wf-overlay: rgba(5,3,10,0.8);
+  --wf-tab-border: #8b47f0;
+}
+
+/* Shells and cards that index.css paints with fixed navy greys */
+html:not([data-theme]).dark body,
+html:not([data-theme]).dark .wf-page-bg { background-color: #07050d; }
+html:not([data-theme]).dark .wf-sidebar,
+html:not([data-theme]).dark .wf-topbar { background-color: #0d0a18; border-color: rgba(43, 33, 69, 0.8); }
+html:not([data-theme]).dark .wf-card { background-color: #140f24; border-color: #2b2145; }
+html:not([data-theme]).dark .wf-card-header,
+html:not([data-theme]).dark .wf-card-footer { border-color: rgba(43, 33, 69, 0.8); }
+html:not([data-theme]) .wf-page-bg { background-color: #f8f7fb; }
+html:not([data-theme]).dark .wf-page-bg { background-color: #07050d; }

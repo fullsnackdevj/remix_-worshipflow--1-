@@ -2232,36 +2232,36 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
               {previewTab === "email" && (
                 <div style={{ background: "#f1f5f9", padding: "16px 12px", fontFamily: "'Segoe UI', Arial, sans-serif", minHeight: "100%" }}>
                   <div style={{ background: "#ffffff", borderRadius: 14, overflow: "hidden", border: "1px solid #e2e8f0", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-                    <div style={{ background: "linear-gradient(135deg,#6d28d9,#4f46e5)", padding: "22px 20px", textAlign: "center" }}>
+                    <div style={{ background: "linear-gradient(135deg,#6d28d9,#6d28d9)", padding: "22px 20px", textAlign: "center" }}>
                       <div style={{ fontSize: 32, marginBottom: 6 }}>🎵</div>
                       <div style={{ color: "#fff", fontSize: 19, fontWeight: 800 }}>WorshipFlow</div>
                       <div style={{ color: "#ddd6fe", fontSize: 11, marginTop: 4, letterSpacing: "0.5px", textTransform: "uppercase" }}>Team Schedule Update</div>
                     </div>
                     <div style={{ padding: "18px 18px 14px" }}>
-                      <p style={{ color: "#475569", fontSize: 13, margin: "0 0 14px", lineHeight: 1.6 }}>🎉 <strong style={{ color: "#1e293b" }}>A leader</strong> has scheduled a new event for your team.</p>
+                      <p style={{ color: "#475569", fontSize: 13, margin: "0 0 14px", lineHeight: 1.6 }}>🎉 <strong style={{ color: "#140f24" }}>A leader</strong> has scheduled a new event for your team.</p>
                       <div style={{ background: "#f8fafc", borderRadius: 10, border: "1px solid #e2e8f0", padding: "12px 14px" }}>
                         <div style={{ fontSize: 10, color: "#6d28d9", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 3 }}>{serviceLabel}</div>
-                        <div style={{ color: "#0f172a", fontSize: 16, fontWeight: 800, marginBottom: 12 }}>{_evName}</div>
+                        <div style={{ color: "#07050d", fontSize: 16, fontWeight: 800, marginBottom: 12 }}>{_evName}</div>
                         <div style={{ paddingTop: 8, paddingBottom: 8, borderTop: "1px solid #e2e8f0" }}>
                           <div style={{ color: "#94a3b8", fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>📅 Date</div>
-                          <div style={{ color: "#1e293b", fontSize: 13, fontWeight: 600, marginTop: 3 }}>{dateLabel}</div>
+                          <div style={{ color: "#140f24", fontSize: 13, fontWeight: 600, marginTop: 3 }}>{dateLabel}</div>
                         </div>
                         {editSchedWorshipLeader && (
                           <div style={{ paddingTop: 8, paddingBottom: 8, borderTop: "1px solid #e2e8f0" }}>
                             <div style={{ color: "#94a3b8", fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>🎤 Worship Leader</div>
-                            <div style={{ color: "#1e293b", fontSize: 13, fontWeight: 600, marginTop: 3 }}>{editSchedWorshipLeader.name}</div>
+                            <div style={{ color: "#140f24", fontSize: 13, fontWeight: 600, marginTop: 3 }}>{editSchedWorshipLeader.name}</div>
                           </div>
                         )}
                         {editSchedBackupSingers.length > 0 && (
                           <div style={{ paddingTop: 8, paddingBottom: 8, borderTop: "1px solid #e2e8f0" }}>
                             <div style={{ color: "#94a3b8", fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>🎙️ Backup Singers</div>
-                            {editSchedBackupSingers.map((m, i) => <div key={i} style={{ color: "#1e293b", fontSize: 12, fontWeight: 500, marginTop: 3 }}>{m.name}{m.role ? <span style={{ color: "#7c3aed", fontSize: 10, marginLeft: 4 }}>({m.role})</span> : null}</div>)}
+                            {editSchedBackupSingers.map((m, i) => <div key={i} style={{ color: "#140f24", fontSize: 12, fontWeight: 500, marginTop: 3 }}>{m.name}{m.role ? <span style={{ color: "#7c3aed", fontSize: 10, marginLeft: 4 }}>({m.role})</span> : null}</div>)}
                           </div>
                         )}
                         {editSchedMusicians.length > 0 && (
                           <div style={{ paddingTop: 8, paddingBottom: 8, borderTop: "1px solid #e2e8f0" }}>
                             <div style={{ color: "#94a3b8", fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>🎸 Musicians</div>
-                            {editSchedMusicians.map((m, i) => <div key={i} style={{ color: "#1e293b", fontSize: 12, fontWeight: 500, marginTop: 3 }}>{m.name}{m.role ? <span style={{ color: "#0891b2", fontSize: 10, marginLeft: 4 }}>({m.role})</span> : null}</div>)}
+                            {editSchedMusicians.map((m, i) => <div key={i} style={{ color: "#140f24", fontSize: 12, fontWeight: 500, marginTop: 3 }}>{m.name}{m.role ? <span style={{ color: "#0891b2", fontSize: 10, marginLeft: 4 }}>({m.role})</span> : null}</div>)}
                           </div>
                         )}
                         {editSchedAssignments.filter(a => a.members.length > 0).length > 0 && (
@@ -2270,7 +2270,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                             {editSchedAssignments.filter(a => a.members.length > 0).map((asgn, gi) => (
                               <div key={gi} style={{ marginTop: 6 }}>
                                 <div style={{ color: "#6d28d9", fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>{asgn.role}</div>
-                                {asgn.members.map((m, mi) => <div key={mi} style={{ color: "#1e293b", fontSize: 12, fontWeight: 500, marginTop: 2 }}>{m.name}</div>)}
+                                {asgn.members.map((m, mi) => <div key={mi} style={{ color: "#140f24", fontSize: 12, fontWeight: 500, marginTop: 2 }}>{m.name}</div>)}
                               </div>
                             ))}
                           </div>
@@ -2278,8 +2278,8 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                         {(sSong || jSong) && (
                           <div style={{ paddingTop: 8, paddingBottom: 8, borderTop: "1px solid #e2e8f0" }}>
                             <div style={{ color: "#94a3b8", fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>🎵 Song Lineup</div>
-                            {sSong && <div style={{ color: "#1e293b", fontSize: 12, fontWeight: 500, marginTop: 4 }}><span style={{ background: "#ede9fe", color: "#6d28d9", fontSize: 9, fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: 4, marginRight: 5 }}>Solemn</span>{toSafeTitle(sSong.title)}</div>}
-                            {jSong && <div style={{ color: "#1e293b", fontSize: 12, fontWeight: 500, marginTop: 4 }}><span style={{ background: "#dcfce7", color: "#166534", fontSize: 9, fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: 4, marginRight: 5 }}>Joyful</span>{toSafeTitle(jSong.title)}</div>}
+                            {sSong && <div style={{ color: "#140f24", fontSize: 12, fontWeight: 500, marginTop: 4 }}><span style={{ background: "#ede9fe", color: "#6d28d9", fontSize: 9, fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: 4, marginRight: 5 }}>Solemn</span>{toSafeTitle(sSong.title)}</div>}
+                            {jSong && <div style={{ color: "#140f24", fontSize: 12, fontWeight: 500, marginTop: 4 }}><span style={{ background: "#dcfce7", color: "#166534", fontSize: 9, fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: 4, marginRight: 5 }}>Joyful</span>{toSafeTitle(jSong.title)}</div>}
                           </div>
                         )}
                         {editSchedNotes?.trim() && (
@@ -2290,7 +2290,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                         )}
                       </div>
                       <div style={{ textAlign: "center", marginTop: 16 }}>
-                        <div style={{ display: "inline-block", background: "linear-gradient(135deg,#6d28d9,#4f46e5)", color: "#fff", padding: "10px 26px", borderRadius: 10, fontSize: 13, fontWeight: 700 }}>View Schedule →</div>
+                        <div style={{ display: "inline-block", background: "linear-gradient(135deg,#6d28d9,#6d28d9)", color: "#fff", padding: "10px 26px", borderRadius: 10, fontSize: 13, fontWeight: 700 }}>View Schedule →</div>
                       </div>
                     </div>
                   </div>
@@ -2350,7 +2350,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
               <div style={{ padding: "20px 14px" }}>
                 <div style={{ background: "#ffffff", borderRadius: 14, overflow: "hidden", border: "1px solid #e2e8f0", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
                   {/* Header gradient */}
-                  <div style={{ background: "linear-gradient(135deg,#6d28d9,#4f46e5)", padding: "24px 20px", textAlign: "center" }}>
+                  <div style={{ background: "linear-gradient(135deg,#6d28d9,#6d28d9)", padding: "24px 20px", textAlign: "center" }}>
                     <div style={{ fontSize: 34, marginBottom: 8 }}>🎵</div>
                     <div style={{ color: "#fff", fontSize: 20, fontWeight: 800 }}>WorshipFlow</div>
                     <div style={{ color: "#ddd6fe", fontSize: 11, marginTop: 5, letterSpacing: "0.5px", textTransform: "uppercase" }}>Team Schedule Update</div>
@@ -2358,16 +2358,16 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                   {/* Body */}
                   <div style={{ padding: "20px 20px 16px" }}>
                     <p style={{ color: "#475569", fontSize: 13, margin: "0 0 16px", lineHeight: 1.6 }}>
-                      🎉 <strong style={{ color: "#1e293b" }}>You</strong> has scheduled a new event for your team.
+                      🎉 <strong style={{ color: "#140f24" }}>You</strong> has scheduled a new event for your team.
                     </p>
                     {/* Event card */}
                     <div style={{ background: "#f8fafc", borderRadius: 10, border: "1px solid #e2e8f0", padding: "14px 16px" }}>
                       <div style={{ fontSize: 10, color: "#6d28d9", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 3 }}>{serviceLabel}</div>
-                      <div style={{ color: "#0f172a", fontSize: 17, fontWeight: 800, marginBottom: 14 }}>{editSchedEventName || "Worship Service"}</div>
+                      <div style={{ color: "#07050d", fontSize: 17, fontWeight: 800, marginBottom: 14 }}>{editSchedEventName || "Worship Service"}</div>
                       {/* Date */}
                       <div style={{ paddingTop: 10, paddingBottom: 10, borderTop: "1px solid #e2e8f0" }}>
                         <div style={{ color: "#94a3b8", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>📅 Date</div>
-                        <div style={{ color: "#1e293b", fontSize: 14, fontWeight: 600, marginTop: 4 }}>{dateLabel}</div>
+                        <div style={{ color: "#140f24", fontSize: 14, fontWeight: 600, marginTop: 4 }}>{dateLabel}</div>
                       </div>
                       {/* Lead Facilitators — non-service events only */}
                       {editSchedAssignments.length > 0 && (
@@ -2378,7 +2378,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                               <div style={{ color: "#6d28d9", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 3 }}>{asgn.role}</div>
                               {asgn.members.length > 0
                                 ? asgn.members.map((m, mi) => (
-                                    <div key={mi} style={{ color: "#1e293b", fontSize: 13, fontWeight: 500, marginTop: 2 }}>{m.name}</div>
+                                    <div key={mi} style={{ color: "#140f24", fontSize: 13, fontWeight: 500, marginTop: 2 }}>{m.name}</div>
                                   ))
                                 : <div style={{ color: "#94a3b8", fontSize: 12, fontStyle: "italic" }}>No members assigned</div>
                               }
@@ -2390,7 +2390,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                       {editSchedWorshipLeader && (
                         <div style={{ paddingTop: 10, paddingBottom: 10, borderTop: "1px solid #e2e8f0" }}>
                           <div style={{ color: "#94a3b8", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>🎤 Worship Leader</div>
-                          <div style={{ color: "#1e293b", fontSize: 14, fontWeight: 600, marginTop: 4 }}>{editSchedWorshipLeader.name}</div>
+                          <div style={{ color: "#140f24", fontSize: 14, fontWeight: 600, marginTop: 4 }}>{editSchedWorshipLeader.name}</div>
                         </div>
                       )}
                       {/* Backup Singers */}
@@ -2398,7 +2398,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                         <div style={{ paddingTop: 10, paddingBottom: 10, borderTop: "1px solid #e2e8f0" }}>
                           <div style={{ color: "#94a3b8", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>🎙️ Backup Singers</div>
                           {editSchedBackupSingers.map((m, i) => (
-                            <div key={i} style={{ color: "#1e293b", fontSize: 13, fontWeight: 500, marginTop: 4 }}>
+                            <div key={i} style={{ color: "#140f24", fontSize: 13, fontWeight: 500, marginTop: 4 }}>
                               {m.name}{m.role ? <span style={{ color: "var(--wf-c2-hex)", fontSize: 11, fontWeight: 600, marginLeft: 4 }}>({m.role})</span> : null}
                             </div>
                           ))}
@@ -2409,7 +2409,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                         <div style={{ paddingTop: 10, paddingBottom: 10, borderTop: "1px solid #e2e8f0" }}>
                           <div style={{ color: "#94a3b8", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>🎸 Musicians</div>
                           {editSchedMusicians.map((m, i) => (
-                            <div key={i} style={{ color: "#1e293b", fontSize: 13, fontWeight: 500, marginTop: 4 }}>
+                            <div key={i} style={{ color: "#140f24", fontSize: 13, fontWeight: 500, marginTop: 4 }}>
                               {m.name}{m.role ? <span style={{ color: "#0891b2", fontSize: 11, fontWeight: 600, marginLeft: 4 }}>({m.role})</span> : null}
                             </div>
                           ))}
@@ -2420,13 +2420,13 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                         <div style={{ paddingTop: 10, paddingBottom: 10, borderTop: "1px solid #e2e8f0" }}>
                           <div style={{ color: "#94a3b8", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>🎵 Song Lineup</div>
                           {sSong && (
-                            <div style={{ color: "#1e293b", fontSize: 13, fontWeight: 500, marginTop: 5 }}>
+                            <div style={{ color: "#140f24", fontSize: 13, fontWeight: 500, marginTop: 5 }}>
                               <span style={{ display: "inline-block", background: "#ede9fe", color: "#6d28d9", fontSize: 10, fontWeight: 700, textTransform: "uppercase", padding: "2px 7px", borderRadius: 4, marginRight: 6 }}>Solemn</span>
                               {sSong.title ? toSafeTitle(sSong.title) : ""}
                             </div>
                           )}
                           {jSong && (
-                            <div style={{ color: "#1e293b", fontSize: 13, fontWeight: 500, marginTop: 5 }}>
+                            <div style={{ color: "#140f24", fontSize: 13, fontWeight: 500, marginTop: 5 }}>
                               <span style={{ display: "inline-block", background: "#dcfce7", color: "#166534", fontSize: 10, fontWeight: 700, textTransform: "uppercase", padding: "2px 7px", borderRadius: 4, marginRight: 6 }}>Joyful</span>
                               {jSong.title ? toSafeTitle(jSong.title) : ""}
                             </div>
@@ -2443,7 +2443,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                     </div>
                     {/* CTA */}
                     <div style={{ textAlign: "center", marginTop: 18 }}>
-                      <div style={{ display: "inline-block", background: "linear-gradient(135deg,#6d28d9,#4f46e5)", color: "#fff", padding: "11px 30px", borderRadius: 10, fontSize: 14, fontWeight: 700 }}>View Schedule →</div>
+                      <div style={{ display: "inline-block", background: "linear-gradient(135deg,#6d28d9,#6d28d9)", color: "#fff", padding: "11px 30px", borderRadius: 10, fontSize: 14, fontWeight: 700 }}>View Schedule →</div>
                     </div>
                   </div>
                   {/* Footer */}

@@ -144,7 +144,7 @@ export default function PianoVoicingViewer({ content, label }: PianoVoicingViewe
 
       {/* ── Mode 1: Step Card Focus ── */}
       {viewMode === "card" && active && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-[#0e1018] border border-white/[0.08] space-y-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#0a0713] border border-white/[0.08] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
@@ -243,7 +243,7 @@ export default function PianoVoicingViewer({ content, label }: PianoVoicingViewe
           {voicings.map((v, i) => (
             <div
               key={v.id}
-              className="p-3.5 rounded-xl bg-[#0e1018] border border-white/[0.07] space-y-2.5"
+              className="p-3.5 rounded-xl bg-[#0a0713] border border-white/[0.07] space-y-2.5"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">

@@ -33,7 +33,7 @@ function extractYtId(url: string): string | null {
 }
 
 // ── SoundBar ──────────────────────────────────────────────────────────────────
-function SoundBar({ color = "#818cf8" }: { color?: string }) {
+function SoundBar({ color = "#a78bfa" }: { color?: string }) {
   return (
     <span className="flex items-end gap-[2px]" style={{ height: 16, width: 14 }}>
       {[0, 1, 2].map(i => (
@@ -472,12 +472,12 @@ export default function PublicPlaylistPage({ slug }: { slug: string }) {
   // ── Accent color CSS vars (per-playlist, stored in Firestore) ────────────────
   // Falls back to indigo if no accentColor set.
   // Use || (not ??) so empty string "" also triggers the fallback.
-  const accent    = playlist?.accentColor || "#6366f1";
-  const accentMid = playlist?.accentColor || "#818cf8";
+  const accent    = playlist?.accentColor || "#7c3aed";
+  const accentMid = playlist?.accentColor || "#a78bfa";
 
   // ── States ────────────────────────────────────────────────────────────────
   if (loading) return (
-    <div style={ROOT_STYLE} className="min-h-screen bg-[#080a0f] flex items-center justify-center">
+    <div style={ROOT_STYLE} className="min-h-screen bg-[#040308] flex items-center justify-center">
       <div className="flex flex-col items-center gap-4">
         <div className="w-12 h-12 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
         <p className="text-gray-500 text-sm">Loading playlist…</p>
@@ -485,7 +485,7 @@ export default function PublicPlaylistPage({ slug }: { slug: string }) {
     </div>
   );
   if (error === "not_found") return (
-    <div style={ROOT_STYLE} className="min-h-screen bg-[#080a0f] flex items-center justify-center p-6">
+    <div style={ROOT_STYLE} className="min-h-screen bg-[#040308] flex items-center justify-center p-6">
       <div className="text-center max-w-sm">
         <div className="w-24 h-24 bg-gray-800/50 rounded-3xl flex items-center justify-center text-5xl mx-auto mb-6">🔍</div>
         <h1 className="text-2xl font-black text-white mb-3">Playlist Not Found</h1>
@@ -494,7 +494,7 @@ export default function PublicPlaylistPage({ slug }: { slug: string }) {
     </div>
   );
   if (error || !playlist) return (
-    <div className="min-h-screen bg-[#080a0f] flex items-center justify-center">
+    <div className="min-h-screen bg-[#040308] flex items-center justify-center">
       <p className="text-red-400">Failed to load playlist. Please try again.</p>
     </div>
   );
@@ -510,7 +510,7 @@ export default function PublicPlaylistPage({ slug }: { slug: string }) {
         "--accent"    : accent,
         "--accent-mid": accentMid,
       } as React.CSSProperties}
-      className="min-h-screen bg-[#080a0f] text-white flex flex-col"
+      className="min-h-screen bg-[#040308] text-white flex flex-col"
       data-force-dark="true"
     >
 
@@ -532,11 +532,11 @@ export default function PublicPlaylistPage({ slug }: { slug: string }) {
               style={{ minHeight: "100%", display: "block" }}
             />
             {/* Bottom fade into dark bg */}
-            <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#080a0f] to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#040308] to-transparent" />
           </div>
         ) : (
           /* No banner fallback: just a minimal dark strip */
-          <div className="w-full h-4 bg-[#080a0f]" />
+          <div className="w-full h-4 bg-[#040308]" />
         )}
 
         {/* Playlist info below the banner */}
@@ -702,7 +702,7 @@ export default function PublicPlaylistPage({ slug }: { slug: string }) {
 
       {/* ── Bottom player bar ─────────────────────────────────────────────────── */}
       {hasSongs && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 bg-[#0c0e14]/95 backdrop-blur-2xl border-t border-white/5">
+        <div className="fixed bottom-0 left-0 right-0 z-30 bg-[#07050d]/95 backdrop-blur-2xl border-t border-white/5">
           {/* Progress strip */}
           <div className="relative h-[3px] bg-gray-800/80 group/bar">
             <div
@@ -821,7 +821,7 @@ export default function PublicPlaylistPage({ slug }: { slug: string }) {
           <div className="fixed z-50
             bottom-0 left-0 right-0 rounded-t-3xl max-h-[82vh]
             sm:inset-x-auto sm:bottom-auto sm:top-16 sm:right-4 sm:left-auto sm:w-[400px] sm:rounded-3xl sm:max-h-[calc(100vh-80px)]
-            bg-[#13151e] border border-gray-700/50 shadow-2xl flex flex-col overflow-hidden">
+            bg-[#120d20] border border-gray-700/50 shadow-2xl flex flex-col overflow-hidden">
             {/* Handle (mobile) */}
             <div className="flex justify-center pt-3 pb-1 shrink-0 sm:hidden">
               <div className="w-10 h-1 bg-gray-700 rounded-full" />

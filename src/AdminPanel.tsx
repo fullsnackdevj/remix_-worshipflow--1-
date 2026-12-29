@@ -340,7 +340,8 @@ export default function AdminPanel({
     onToast?: (type: "success" | "error" | "info" | "warning", msg: string) => void;
     onConfirm?: (msg: string, onOk: () => void) => void;
 }) {
-    const { isAdmin, user } = useAuth();
+    const { isAdmin: isOwner, userRole, user } = useAuth();
+    const isAdmin = isOwner || userRole === "admin"; // same rule as the sidebar and the server
     const { theme, setTheme } = useTheme();
     const [activeTab, setActiveTab] = useState<"team" | "planner" | "events" | "live-stage" | "broadcasts" | "birthdays" | "activity" | "appearance">("team");
     const [members, setMembers] = useState<any[]>([]);
@@ -1898,7 +1899,7 @@ export default function AdminPanel({
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Saved to this device only.</p>
                     </div>
                     {([
-                        { id: "default", name: "Default Purple", desc: "Dark indigo, violet accents", base: "#1a1b2e", accent: "#6366f1" },
+                        { id: "default", name: "Default Purple", desc: "Black, dark violet, purple accents", base: "#1b1430", accent: "#7c3aed" },
                         { id: "luxury", name: "Luxury Black", desc: "True black, electric blue accents", base: "#000000", accent: "#3b82f6" },
                         { id: "blush", name: "Blush", desc: "True black, deep rose accents", base: "#000000", accent: "#ec4899" },
                     ] as const).map(t => (

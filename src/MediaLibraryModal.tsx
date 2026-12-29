@@ -62,7 +62,7 @@ export function getCategoryFromFileName(name: string): MediaCategory {
 
 const CATEGORY_META: Record<MediaCategory, { label: string; color: string; bg: string; border: string }> = {
   praise:  { label: "Praise",      color: "#f59e0b", bg: "rgba(245,158,11,0.12)",  border: "rgba(245,158,11,0.3)" },
-  worship: { label: "Worship",     color: "#818cf8", bg: "rgba(129,140,248,0.12)", border: "rgba(129,140,248,0.3)" },
+  worship: { label: "Worship",     color: "#a78bfa", bg: "rgba(129,140,248,0.12)", border: "rgba(129,140,248,0.3)" },
   fade:    { label: "Fade Screen", color: "#34d399", bg: "rgba(52,211,153,0.12)",  border: "rgba(52,211,153,0.3)" },
   none:    { label: "Untagged",    color: "rgba(255,255,255,0.4)", bg: "rgba(255,255,255,0.05)", border: "rgba(255,255,255,0.12)" },
 };
@@ -86,7 +86,7 @@ function fmt(bytes: number): string {
 
 const TARGET_LABELS: Record<MediaTarget, { label: string; color: string; glow: string }> = {
   "praise-bg":   { label: "Praise BG",   color: "#f59e0b", glow: "rgba(245,158,11,0.25)" },
-  "worship-bg":  { label: "Worship BG",  color: "#818cf8", glow: "rgba(129,140,248,0.25)" },
+  "worship-bg":  { label: "Worship BG",  color: "#a78bfa", glow: "rgba(129,140,248,0.25)" },
   "fade-screen": { label: "Fade Screen", color: "#34d399", glow: "rgba(52,211,153,0.25)" },
 };
 
@@ -923,7 +923,7 @@ export default function MediaLibraryModal({ onClose, onAssign, onToast, pickMode
                       <AssignButton color="#f59e0b" confirmed={assignedTarget === "praise-bg"} active={isActiveFor("praise-bg")} onClick={() => handleAssign("praise-bg")}>
                         <Zap size={13} /> Praise Background
                       </AssignButton>
-                      <AssignButton color="#818cf8" confirmed={assignedTarget === "worship-bg"} active={isActiveFor("worship-bg")} onClick={() => handleAssign("worship-bg")}>
+                      <AssignButton color="#a78bfa" confirmed={assignedTarget === "worship-bg"} active={isActiveFor("worship-bg")} onClick={() => handleAssign("worship-bg")}>
                         <Video size={13} /> Worship Background
                       </AssignButton>
                       <AssignButton color="#34d399" confirmed={assignedTarget === "fade-screen"} active={isActiveFor("fade-screen")} onClick={() => handleAssign("fade-screen")}>

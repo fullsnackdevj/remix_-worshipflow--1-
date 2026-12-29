@@ -310,7 +310,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
 
           {/* ── Interactive Swipe-able Piano Keyboard ── */}
           <div className="py-1">
-            <div className="rounded-xl p-2 bg-[#13151f]">
+            <div className="rounded-xl p-2 bg-[#120d20]">
             <PianoKeyboard
               leftHand={active.leftHand}
               rightHand={active.rightHand}

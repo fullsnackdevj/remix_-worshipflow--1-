@@ -558,7 +558,7 @@ export function TabsViewer({ tabs }: { tabs: SongTab[]; key?: React.Key }) {
       <div className="p-4 sm:p-5 flex-1">
         {active ? (
           isPiano ? (
-            <div className="rounded-xl p-2 bg-[#13151f]"><PianoVoicingViewer content={active.content} label={active.label} /></div>
+            <div className="rounded-xl p-2 bg-[#120d20]"><PianoVoicingViewer content={active.content} label={active.label} /></div>
           ) : (
             <>
               {active.label.trim() && (

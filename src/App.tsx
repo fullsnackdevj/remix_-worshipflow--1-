@@ -266,7 +266,7 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
               {/* Admin bouncing crown */}
               {isAdminUserMenu && (
                 <span
-                  className="crown-bounce"
+                  className="crown-bounce hidden sm:block"
                   style={{
                     position: 'absolute',
                     top: -13,
@@ -303,7 +303,7 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
           {/* Identity */}
           <div className="flex items-center gap-3 p-4 border-b border-gray-100 dark:border-gray-700">
             <div className="relative shrink-0">
-              {isAdminUserMenu && <span aria-hidden="true" className="absolute -top-3.5 left-1/2 -translate-x-1/2 text-[13px] leading-none select-none">👑</span>}
+              {isAdminUserMenu && <span aria-hidden="true" className="hidden sm:block absolute -top-3.5 left-1/2 -translate-x-1/2 text-[13px] leading-none select-none">👑</span>}
               {user.photoURL
                 ? <img src={user.photoURL} alt="" className="w-12 h-12 rounded-full object-cover" />
                 : <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold">{user.displayName?.[0] ?? user.email?.[0]?.toUpperCase()}</div>}
@@ -1579,7 +1579,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                           {inDay.map(n => (
                           <div
                             key={n.id}
-                            className={`relative flex items-start gap-1 pl-4 pr-2 py-2.5 transition-colors ${n.isRead ? "hover:bg-gray-50 dark:hover:bg-gray-800/60" : "bg-indigo-50/70 dark:bg-indigo-900/20 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 shadow-[inset_3px_0_0_#6366f1]"}`}
+                            className={`relative flex items-start gap-1 pl-4 pr-2 py-2.5 transition-colors ${n.isRead ? "hover:bg-gray-50 dark:hover:bg-gray-800/60" : "bg-indigo-50/70 dark:bg-indigo-900/20 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 shadow-[inset_3px_0_0_#7c3aed]"}`}
                           >
                           {/* Clickable main area */}
                           <button
@@ -1641,7 +1641,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               )}
 
             </div>}
-            <UserMenu simulatedRole={simulatedRole} onRoleSwitch={handleRoleSwitch} plannerAccess={isAdmin || (myMemberProfile?.plannerAccess ?? false)} eventsAccess={isAdmin || (myMemberProfile?.eventsAccess ?? false)} />
+            <UserMenu simulatedRole={simulatedRole} onRoleSwitch={handleRoleSwitch} plannerAccess={SHOW_MINISTRY_HUB && (isAdmin || (myMemberProfile?.plannerAccess ?? false))} eventsAccess={SHOW_EVENTS && (isAdmin || (myMemberProfile?.eventsAccess ?? false))} />
           </div>
         </header>
 
