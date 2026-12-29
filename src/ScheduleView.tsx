@@ -41,6 +41,7 @@ const scheduleName = (s: Schedule): string =>
 
 const DETAIL_BTN = "flex items-center justify-center min-w-[40px] h-10 rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700";
 const DETAIL_CARD = "rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/30";
+const FORM_ADD = "w-full min-h-[44px] mb-2 rounded-2xl border border-dashed border-gray-300 dark:border-gray-600 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400";
 const DAY_BOX = "w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-left transition-colors";
 const LIST_CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60";
 const TOOL_BTN = "flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-sm font-bold whitespace-nowrap transition-colors";
@@ -139,6 +140,8 @@ const [isSavingSchedule, setIsSavingSchedule] = useState(false);
 const [isNotifying, setIsNotifying] = useState(false);
 const [isAcking, setIsAcking] = useState(false);
 const [showEmailPreview, setShowEmailPreview] = useState(false);
+const [formStep, setFormStep] = useState(0);
+const [formPick, setFormPick] = useState("");
 const [detailTab, setDetailTab] = useState<"team" | "songs" | "notes">("team");
 const [showPreviewBeforeSave, setShowPreviewBeforeSave] = useState(false);
 const [previewTab, setPreviewTab] = useState<"summary" | "email">("summary");
@@ -425,6 +428,8 @@ showToast("error", "This date has passed. Events cannot be added.");
   setSelectedScheduleDate(dateStr);
   setSelectedEventId(null);
   setSchedPanelMode("edit");
+  setFormStep(0);
+  setFormPick("");
   const dow = new Date(dateStr + "T00:00:00").getDay();
   const autoName = isLeader
     ? (dow === 0 ? "Sunday Service" : "Midweek Service")
@@ -1219,6 +1224,31 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
           const pickerMembers = schedMemberSearch.trim()
             ? pickerMembersSource.filter(m => m.name.toLowerCase().includes(schedMemberSearch.toLowerCase()))
             : pickerMembersSource;
+          const copyShownEvent = () => {
+            const label = editSchedEventName || "Event";
+                    const dateLabel = new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+                    const isServiceEvtCopy = ["sunday service", "midweek service"].includes(label.toLowerCase());
+                    const lines: string[] = [];
+                    lines.push(label);
+                    lines.push(dateLabel);
+                    if (isServiceEvtCopy) {
+                      if (editSchedWorshipLeader) { lines.push(""); lines.push(`Worship Leader: ${editSchedWorshipLeader.name}`); }
+                      if (editSchedBackupSingers.length > 0) { lines.push(""); lines.push(`Backup Singers: ${editSchedBackupSingers.map(b => b.name).join(", ")}`); }
+                      if (editSchedMusicians.length > 0) { lines.push(""); lines.push(`Musicians / Instruments: ${editSchedMusicians.map(m => `${m.name} (${m.role})`).join(", ")}`); }
+                      const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
+                      const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
+                      if (jSong || sSong) {
+                        lines.push(""); lines.push("Song Line-up:");
+                        if (jSong) { lines.push(`Joyful: ${toSafeTitle(jSong.title)}${jSong.artist ? ` - ${jSong.artist}` : ""}`); if (jSong.video_url) lines.push(`Link: ${jSong.video_url}`); }
+                        if (sSong) { lines.push(""); lines.push(`Solemn: ${toSafeTitle(sSong.title)}${sSong.artist ? ` - ${sSong.artist}` : ""}`); if (sSong.video_url) lines.push(`Link: ${sSong.video_url}`); }
+                      }
+                    } else {
+                      editSchedAssignments.forEach(asgn => { lines.push(""); lines.push(`${asgn.role}: ${asgn.members.map(m => m.name).join(", ") || "(none)"}`); });
+                    }
+                    if (editSchedNotes) { lines.push(""); lines.push("*Notes:"); lines.push(editSchedNotes); }
+navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", "Copied to clipboard!"));
+          };
+
           if (schedPanelMode === "view" && editingExisting) {
             const picked = new Date(selectedScheduleDate + "T00:00:00");
             const myUid = getAuth().currentUser?.uid ?? "";
@@ -1243,31 +1273,9 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                         setJoyfulSearch("");
                         setSolemnSearch("");
                         setPendingRolePick(null);
+                        setFormStep(0);
+                        setFormPick("");
                         setSchedPanelMode("edit");
-            };
-            const copyShownEvent = () => {
-              const label = editSchedEventName || "Event";
-                      const dateLabel = new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
-                      const isServiceEvtCopy = ["sunday service", "midweek service"].includes(label.toLowerCase());
-                      const lines: string[] = [];
-                      lines.push(label);
-                      lines.push(dateLabel);
-                      if (isServiceEvtCopy) {
-                        if (editSchedWorshipLeader) { lines.push(""); lines.push(`Worship Leader: ${editSchedWorshipLeader.name}`); }
-                        if (editSchedBackupSingers.length > 0) { lines.push(""); lines.push(`Backup Singers: ${editSchedBackupSingers.map(b => b.name).join(", ")}`); }
-                        if (editSchedMusicians.length > 0) { lines.push(""); lines.push(`Musicians / Instruments: ${editSchedMusicians.map(m => `${m.name} (${m.role})`).join(", ")}`); }
-                        const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
-                        const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
-                        if (jSong || sSong) {
-                          lines.push(""); lines.push("Song Line-up:");
-                          if (jSong) { lines.push(`Joyful: ${toSafeTitle(jSong.title)}${jSong.artist ? ` - ${jSong.artist}` : ""}`); if (jSong.video_url) lines.push(`Link: ${jSong.video_url}`); }
-                          if (sSong) { lines.push(""); lines.push(`Solemn: ${toSafeTitle(sSong.title)}${sSong.artist ? ` - ${sSong.artist}` : ""}`); if (sSong.video_url) lines.push(`Link: ${sSong.video_url}`); }
-                        }
-                      } else {
-                        editSchedAssignments.forEach(asgn => { lines.push(""); lines.push(`${asgn.role}: ${asgn.members.map(m => m.name).join(", ") || "(none)"}`); });
-                      }
-                      if (editSchedNotes) { lines.push(""); lines.push("*Notes:"); lines.push(editSchedNotes); }
-navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", "Copied to clipboard!"));
             };
 
             const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
@@ -1464,80 +1472,61 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
               </div>
             );
           }
+          if (schedPanelMode !== "edit") return null;
+
+          // Add / edit form: one step at a time
+          const steps = [["event", "Event"], ["team", "Team"], ...(!editSchedEventName.trim() || isServiceEvent ? [["songs", "Songs"]] : []), ["notes", "Notes"]];
+          const stepIndex = Math.min(formStep, steps.length - 1);
+          const stepKey = steps[stepIndex][0];
+          const goStep = (i: number) => { setFormStep(i); setFormPick(""); };
+          const picked = new Date(selectedScheduleDate + "T00:00:00");
           return (
-            <div className="fixed top-1/2 -translate-y-1/2 left-4 right-4 z-50 md:static md:translate-y-0 md:z-auto md:w-80 md:shrink-0 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden max-h-[85dvh] md:max-h-[calc(100vh-200px)] md:self-start md:sticky md:top-0 flex flex-col">
-              {/* Event panel gradient header */}
-              <div className="shrink-0 bg-gradient-to-br from-indigo-600 via-purple-500 to-rose-400 px-5 py-4">
-                {isDatePast && (
-                  <div className="flex items-center gap-1.5 bg-black/20 rounded-xl px-3 py-1.5 mb-3 text-xs text-white/90 font-semibold">
-                    <Lock size={12} className="shrink-0" />
-                    <span>View only — date has passed</span>
-                  </div>
+            // Bottom sheet on phones, side panel on larger screens
+            <div role="dialog" aria-label={editingExisting ? "Edit Event" : "New Event"}
+              className="fixed bottom-0 left-0 right-0 z-50 h-[92dvh] rounded-t-3xl md:static md:z-auto md:w-80 xl:w-96 md:shrink-0 md:rounded-2xl md:h-[calc(100dvh-140px)] md:self-start bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col">
+              <div className="md:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
+
+              <div className="shrink-0 flex items-center gap-1 px-3 pt-2">
+                {selectedDateEvents.length >= 1 && selectedEventId && (
+                  <button onClick={() => { setSelectedEventId(null); setSchedPanelMode("view"); }}
+                    className="flex items-center gap-1 min-h-[44px] text-xs font-bold whitespace-nowrap text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                    <ChevronLeft size={14} /> All events this day
+                  </button>
                 )}
+                <span className="flex-1" />
+                {editingExisting && (
+                  <button onClick={copyShownEvent} title="Copy event details" aria-label="Copy event details" className={DETAIL_BTN}><Copy size={16} /></button>
+                )}
+                <button onClick={closeScheduleEditor} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
+              </div>
 
-
-              {selectedDateEvents.length >= 1 && selectedEventId && (
-                <button
-                  onClick={() => { setSelectedEventId(null); setSchedPanelMode("view"); }}
-                  className="flex items-center gap-1 mb-3 text-xs text-white/80 hover:text-white font-semibold transition-colors"
-                >
-                  <ChevronLeft size={14} /> All events this day
-                </button>
-              )}
-              <div className="flex items-end justify-between">
-                <div className="min-w-0 flex-1 pr-2">
-                  <h3 className="font-extrabold tracking-tight text-white text-base drop-shadow-sm leading-tight">
-                    {editingExisting ? "Edit Event" : "New Event"}
-                  </h3>
-                  <p className="text-xs text-white/70 font-medium mt-0.5">
-                    {new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {editingExisting && (
-                    <button onClick={() => {
-                      const label = editSchedEventName || "Event";
-                      const dateLabel = new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
-                      const isServiceEvtCopy = ["sunday service", "midweek service"].includes(label.toLowerCase());
-                      const lines: string[] = [];
-                      lines.push(label);
-                      lines.push(dateLabel);
-                      if (isServiceEvtCopy) {
-                        if (editSchedWorshipLeader) { lines.push(""); lines.push(`Worship Leader: ${editSchedWorshipLeader.name}`); }
-                        if (editSchedBackupSingers.length > 0) { lines.push(""); lines.push(`Backup Singers: ${editSchedBackupSingers.map(b => b.name).join(", ")}`); }
-                        if (editSchedMusicians.length > 0) { lines.push(""); lines.push(`Musicians / Instruments: ${editSchedMusicians.map(m => `${m.name} (${m.role})`).join(", ")}`); }
-                        const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
-                        const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
-                        if (jSong || sSong) {
-                          lines.push(""); lines.push("Song Line-up:");
-                          if (jSong) { lines.push(`Joyful: ${toSafeTitle(jSong.title)}${jSong.artist ? ` - ${jSong.artist}` : ""}`); if (jSong.video_url) lines.push(`Link: ${jSong.video_url}`); }
-                          if (sSong) { lines.push(""); lines.push(`Solemn: ${toSafeTitle(sSong.title)}${sSong.artist ? ` - ${sSong.artist}` : ""}`); if (sSong.video_url) lines.push(`Link: ${sSong.video_url}`); }
-                        }
-                      } else {
-                        editSchedAssignments.forEach(asgn => { lines.push(""); lines.push(`${asgn.role}: ${asgn.members.map(m => m.name).join(", ") || "(none)"}`); });
-                      }
-                      if (editSchedNotes) { lines.push(""); lines.push("*Notes:"); lines.push(editSchedNotes); }
-navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", "Copied to clipboard!"));
-                    }} className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-all"><Copy size={15} /></button>
-                  )}
-                  <button onClick={closeScheduleEditor} className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-all"><X size={15} /></button>
+              <div className="shrink-0 flex items-center gap-3 px-4 pt-2 pb-3">
+                <span className="min-w-[56px] h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-3xl leading-none font-extrabold">{picked.getDate()}</span>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-lg font-bold leading-tight text-gray-900 dark:text-white">{editingExisting ? "Edit Event" : "New Event"}</h3>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">{picked.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
                 </div>
               </div>
-              </div>
-              {/* Scrollable panel body */}
-              <div className="flex-1 overflow-y-auto p-5">
 
-              {schedPanelMode === "edit" ? (
-                /* ── EDIT / NEW MODE ── */
-                <div className="space-y-4">
+              <div className="shrink-0 flex gap-1.5 px-4">
+                {steps.map(([key, label], i) => (
+                  <button key={key} type="button" onClick={() => goStep(i)} aria-current={i === stepIndex ? "step" : undefined}
+                    className={`flex-1 min-h-[40px] border-t-4 text-left text-xs font-bold ${i <= stepIndex ? "border-indigo-600" : "border-gray-200 dark:border-gray-700"} ${i === stepIndex ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-gray-400"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div key={stepKey} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 border-t border-gray-200 dark:border-gray-700">
+                  {stepKey === "event" && (<>
                   {/* Event Name */}
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Event Name</label>
+                    <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Event Name</label>
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {(() => {
                         return presets.map(preset => (
                           <button key={preset} type="button" onClick={() => setEditSchedEventName(preset)}
-                            className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all border ${editSchedEventName === preset ? "bg-indigo-600 text-white border-indigo-600" : "border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500"}`}>
+                            className={`min-h-[40px] px-3.5 rounded-xl text-sm font-bold transition-colors border ${editSchedEventName === preset ? "bg-indigo-600 text-white border-indigo-600" : "border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500"}`}>
                             {eventEmoji(preset)} {preset}
                           </button>
                         ));
@@ -1551,10 +1540,19 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                     />
                   </div>
 
+                  </>)}
+
+                  {stepKey === "team" && !editSchedEventName.trim() && (
+                    <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Choose an event name first.</p>
+                  )}
+                  {stepKey === "songs" && !isServiceEvent && (
+                    <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Choose an event name first.</p>
+                  )}
+                  {stepKey === "team" && (<>
                   {/* Grouped Role Assignments — only for NON-service events */}
                   {editSchedEventName.trim() && !isServiceEvent && (
                     <div className="space-y-3">
-                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">
                         <Users size={12} /> Lead Facilitators
                       </label>
 
@@ -1679,8 +1677,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                     </div>
                   )}
 
+                  </>)}
+
                   {/* Service fields — only for Sunday/Midweek */}
-                  {isServiceEvent && (() => {
+                  {isServiceEvent && (stepKey === "team" || stepKey === "songs") && (() => {
                     // Role-based filtering using exact ROLE_CATEGORIES values
                     const INSTRUMENTALIST_ROLES = ["Drummer", "Bassist", "Rhythm Guitar", "Lead Guitar", "Keys / Pianist"];
                     const isWLRole = (m: typeof allMembers[0]) => m.roles.includes("Worship Leader");
@@ -1726,9 +1726,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                       : solemnBase;
                     return (
                       <>
+                        {stepKey === "team" && (<>
                         {/* ── WORSHIP LEADER ─────────────────────── */}
                         <div>
-                          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Worship Leader</p>
+                          <p className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Worship Leader</p>
                           {editSchedWorshipLeader && (
                             <div className="flex items-center gap-3 bg-indigo-500/10 dark:bg-indigo-900/30 border border-indigo-300 dark:border-indigo-700 rounded-xl px-3 py-2.5 mb-2">
                               {editSchedWorshipLeader.photo
@@ -1739,9 +1740,15 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                                 <p className="font-semibold text-sm text-gray-900 dark:text-white truncate">{editSchedWorshipLeader.name}</p>
                                 <p className="text-[11px] text-indigo-500 dark:text-indigo-400">Worship Leader</p>
                               </div>
-                              <button onClick={() => setEditSchedWorshipLeader(null)} className="text-gray-400 hover:text-red-400 transition-colors shrink-0"><X size={16} /></button>
+                              <button onClick={() => { setEditSchedWorshipLeader(null); setFormPick(""); }} className="text-gray-400 hover:text-red-400 transition-colors shrink-0"><X size={16} /></button>
                             </div>
                           )}
+                          {!editSchedWorshipLeader && (
+                            <>
+                            <button type="button" onClick={() => setFormPick(formPick === "wl" ? "" : "wl")} aria-expanded={formPick === "wl"} className={FORM_ADD}>
+                              {formPick === "wl" ? "Close list" : "+ Add worship leader"}
+                            </button>
+                            {formPick === "wl" && (
                           <div className="space-y-0.5 max-h-44 overflow-y-auto pr-1">
                             {wlCandidates.map(m => {
                               const memberRoles = ((m as any).roles || []).join(", ") || "Member";
@@ -1769,11 +1776,14 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                             })}
                             {wlCandidates.length === 0 && !editSchedWorshipLeader && <p className="text-xs text-gray-400 italic px-2">No members with Worship Leader role found</p>}
                           </div>
+                            )}
+                            </>
+                          )}
                         </div>
 
                         {/* ── BACKUP SINGERS ─────────────────────── */}
                         <div>
-                          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Backup Singers</p>
+                          <p className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Backup Singers</p>
                           {editSchedBackupSingers.length > 0 && (
                             <div className="space-y-1.5 mb-2">
                               {editSchedBackupSingers.map((bs, i) => (
@@ -1789,6 +1799,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                               ))}
                             </div>
                           )}
+                          <button type="button" onClick={() => setFormPick(formPick === "bs" ? "" : "bs")} aria-expanded={formPick === "bs"} className={FORM_ADD}>
+                              {formPick === "bs" ? "Done adding" : "+ Add backup singer"}
+                            </button>
+                          {formPick === "bs" && (
                           <div className="space-y-0.5 max-h-36 overflow-y-auto pr-1">
                             {bsCandidates.map(m => {
                               const memberRoles = ((m as any).roles || []).join(", ") || "Member";
@@ -1816,11 +1830,12 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                             })}
                             {bsCandidates.length === 0 && editSchedBackupSingers.length === 0 && <p className="text-xs text-gray-400 italic px-2">No members with Backup Singer role found</p>}
                           </div>
+                          )}
                         </div>
 
                         {/* ── MUSICIANS / INSTRUMENTS ─────────────── */}
                         <div>
-                          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Musicians / Instruments</p>
+                          <p className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Musicians / Instruments</p>
 
                           {/* ── Template picker row ── */}
                           <div className="mb-3 rounded-xl overflow-hidden border border-gray-100 dark:border-white/[0.08] bg-gray-50 dark:bg-gray-800/60">
@@ -1942,7 +1957,12 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
 
                           {/* Manual picker — shown only when Assign Manual is checked */}
                           {assignMusiciansManual && (
-                            <div className="space-y-0.5 max-h-44 overflow-y-auto pr-1">
+                            <>
+                            <button type="button" onClick={() => setFormPick(formPick === "mu" ? "" : "mu")} aria-expanded={formPick === "mu"} className={FORM_ADD}>
+                              {formPick === "mu" ? "Done adding" : "+ Add musician"}
+                            </button>
+                            {formPick === "mu" && (
+                            <div className="space-y-0.5 max-h-52 overflow-y-auto pr-1">
                             {muCandidates.map(m => {
                                 const allRoles: string[] = ((m as any).roles || []).filter((r: string) => r.trim());
                                 const instrumentRoles = allRoles.filter(r => INSTRUMENTALIST_ROLES.includes(r));
@@ -2000,12 +2020,16 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                               })}
                               {muCandidates.length === 0 && editSchedMusicians.length === 0 && <p className="text-xs text-gray-400 italic px-2">No members with instrument roles found</p>}
                             </div>
+                            )}
+                            </>
                           )}
                         </div>
 
+                        </>)}
                         {/* ── SONG LINE-UP ─────────────────────────── */}
+                        {stepKey === "songs" && (
                         <div>
-                          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Song Line-Up</p>
+                          <p className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Song Line-Up</p>
                           <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl px-3 py-2.5 mb-3 text-xs text-amber-700 dark:text-amber-400">
                             <BookOpen size={14} className="shrink-0" />
                             <span>Add new songs in <strong className="text-amber-800 dark:text-amber-300">Song Management</strong> before building the lineup, especially for new songs.</span>
@@ -2015,7 +2039,23 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                           {!isMidweek && (
                             <div className="mb-3">
                               <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1.5 flex items-center gap-1.5"><Sun size={12} /> JOYFUL <span className="text-gray-400 font-normal normal-case">(pick one)</span></p>
-                              <input type="text" value={joyfulSearch} onChange={e => setJoyfulSearch(e.target.value)}
+                              {editSchedSongLineup.joyful ? (
+                              <div className={`${DETAIL_CARD} flex items-center gap-3 px-3.5 py-2.5`}>
+                                <span className="w-10 h-10 shrink-0 rounded-xl bg-indigo-600 text-white flex items-center justify-center">♪</span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{toSafeTitle(allSongs.find(sg => sg.id === editSchedSongLineup.joyful)?.title ?? "Unknown song")}</span>
+                                  <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{allSongs.find(sg => sg.id === editSchedSongLineup.joyful)?.artist}</span>
+                                </span>
+                                <button type="button" aria-label="Remove joyful song" onClick={() => { setEditSchedSongLineup(prev => ({ ...prev, joyful: undefined })); setFormPick(""); }} className="w-10 h-10 shrink-0 flex items-center justify-center text-gray-400 hover:text-red-400"><X size={16} /></button>
+                              </div>
+                            ) : (
+                              <>
+                                <button type="button" onClick={() => setFormPick(formPick === "joyful" ? "" : "joyful")} aria-expanded={formPick === "joyful"} className={FORM_ADD}>
+                              {formPick === "joyful" ? "Close list" : "+ Choose joyful song"}
+                            </button>
+                                {formPick === "joyful" && (
+                                  <div>
+                                    <input type="text" value={joyfulSearch} onChange={e => setJoyfulSearch(e.target.value)}
                                 placeholder="Search joyful songs…"
                                 className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/50 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder-gray-400 mb-2" />
                               <div className="space-y-0.5 max-h-40 overflow-y-auto pr-1">
@@ -2033,13 +2073,33 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                                   </button>
                                 ))}
                               </div>
-                            </div>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
                           )}
 
                           {/* Solemn */}
                           <div>
                             <p className="text-xs font-semibold text-indigo-500 dark:text-indigo-400 mb-1.5 flex items-center gap-1.5"><Music size={12} /> SOLEMN <span className="text-gray-400 font-normal normal-case">(pick one)</span></p>
-                            <input type="text" value={solemnSearch} onChange={e => setSolemnSearch(e.target.value)}
+                            {editSchedSongLineup.solemn ? (
+                              <div className={`${DETAIL_CARD} flex items-center gap-3 px-3.5 py-2.5`}>
+                                <span className="w-10 h-10 shrink-0 rounded-xl bg-indigo-600 text-white flex items-center justify-center">♪</span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{toSafeTitle(allSongs.find(sg => sg.id === editSchedSongLineup.solemn)?.title ?? "Unknown song")}</span>
+                                  <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{allSongs.find(sg => sg.id === editSchedSongLineup.solemn)?.artist}</span>
+                                </span>
+                                <button type="button" aria-label="Remove solemn song" onClick={() => { setEditSchedSongLineup(prev => ({ ...prev, solemn: undefined })); setFormPick(""); }} className="w-10 h-10 shrink-0 flex items-center justify-center text-gray-400 hover:text-red-400"><X size={16} /></button>
+                              </div>
+                            ) : (
+                              <>
+                                <button type="button" onClick={() => setFormPick(formPick === "solemn" ? "" : "solemn")} aria-expanded={formPick === "solemn"} className={FORM_ADD}>
+                              {formPick === "solemn" ? "Close list" : "+ Choose solemn song"}
+                            </button>
+                                {formPick === "solemn" && (
+                                  <div>
+                                    <input type="text" value={solemnSearch} onChange={e => setSolemnSearch(e.target.value)}
                               placeholder="Search solemn songs…"
                               className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 placeholder-gray-400 mb-2" />
                             <div className="space-y-0.5 max-h-40 overflow-y-auto pr-1">
@@ -2057,15 +2117,21 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                                 </button>
                               ))}
                             </div>
+                                  </div>
+                                )}
+                              </>
+                            )}
                           </div>
                         </div>
+                        )}
                       </>
                     );
                   })()}
 
+                  {stepKey === "notes" && (<>
                   {/* Notes */}
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Notes / Announcements</label>
+                    <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Notes / Announcements</label>
                     <AutoTextarea
                       value={editSchedNotes}
                       onChange={e => setEditSchedNotes(e.target.value)}
@@ -2076,27 +2142,36 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                     />
                   </div>
 
-                  {/* Save / Delete */}
-                  {!isDatePast && (
-                    <div className="flex flex-col gap-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                  </>)}
+              </div>
+
+              {!isDatePast && (
+                <div className="shrink-0 px-4 py-3 border-t border-gray-200 dark:border-gray-700">
+                  <div className="flex gap-2">
+                    {stepIndex > 0 && (
+                      <button type="button" onClick={() => goStep(stepIndex - 1)} className="w-24 min-h-[46px] shrink-0 rounded-xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700">Back</button>
+                    )}
+                    {stepIndex < steps.length - 1 ? (
+                      <button type="button" onClick={() => goStep(stepIndex + 1)} className="flex-1 min-h-[46px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+                        Next: {steps[stepIndex + 1][1]}
+                      </button>
+                    ) : (
                       <button
                         onClick={() => { setPreviewTab("summary"); setShowPreviewBeforeSave(true); }}
                         disabled={isSavingSchedule}
-                        className="w-full py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-sm font-semibold rounded-xl transition-all disabled:opacity-60 shadow-sm shadow-indigo-500/30 flex items-center justify-center gap-2"
-                      >
-                        <Eye size={15} />
+                        className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-60">
+                        <Eye size={16} />
                         {editingExisting ? "Review & Update" : "Review & Save"}
                       </button>
-                      {editingExisting && (
-                        <button onClick={handleDeleteSchedule} className="w-full py-2 text-red-500 hover:text-red-600 text-sm font-semibold rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 transition-all">
-                          Remove Event
-                        </button>
-                      )}
-                    </div>
+                    )}
+                  </div>
+                  {editingExisting && stepIndex === steps.length - 1 && (
+                    <button onClick={handleDeleteSchedule} className="w-full min-h-[40px] mt-1 text-red-500 hover:text-red-600 text-sm font-bold rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20">
+                      Remove Event
+                    </button>
                   )}
                 </div>
-              ) : null}
-              </div>
+              )}
             </div>
           );
         })()}
