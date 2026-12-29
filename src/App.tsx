@@ -81,7 +81,7 @@ const LiveStageView       = lazy(() => import("./LiveStageView"));
 import AutoTextarea from "./AutoTextarea";
 import DatePicker from "./DatePicker";
 
-import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare } from "lucide-react";
+import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare, CircleX, Info } from "lucide-react";
 import { Song, Tag, Member, ScheduleMember, Schedule } from "./types";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import LineupPlayer, { LineupTrack, CurrentUser } from "./LineupPlayer";
@@ -2010,30 +2010,33 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
       </div>
 
       {/* ── Toast Notification Stack ──────────────────────────────────────── */}
-      <div className="fixed top-4 right-4 z-[99999] flex flex-col gap-2 pointer-events-none">
+      {/* Sits just under the top bar so it never covers the header buttons */}
+      <div aria-live="polite" className="fixed top-[calc(env(safe-area-inset-top,0px)+74px)] inset-x-3 sm:left-auto sm:right-4 sm:w-[360px] z-[99999] flex flex-col gap-2 pointer-events-none">
         {toasts.map(toast => {
           const styles = ({
-            success: { bar: "bg-emerald-500", icon: "✓", text: "text-emerald-400" },
-            error:   { bar: "bg-red-500",     icon: "✕", text: "text-red-400" },
-            warning: { bar: "bg-amber-500",   icon: "!", text: "text-amber-400" },
-            info:    { bar: "bg-indigo-500",  icon: "i", text: "text-indigo-400" },
-          } as Record<string, { bar: string; icon: string; text: string }>)[toast.type]
-            ?? { bar: "bg-indigo-500", icon: "i", text: "text-indigo-400" };
+            success: { Icon: Check,         chip: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
+            error:   { Icon: CircleX,       chip: "bg-red-500/15 text-red-600 dark:text-red-400" },
+            warning: { Icon: AlertTriangle, chip: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
+            info:    { Icon: Info,          chip: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400" },
+          } as Record<string, { Icon: typeof Check; chip: string }>)[toast.type]
+            ?? { Icon: Info, chip: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400" };
           return (
             <div
               key={toast.id}
-              className="pointer-events-auto flex items-start gap-3 min-w-[280px] max-w-[360px] bg-gray-900/95 dark:bg-gray-950/95 backdrop-blur border border-white/10 rounded-xl shadow-2xl px-4 py-3 animate-[slideInRight_0.25s_ease-out]"
+              role={toast.type === "error" ? "alert" : "status"}
+              className="pointer-events-auto flex items-center gap-2.5 p-2.5 rounded-[18px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-xl"
               style={{ animation: "slideInRight 0.25s ease-out" }}
             >
-              <span className={`mt-0.5 flex-shrink-0 w-5 h-5 rounded-full ${styles.bar} flex items-center justify-center text-white text-[11px] font-bold`}>
-                {styles.icon}
+              <span className={`shrink-0 w-8 h-8 rounded-[11px] flex items-center justify-center ${styles.chip}`}>
+                <styles.Icon size={18} strokeWidth={2.4} />
               </span>
-              <p className="text-sm text-gray-100 leading-snug flex-1">{toast.message}</p>
+              <p className="flex-1 min-w-0 text-[13px] font-bold leading-snug text-gray-900 dark:text-white break-words">{toast.message}</p>
               <button
                 onClick={() => dismissToast(toast.id)}
-                className="flex-shrink-0 text-gray-500 hover:text-gray-200 transition-colors ml-1"
+                aria-label="Dismiss"
+                className="shrink-0 p-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
               >
-                <X size={14} />
+                <X size={16} />
               </button>
             </div>
           );
