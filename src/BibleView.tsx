@@ -231,6 +231,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const [addedSet, setAddedSet] = useState<Set<string>>(new Set());
   const [copiedRef, setCopiedRef] = useState<string | null>(null);
   const [showPicker, setShowPicker] = useState(false);
+  const [openSaved, setOpenSaved]   = useState<Set<string> | null>(null); // null: only the newest book is open
   const [showSearch, setShowSearch] = useState(false);
   const [selVerse, setSelVerse]     = useState<number | null>(null);
 
@@ -465,94 +466,86 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
     <div className="flex flex-col h-full overflow-hidden" style={{ background: "var(--wf-reader-bg)" }}>
 
       {/* Tabs row */}
-      <div className="shrink-0 flex items-center gap-1.5 px-3 pt-3 pb-2">
-        {(["verses", "devotions"] as const).map(tab => (
-          <button key={tab}
-            onClick={() => setActivePanel(tab)}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-base font-bold transition-all"
-            style={{
-              background: activePanel === tab ? "rgba(var(--wf-c1),0.2)" : "var(--wf-reader-surface-f)",
-              border:     activePanel === tab ? "1px solid rgba(var(--wf-c1),0.4)" : "1px solid var(--wf-reader-border)",
-              color:      activePanel === tab ? "var(--wf-at2)" : "var(--wf-reader-text-2)",
-            }}>
-            {tab === "verses" ? <Bookmark size={13} /> : <ScrollText size={13} />}
-            {tab === "verses" ? "My Verses" : "Devotions"}
-            {tab === "verses" && myVerses.length > 0 && (
-              <span style={{ color: "var(--wf-at2)", fontSize: 10, fontWeight: 900 }}>({myVerses.length})</span>
-            )}
-            {tab === "devotions" && devotions.length > 0 && (
-              <span style={{ color: "var(--wf-at2)", fontSize: 10, fontWeight: 900 }}>({devotions.length})</span>
-            )}
-          </button>
-        ))}
-        {/* Close — desktop only */}
+      <div className="shrink-0 flex items-center gap-1.5 p-3">
+        <div className="flex-1 flex gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+          {([["verses", "My Verses", myVerses.length], ["devotions", "Devotions", devotions.length]] as const).map(([tab, label, count]) => (
+            <button key={tab} onClick={() => setActivePanel(tab)} aria-pressed={activePanel === tab}
+              className={`flex-1 min-h-[38px] rounded-lg text-sm font-bold ${activePanel === tab ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>
+              {label}{count > 0 ? ` (${count})` : ""}
+            </button>
+          ))}
+        </div>
+        {/* Close: desktop only */}
         {!isMobile && (
-          <button onClick={() => { setActivePanel(null); setShowNewForm(false); }}
-            className="flex items-center justify-center rounded-xl transition-all ml-0.5"
-            style={{ width: 34, height: 34, background: "var(--wf-reader-surface-f)", border: "1px solid var(--wf-reader-border)", color: "var(--wf-reader-text-3)", flexShrink: 0 }}>
-            <X size={14} />
+          <button onClick={() => { setActivePanel(null); setShowNewForm(false); }} aria-label="Close panel" className={`${HEAD_BTN} ${HEAD_IDLE}`}>
+            <X size={18} />
           </button>
         )}
       </div>
 
       {/* ── MY VERSES ── */}
-      {activePanel === "verses" && (
-        <>
-          <div className="flex-1 overflow-y-auto px-3 py-2 space-y-2"
-            style={{ scrollbarWidth: "thin", scrollbarColor: "var(--wf-reader-border) transparent" }}>
-            {versesLoading ? (
-              <div className="flex flex-col items-center py-16">
-                <Loader2 size={20} className="animate-spin" style={{ color: "rgba(var(--wf-c1),0.4)" }} />
-                <p className="text-xs mt-3" style={{ color: "var(--wf-reader-text-4)" }}>Loading your verses…</p>
-              </div>
-            ) : myVerses.length === 0 ? (
-              <div className="flex flex-col items-center py-16 px-4 text-center">
-                <p className="text-4xl mb-3">📖</p>
-                <p className="text-sm font-semibold" style={{ color: "var(--wf-reader-text-3)" }}>No saved verses yet</p>
-                <p className="text-xs mt-2 leading-relaxed" style={{ color: "var(--wf-reader-text-4)" }}>
-                  Tap <strong style={{ color: "rgba(var(--wf-c1),0.6)" }}>+</strong> next to any verse to save it here.
-                </p>
-              </div>
-            ) : myVerses.map(v => (
-              <div key={`${v.ref}||${v.translation}`} className="rounded-2xl p-3"
-                style={{ background: "var(--wf-reader-surface-f)", border: "1px solid var(--wf-reader-border)" }}>
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full"
-                    style={{ background: "rgba(var(--wf-c1),0.15)", color: "var(--wf-at2)" }}>
-                    {v.ref} · {v.translation}
-                  </span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button onClick={() => handleCopy(v.ref, v.text, v.translation)}
-                      style={{ width: 28, height: 28, color: copiedRef === v.ref ? "#10b981" : "var(--wf-reader-text-3)" }}
-                      className="flex items-center justify-center rounded-lg">
-                      {copiedRef === v.ref ? <Check size={13} /> : <Copy size={13} />}
-                    </button>
-                    <button onClick={() => removeVerse(v.ref, v.translation)}
-                      style={{ width: 28, height: 28, color: "rgba(239,68,68,0.5)" }}
-                      className="flex items-center justify-center rounded-lg"
-                      onMouseEnter={e => (e.currentTarget.style.color = "rgba(239,68,68,0.9)")}
-                      onMouseLeave={e => (e.currentTarget.style.color = "rgba(239,68,68,0.5)")}>
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
+      {activePanel === "verses" && (() => {
+        // Grouped by book; books are ordered by the most recently saved verse
+        const byBook = new Map<string, CollectedVerse[]>();
+        myVerses.forEach(v => {
+          const name = v.ref.replace(/\s+\d+:\d+$/, "");
+          byBook.set(name, [...(byBook.get(name) ?? []), v]);
+        });
+        const open = openSaved ?? new Set([...byBook.keys()].slice(0, 1));
+        const toggle = (name: string) => {
+          const n = new Set(open); n.has(name) ? n.delete(name) : n.add(name); setOpenSaved(n);
+        };
+        return (
+          <>
+            <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-2"
+              style={{ scrollbarWidth: "thin", scrollbarColor: "var(--wf-reader-border) transparent" }}>
+              {versesLoading ? (
+                <div className="flex flex-col items-center py-16">
+                  <Loader2 size={20} className="animate-spin text-indigo-500" />
+                  <p className="text-xs mt-3" style={{ color: "var(--wf-reader-text-3)" }}>Loading your verses…</p>
                 </div>
-                <p className="text-base leading-relaxed" style={{ color: "var(--wf-reader-text-1)" }}>"{v.text}"</p>
-              </div>
-            ))}
-          </div>
-          {myVerses.length > 0 && (
-            <div className="shrink-0 px-3 pb-3 pt-2" style={{ borderTop: "1px solid var(--wf-reader-surface-hi)" }}>
-              <button onClick={() => { setMyVerses([]); persistVerses([]); }}
-                className="w-full py-2.5 rounded-xl text-sm font-semibold"
-                style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.15)", color: "rgba(239,68,68,0.6)" }}
-                onMouseEnter={e => (e.currentTarget.style.background = "rgba(239,68,68,0.1)")}
-                onMouseLeave={e => (e.currentTarget.style.background = "rgba(239,68,68,0.06)")}>
-                Clear All Saved Verses
-              </button>
+              ) : myVerses.length === 0 ? (
+                <div className="py-16 px-4 text-center">
+                  <p className="text-sm font-bold" style={{ color: "var(--wf-reader-text-1)" }}>No saved verses yet</p>
+                  <p className="text-sm mt-2" style={{ color: "var(--wf-reader-text-3)" }}>Tap a verse while reading, then Save.</p>
+                </div>
+              ) : [...byBook].map(([name, items]) => (
+                <div key={name} className={`${RESULT_GROUP} overflow-hidden`}>
+                  <button onClick={() => toggle(name)} aria-expanded={open.has(name)} className="w-full flex items-center gap-2.5 px-4 min-h-[52px] text-left">
+                    <span className="flex-1 min-w-0 truncate text-sm font-bold text-gray-900 dark:text-white">{name}</span>
+                    <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">{items.length} saved</span>
+                    <ChevronDown size={16} className={`shrink-0 text-gray-400 transition-transform ${open.has(name) ? "rotate-180" : ""}`} />
+                  </button>
+                  {open.has(name) && items.map(v => (
+                    <div key={`${v.ref}||${v.translation}`} data-saved className="p-4 border-t border-gray-200 dark:border-gray-700/60">
+                      <p className="text-xs font-bold text-indigo-500 dark:text-indigo-300">{v.ref} · {v.translation}</p>
+                      <p className="mt-1.5 text-lg leading-relaxed text-gray-900 dark:text-gray-100" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>{v.text}</p>
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        <button onClick={() => handleCopy(v.ref, v.text, v.translation)}
+                          className={`flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold ${RESULT_BTN}`}>
+                          {copiedRef === v.ref ? <Check size={15} className="text-emerald-500" /> : <Copy size={15} />} {copiedRef === v.ref ? "Copied" : "Copy"}
+                        </button>
+                        <button onClick={() => removeVerse(v.ref, v.translation)}
+                          className="flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-700/60 text-red-500">
+                          <X size={15} /> Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
-          )}
-        </>
-      )}
+            {myVerses.length > 0 && (
+              <div className="shrink-0 px-3 py-2.5" style={{ borderTop: "1px solid var(--wf-reader-surface-hi)" }}>
+                <button onClick={() => { setMyVerses([]); persistVerses([]); }}
+                  className="w-full min-h-[44px] rounded-xl text-sm font-semibold text-red-500 bg-red-500/10 hover:bg-red-500/15">
+                  Clear All Saved Verses
+                </button>
+              </div>
+            )}
+          </>
+        );
+      })()}
 
       {/* ── MY DEVOTIONS ── */}
       {activePanel === "devotions" && (
@@ -1060,7 +1053,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
               </span>
             </div>
           )}
-          <PanelContent />
+          {PanelContent()}
         </div>
       )}
     </div>
