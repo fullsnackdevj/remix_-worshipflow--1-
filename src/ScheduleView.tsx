@@ -25,6 +25,23 @@ function eventEmoji(name: string): string {
   return "📅";
 }
 
+/** Calendar colour for an event, by its type */
+function eventColor(name: string): { dot: string; edge: string } {
+  const n = name.toLowerCase();
+  if (n.includes("sunday"))      return { dot: "bg-violet-600",  edge: "border-l-violet-600!" };
+  if (n.includes("midweek"))     return { dot: "bg-amber-700",   edge: "border-l-amber-700!" };
+  if (n.includes("evening") || n.includes("worship")) return { dot: "bg-orange-600", edge: "border-l-orange-600!" };
+  if (n.includes("maintenance")) return { dot: "bg-red-700",     edge: "border-l-red-700!" };
+  if (n.includes("prayer"))      return { dot: "bg-emerald-700", edge: "border-l-emerald-700!" };
+  if (n.includes("youth"))       return { dot: "bg-sky-600",     edge: "border-l-sky-600!" };
+  return { dot: "bg-indigo-600", edge: "border-l-indigo-600!" };
+}
+const scheduleName = (s: Schedule): string =>
+  (s as any).eventName || (s.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
+
+const TOOL_BTN = "flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-sm font-bold whitespace-nowrap transition-colors";
+const TOOL_IDLE = "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700";
+
 // ── WishAvatar — shows photo with graceful fallback to initial on load error ──
 function WishAvatar({ photo, name, isMe }: { photo: string; name: string; isMe?: boolean }) {
   const [failed, setFailed] = React.useState(false);
@@ -128,6 +145,8 @@ const [scheduleView, setScheduleView] = useState<"month" | "list">("month");
     title: string; dueDate: string; startDate: string | null; completed: boolean;
   };
   const [myPlannerCards, setMyPlannerCards] = useState<MyPlannerCard[]>([]);
+// The last date tapped; the list beside the calendar starts from it
+const [pickedDate, setPickedDate] = useState<string | null>(null);
 const [calendarMonth, setCalendarMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
 // Edit form fields
 const [editSchedServiceType, setEditSchedServiceType] = useState<"sunday" | "midweek">("sunday");
@@ -453,6 +472,7 @@ const openScheduleEditor = (dateStr: string) => {
   const hasBirthdays = (birthdayMap[mmdd] ?? []).length > 0;
   const hasTasks = myPlannerCards.some(c => c.dueDate === dateStr || c.startDate === dateStr);
   setSelectedScheduleDate(dateStr);
+  setPickedDate(dateStr);
   if (eventsOnDate.length === 0) {
     if (isPastDate && !hasBirthdays && !hasTasks) {
       // Past date with no events, no birthdays, no tasks — nothing to show
@@ -748,60 +768,38 @@ showToast("error", "Could not save acknowledgment. Try again.");
         />
       )}
       {/* ── Toolbar ─────────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
+      <div className="flex items-center gap-2.5 mb-4 flex-wrap">
 
-        {/* LEFT — Month title + nav arrows + TODAY */}
-        <div className="flex items-center gap-2 min-w-0">
-          <h2 className="font-black text-gray-900 dark:text-white text-lg sm:text-2xl tracking-tight uppercase">
-            {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
-          </h2>
-          <div className="flex items-center gap-0.5">
-            <button
-              onClick={() => setCalendarMonth(new Date(year, month - 1, 1))}
-              className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-all text-gray-400 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
-            ><ChevronLeft size={15} /></button>
-            <button
-              onClick={() => setCalendarMonth(new Date(year, month + 1, 1))}
-              className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-all text-gray-400 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
-            ><ChevronRight size={15} /></button>
-          </div>
-
+        {/* Month title + arrows */}
+        <h2 className="font-extrabold text-gray-900 dark:text-white text-xl sm:text-2xl tracking-tight">
+          {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
+        </h2>
+        <div className="flex items-center gap-1.5">
+          <button onClick={() => setCalendarMonth(new Date(year, month - 1, 1))} aria-label="Previous month" className={`${TOOL_BTN} ${TOOL_IDLE} min-w-[44px]`}><ChevronLeft size={18} /></button>
+          <button onClick={() => setCalendarMonth(new Date(year, month + 1, 1))} aria-label="Next month" className={`${TOOL_BTN} ${TOOL_IDLE} min-w-[44px]`}><ChevronRight size={18} /></button>
         </div>
 
-        {/* CENTER — View tabs */}
-        <div className="flex items-center bg-gray-100 dark:bg-white/5 rounded-xl p-1 gap-0.5 border border-gray-200 dark:border-white/10">
-          <button onClick={() => setScheduleView("month")} className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide transition-all ${
-            scheduleView === "month"
-              ? "bg-white dark:bg-violet-600 text-indigo-600 dark:text-white shadow-sm"
-              : "text-gray-400 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          }`}>
-            <Calendar size={13} />
-            <span>MONTH</span>
-          </button>
-          <button onClick={() => setScheduleView("list")} className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide transition-all ${
-            scheduleView === "list"
-              ? "bg-white dark:bg-violet-600 text-indigo-600 dark:text-white shadow-sm"
-              : "text-gray-400 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          }`}>
-            <List size={13} />
-            <span>LIST</span>
-          </button>
+        {/* View tabs */}
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+          {([["month", "Month"], ["list", "List"]] as const).map(([key, label]) => (
+            <button key={key} onClick={() => setScheduleView(key)} aria-pressed={scheduleView === key}
+              className={`min-h-[36px] px-4 rounded-lg text-sm font-bold ${scheduleView === key ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>
+              {label}
+            </button>
+          ))}
         </div>
 
-        {/* RIGHT — Ministry Schedule (left) + [Add Event & Settings] (right) */}
-        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
-          {/* View Ministry Schedule Button */}
+        {/* Ministry Schedule, Add Event, Settings */}
+        <div className="w-full sm:w-auto sm:ml-auto flex items-center gap-2">
           <button
             onClick={() => setShowWorshipLeadersModal(true)}
             title="View & Manage Ministry Schedule (Worship Leaders, Preachers, Youth Facilitators)"
-            className="flex items-center justify-center gap-1.5 h-9 px-3 sm:px-3.5 bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 rounded-xl border border-violet-200 dark:border-violet-800/50 text-xs font-extrabold transition-all shadow-sm active:scale-95 shrink-0"
+            className={`${TOOL_BTN} ${TOOL_IDLE} flex-1 sm:flex-none`}
           >
-            <Users size={14} className="text-violet-600 dark:text-violet-400 shrink-0" />
-            <span className="whitespace-nowrap">Ministry Schedule</span>
+            Ministry Schedule
           </button>
 
-          {/* Right Action Group: Add Event + Settings ⚙ */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Add Event button */}
             {(() => {
               const isListView = scheduleView === "list";
@@ -821,22 +819,14 @@ showToast("error", "Could not save acknowledgment. Try again.");
                      : isListView
                        ? "Switch to Month view to add events"
                        : "Select a date on the calendar first";
-              if (canAdd) {
-                return (
-                  <button
-                    onClick={() => { setSelectedEventId(null); setSchedPanelMode("edit"); openBlankEventForm(selectedScheduleDate!); }}
-                    className="flex items-center justify-center gap-1.5 h-9 px-3 sm:px-4 bg-gradient-to-r from-violet-600 to-indigo-600 text-white rounded-xl hover:from-violet-500 hover:to-indigo-500 active:scale-[0.97] text-xs font-bold transition-all shadow-lg shadow-violet-500/30 shrink-0"
-                  >
-                    <Plus size={14} />
-                    <span className="whitespace-nowrap">{label}</span>
-                  </button>
-                );
-              }
               return (
-                <button disabled title={disabledTitle}
-                  className="flex items-center justify-center gap-1.5 h-9 px-3 sm:px-4 rounded-xl text-xs font-bold bg-gray-100 dark:bg-white/5 text-gray-300 dark:text-gray-600 cursor-not-allowed select-none border border-gray-200 dark:border-white/10 shrink-0">
-                  <Plus size={14} />
-                  <span className="whitespace-nowrap">{label}</span>
+                <button
+                  disabled={!canAdd}
+                  title={canAdd ? undefined : disabledTitle}
+                  onClick={() => { setSelectedEventId(null); setSchedPanelMode("edit"); openBlankEventForm(selectedScheduleDate!); }}
+                  className={`${TOOL_BTN} ${canAdd ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed"}`}
+                >
+                  <Plus size={16} /> {label}
                 </button>
               );
             })()}
@@ -846,9 +836,10 @@ showToast("error", "Could not save acknowledgment. Try again.");
               <button
                 onClick={() => setShowTemplateSettings(true)}
                 title="Scheduling Settings — Team Templates"
-                className="w-9 h-9 flex items-center justify-center rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all shadow-sm shrink-0"
+                aria-label="Team Templates settings"
+                className={`${TOOL_BTN} ${TOOL_IDLE} min-w-[44px]`}
               >
-                <Settings size={16} />
+                <Settings size={17} />
               </button>
             )}
           </div>
@@ -858,136 +849,117 @@ showToast("error", "Could not save acknowledgment. Try again.");
 
       <div className="flex gap-4 relative">
         <div className="flex-1 min-w-0">
-          {scheduleView === "month" ? (
-            <div className="bg-white dark:bg-gray-900/90 rounded-2xl border border-gray-200 dark:border-white/8 overflow-hidden shadow-xl dark:shadow-black/40">
-              {/* Day-of-week header */}
-              <div className="grid grid-cols-7 bg-gray-50 dark:bg-black/30 border-b border-gray-100 dark:border-white/8">
-                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-                  <div key={d} className="py-3 text-center text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">{d}</div>
-                ))}
-              </div>
-              <div className="grid grid-cols-7">
-                {Array.from({ length: firstDow }).map((_, i) => (
-                  <div key={`e${i}`} className="min-h-[80px] lg:min-h-[108px] border-b border-r border-gray-100 dark:border-white/5 bg-gray-50/30 dark:bg-black/15" />
-                ))}
-                {Array.from({ length: daysInMonth }).map((_, i) => {
-                  const day = i + 1;
-                  const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                  const schedEvents = dateEventsMap[dateStr] ?? [];
-                  const isToday = dateStr === todayStr;
-                  const isSelected = dateStr === selectedScheduleDate;
-                  const isCellPast = dateStr < todayStr;
-                  const cellHasEvents = schedEvents.length > 0;
-                  const cellHasTasks = myPlannerCards.some(c => c.dueDate === dateStr || c.startDate === dateStr);
-                  const cellHasBdays = (birthdayMap[dateStr.slice(5)] ?? []).length > 0;
-                  const isDeadCell = isCellPast && !cellHasEvents && !cellHasTasks && !cellHasBdays;
-                  return (
-                    <button
-                      key={dateStr}
-                      onClick={() => openScheduleEditor(dateStr)}
-                      title={isDeadCell ? "Past date — no events or tasks" : undefined}
-                      className={[
-                        "group relative min-h-[80px] lg:min-h-[108px] border-b border-r border-gray-100 dark:border-white/5 p-1.5 text-left transition-all duration-150",
-                        isDeadCell ? "opacity-30 bg-gray-50/50 dark:bg-black/20" : "hover:bg-violet-50/40 dark:hover:bg-violet-900/10",
-                        isSelected ? "bg-violet-50/80 dark:bg-violet-900/20 ring-1 ring-inset ring-violet-300 dark:ring-violet-600/40" : "",
-                        !isDeadCell && isCellPast ? "bg-gray-50/30 dark:bg-black/10" : "",
-                      ].join(" ")}
-                    >
-                      {/* Day number */}
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold transition-all ${
-                          isToday
-                            ? "bg-indigo-600 text-white shadow-sm"
-                            : isSelected
-                              ? "bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300"
-                              : isCellPast
-                                ? "text-gray-300 dark:text-gray-600"
-                                : "text-gray-700 dark:text-gray-300"
+          {scheduleView === "month" ? ((() => {
+            const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+            const from = pickedDate?.startsWith(monthKey) ? pickedDate
+              : todayStr.startsWith(monthKey) ? todayStr : `${monthKey}-01`;
+            const upcoming = monthSchedules.filter(s => s.date >= from).sort((a, b) => a.date.localeCompare(b.date));
+            const fromBirthdays = birthdayMap[from.slice(5)] ?? [];
+            const fromTasks = myPlannerCards.filter(c => c.dueDate === from || c.startDate === from);
+            const panelOpen = !!selectedScheduleDate && (selectedDateEvents.length > 0 || schedPanelMode === "edit"
+              || (birthdayMap[selectedScheduleDate.slice(5)] ?? []).length > 0
+              || myPlannerCards.some(c => c.dueDate === selectedScheduleDate || c.startDate === selectedScheduleDate));
+            return (
+            // The list sits beside the calendar when there is room, otherwise below it
+            <div className={`grid gap-4 items-start grid-cols-1 ${panelOpen ? "" : "xl:grid-cols-[minmax(0,1fr)_320px]"}`}>
+              <div className="min-w-0">
+                {/* Day-of-week header */}
+                <div className="grid grid-cols-7">
+                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
+                    <div key={d} className="py-2 text-center text-xs font-bold text-gray-500 dark:text-gray-400">
+                      <span className="sm:hidden">{d[0]}</span><span className="hidden sm:inline">{d}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {Array.from({ length: firstDow }).map((_, i) => <div key={`e${i}`} />)}
+                  {Array.from({ length: daysInMonth }).map((_, i) => {
+                    const day = i + 1;
+                    const dateStr = `${monthKey}-${String(day).padStart(2, "0")}`;
+                    const schedEvents = dateEventsMap[dateStr] ?? [];
+                    const tasks = myPlannerCards.filter(c => c.dueDate === dateStr || c.startDate === dateStr);
+                    const bdays = birthdayMap[dateStr.slice(5)] ?? [];
+                    const isToday = dateStr === todayStr;
+                    const isSelected = dateStr === pickedDate;
+                    const isCellPast = dateStr < todayStr;
+                    const isDeadCell = isCellPast && !schedEvents.length && !tasks.length && !bdays.length;
+                    const summary = [
+                      ...schedEvents.map(scheduleName),
+                      ...bdays.map(m => `${m.name}'s birthday`),
+                      ...(tasks.length ? [`${tasks.filter(c => c.completed).length} of ${tasks.length} tasks done`] : []),
+                    ].join(", ");
+                    return (
+                      <button
+                        key={dateStr}
+                        data-day={dateStr}
+                        onClick={() => openScheduleEditor(dateStr)}
+                        aria-label={summary ? `${day}: ${summary}` : String(day)}
+                        title={isDeadCell ? "Past date — no events or tasks" : summary || undefined}
+                        className={`group relative flex flex-col items-center justify-start gap-1.5 min-h-[54px] sm:min-h-[68px] pt-1.5 rounded-xl transition-colors hover:bg-gray-100 dark:hover:bg-gray-800 ${
+                          isSelected ? "bg-gray-100 dark:bg-gray-800 ring-2 ring-inset ring-indigo-500" : ""
+                        } ${isDeadCell ? "opacity-40" : ""}`}
+                      >
+                        <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold ${
+                          isToday ? "bg-indigo-600 text-white" : isCellPast ? "text-gray-400 dark:text-gray-500" : "text-gray-800 dark:text-gray-200"
                         }`}>{day}</span>
+                        <span className="flex flex-wrap items-center justify-center gap-[3px] px-0.5">
+                          {schedEvents.map((ev, ei) => <i key={ei} data-dot className={`w-[7px] h-[7px] rounded-full ${eventColor(scheduleName(ev)).dot}`} />)}
+                          {bdays.length > 0 && <i data-dot className="w-[7px] h-[7px] rounded-full bg-pink-500" />}
+                          {tasks.length > 0 && <i data-dot className={`w-[7px] h-[7px] rounded-full ${tasks.every(c => c.completed) ? "bg-emerald-400" : "bg-amber-400"}`} />}
+                        </span>
                         {(canWriteSchedule || isLeader) && !isCellPast && (
                           <span
                             onClick={e => { e.stopPropagation(); openBlankEventForm(dateStr); }}
-                            className="hidden sm:flex w-5 h-5 items-center justify-center rounded-full bg-indigo-600 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer hover:bg-indigo-700 shrink-0"
+                            className="hidden sm:flex absolute top-1 right-1 w-5 h-5 items-center justify-center rounded-full bg-indigo-600 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Add event on this day"
                           >+</span>
                         )}
-                      </div>
-                      {/* Event pills — colored by event type */}
-                      {schedEvents.length > 0 && (() => {
-                        const getPillCls = (name: string) => {
-                          const n = name.toLowerCase();
-                          if (n.includes("sunday"))      return "bg-violet-600 dark:bg-violet-600/90 text-white";
-                          if (n.includes("midweek"))     return "bg-amber-700 dark:bg-amber-700/90 text-white";
-                          if (n.includes("evening") || (n.includes("worship") && !n.includes("sunday"))) return "bg-orange-600 dark:bg-orange-600/90 text-white";
-                          if (n.includes("maintenance")) return "bg-red-700 dark:bg-red-700/90 text-white";
-                          if (n.includes("prayer"))      return "bg-emerald-700 dark:bg-emerald-700/90 text-white";
-                          if (n.includes("youth"))       return "bg-sky-600 dark:bg-sky-600/90 text-white";
-                          return "bg-indigo-600 dark:bg-indigo-600/90 text-white";
-                        };
-                        if (schedEvents.length >= 3) {
-                          return (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-fuchsia-600 text-white">
-                              &#9679; {schedEvents.length} events
-                            </span>
-                          );
-                        }
-                        return (
-                          <div className="flex flex-col gap-0.5">
-                            {schedEvents.map((ev, ei) => {
-                              const nm = (ev as any).eventName || (ev.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
-                              return (
-                                <span key={ei} className={`truncate text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md leading-tight ${getPillCls(nm)}`}>
-                                  {nm}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        );
-                      })()}
-                      {/* Ministry Hub task pill */}
-                      {(() => {
-                        const tasksOnDay = myPlannerCards.filter(c => c.dueDate === dateStr || c.startDate === dateStr);
-                        if (!tasksOnDay.length) return null;
-                        const allDone = tasksOnDay.every(c => c.completed);
-                        const doneCt = tasksOnDay.filter(c => c.completed).length;
-                        return (
-                          <div className={`inline-flex items-center gap-0.5 mt-0.5 px-1.5 py-0.5 rounded-full ${
-                            allDone ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400"
-                                    : "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400"
-                          }`}>
-                            <SquareKanban size={8} />
-                            <span className="text-[9px] font-bold">{doneCt}/{tasksOnDay.length}</span>
-                          </div>
-                        );
-                      })()}
-                      {/* Birthday avatars */}
-                      {(() => {
-                        const mmdd = dateStr.slice(5);
-                        const bdays = birthdayMap[mmdd] ?? [];
-                        if (!bdays.length) return null;
-                        const shown = bdays.slice(0, 2);
-                        const extra = bdays.length - shown.length;
-                        const bdc = ["bg-pink-500","bg-rose-500","bg-fuchsia-500","bg-violet-500"];
-                        return (
-                          <div className="flex items-center gap-0.5 mt-0.5">
-                            {shown.map((bm, mi) => (
-                              <div key={bm.id} title={`🎂 ${bm.name}'s Birthday`} className="relative shrink-0">
-                                {bm.photo
-                                  ? <img src={bm.photo} alt={bm.name} className="w-4 h-4 rounded-full object-cover ring-1 ring-pink-300 dark:ring-pink-700" />
-                                  : <div className={`w-4 h-4 rounded-full ${bdc[mi % bdc.length]} flex items-center justify-center text-white text-[7px] font-bold`}>{bm.name[0].toUpperCase()}</div>
-                                }
-                                <span className="absolute -bottom-0.5 -right-0.5 text-[6px] leading-none">🎂</span>
-                              </div>
-                            ))}
-                            {extra > 0 && <span className="text-[8px] font-bold text-pink-500">+{extra}</span>}
-                          </div>
-                        );
-                      })()}
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Coming up, from the date picked */}
+              <div className="min-w-0" data-agenda>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">
+                  From {new Date(from + "T00:00:00").toLocaleDateString("en", { month: "long", day: "numeric" })}
+                </h3>
+                {fromBirthdays.length > 0 && (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">🎂 {fromBirthdays.map(m => m.name).join(", ")}: birthday</p>
+                )}
+                {fromTasks.length > 0 && (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">Ministry Hub tasks: {fromTasks.filter(c => c.completed).length}/{fromTasks.length} done</p>
+                )}
+                {upcoming.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                    No events from this date to the end of the month.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {upcoming.map(ev => {
+                      const d = new Date(ev.date + "T00:00:00");
+                      const name = scheduleName(ev);
+                      return (
+                        <button key={ev.id} data-upcoming onClick={() => openEventById(ev.id, ev.date)}
+                          className={`w-full flex items-center gap-3 p-3 text-left rounded-2xl bg-white dark:bg-gray-800/90 border border-l-4 border-gray-200 dark:border-gray-700/60 hover:bg-gray-50 dark:hover:bg-gray-800 ${eventColor(name).edge}`}>
+                          <span className="w-10 shrink-0 text-center leading-tight">
+                            <span className="block text-xs text-gray-500 dark:text-gray-400">{d.toLocaleDateString("en", { weekday: "short" })}</span>
+                            <span className="block text-xl font-extrabold text-gray-900 dark:text-white">{d.getDate()}</span>
+                          </span>
+                          <span className="flex-1 min-w-0">
+                            <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{name}</span>
+                            {ev.worshipLeader && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">Led by {ev.worshipLeader.name}</span>}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
+            );
+          })()
           ) : (
             /* LIST VIEW */
             (() => {
