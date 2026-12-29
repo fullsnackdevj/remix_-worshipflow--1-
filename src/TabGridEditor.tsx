@@ -5,7 +5,6 @@ import {
   TabGrid, emptyGrid, emptyMeasure, parseTab, serializeGrid, MAX_TOKEN_LEN,
 } from "./utils/tabUtils";
 
-const ACCENT = "45,212,191"; // teal — distinguishes Tabs from indigo Lyrics / purple Chords
 const CELL_H = 30;
 const HEADER_H = 18;
 const TECHNIQUES = ["h", "p", "/", "\\", "b", "~", "x"] as const;
@@ -229,24 +228,25 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
 
   // keypad buttons must not steal focus from the editor
   const noFocus = (e: React.MouseEvent) => e.preventDefault();
-  const padBtn = "h-10 rounded-lg text-sm font-semibold font-mono active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed";
-  const padStyle: React.CSSProperties = { background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.85)" };
-  const toolBtn = "flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-semibold transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed";
-  const toolStyle: React.CSSProperties = { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.65)" };
+  const padBtn = "h-11 rounded-xl text-sm font-semibold font-mono bg-gray-100 dark:bg-gray-700/60 text-gray-800 dark:text-gray-100 enabled:hover:bg-indigo-100 dark:enabled:hover:bg-indigo-900/40 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed";
+  const toolBtn = "flex items-center gap-1.5 min-w-[44px] justify-center px-3 h-11 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 enabled:hover:bg-indigo-100 dark:enabled:hover:bg-indigo-900/40 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed";
+  // on phones the number pad stays at the bottom of the screen, like a keyboard
+  const padDock = "space-y-1.5 select-none sticky bottom-0 z-20 py-2 bg-white dark:bg-gray-800 sm:static sm:py-0 sm:bg-transparent sm:dark:bg-transparent";
+  const helpCls = "text-xs leading-snug text-gray-500 dark:text-gray-400";
 
   return (
     <div className="space-y-3">
       {/* ── Toolbar ── */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" className={toolBtn} style={toolStyle} onMouseDown={noFocus} onClick={addMeasure} title="Add a measure after the selected one"><Plus size={13} />Measure</button>
-        <button type="button" className={toolBtn} style={toolStyle} onMouseDown={noFocus} onClick={duplicateMeasure} title="Duplicate the selected measure"><CopyIcon size={13} />Duplicate</button>
-        <button type="button" className={toolBtn} style={toolStyle} onMouseDown={noFocus} onClick={deleteMeasure} disabled={grid.length <= 1} title="Delete the selected measure"><Trash2 size={13} />Measure</button>
-        <div className="w-px h-5 mx-1" style={{ background: "rgba(255,255,255,0.1)" }} />
-        <button type="button" className={toolBtn} style={toolStyle} onMouseDown={noFocus} onClick={addColumn} title="Insert a beat column after the selected one"><Plus size={13} />Column</button>
-        <button type="button" className={toolBtn} style={toolStyle} onMouseDown={noFocus} onClick={deleteColumn} disabled={grid[sel.m]?.length <= 1} title="Delete the selected column"><Minus size={13} />Column</button>
+        <button type="button" className={toolBtn} onMouseDown={noFocus} onClick={addMeasure} title="Add a measure after the selected one"><Plus size={13} />Measure</button>
+        <button type="button" className={toolBtn} onMouseDown={noFocus} onClick={duplicateMeasure} title="Duplicate the selected measure"><CopyIcon size={13} />Duplicate</button>
+        <button type="button" className={toolBtn} onMouseDown={noFocus} onClick={deleteMeasure} disabled={grid.length <= 1} title="Delete the selected measure"><Trash2 size={13} />Measure</button>
+        <div className="hidden sm:block w-px h-5 mx-1 bg-gray-200 dark:bg-gray-700" />
+        <button type="button" className={toolBtn} onMouseDown={noFocus} onClick={addColumn} title="Insert a beat column after the selected one"><Plus size={13} />Column</button>
+        <button type="button" className={toolBtn} onMouseDown={noFocus} onClick={deleteColumn} disabled={grid[sel.m]?.length <= 1} title="Delete the selected column"><Minus size={13} />Column</button>
         <div className="ml-auto flex items-center gap-1">
-          <button type="button" className={toolBtn} style={toolStyle} onMouseDown={noFocus} onClick={undo} disabled={!hist.past.length} title="Undo (Ctrl+Z)"><Undo2 size={13} /></button>
-          <button type="button" className={toolBtn} style={toolStyle} onMouseDown={noFocus} onClick={redo} disabled={!hist.future.length} title="Redo (Ctrl+Y)"><Redo2 size={13} /></button>
+          <button type="button" className={toolBtn} onMouseDown={noFocus} onClick={undo} disabled={!hist.past.length} title="Undo (Ctrl+Z)" aria-label="Undo"><Undo2 size={16} /></button>
+          <button type="button" className={toolBtn} onMouseDown={noFocus} onClick={redo} disabled={!hist.future.length} title="Redo (Ctrl+Y)" aria-label="Redo"><Redo2 size={16} /></button>
         </div>
       </div>
 
@@ -255,13 +255,13 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
         ref={wrapRef}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        className="outline-none rounded-xl overflow-x-auto"
-        style={{ background: "#0e1018", border: "1px solid rgba(255,255,255,0.08)", WebkitOverflowScrolling: "touch" }}
+        className="outline-none rounded-xl overflow-x-auto border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 focus-visible:ring-2 focus-visible:ring-indigo-500"
+        style={{ WebkitOverflowScrolling: "touch" }}
         aria-label={isPiano ? "Piano tablature grid. Select a cell, then tap or type notes." : "Tablature grid. Select a cell, then type a fret number."}
       >
         <div className="flex" style={{ minWidth: "max-content", padding: "10px 12px 10px 4px" }}>
           {/* line labels */}
-          <div className="flex flex-col sticky left-0 z-10 pr-2 pl-2" style={{ background: "#0e1018" }}>
+          <div className="flex flex-col sticky left-0 z-10 pr-2 pl-2 bg-gray-50 dark:bg-gray-900">
             <div style={{ height: HEADER_H }} />
             {tuning.map((label, s) => (
               <button
@@ -269,8 +269,8 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
                 type="button"
                 onMouseDown={noFocus}
                 onClick={() => { setSel(p => ({ ...p, s })); wrapRef.current?.focus(); }}
-                className="flex items-center justify-end font-mono text-xs font-bold transition-colors cursor-pointer select-none"
-                style={{ height: CELL_H, minWidth: 30, color: sel.s === s ? `rgb(${ACCENT})` : "rgba(255,255,255,0.4)" }}
+                className={`flex items-center justify-end font-mono text-xs font-bold transition-colors cursor-pointer select-none ${sel.s === s ? "text-indigo-600 dark:text-indigo-300" : "text-gray-500 dark:text-gray-400"}`}
+                style={{ height: CELL_H, minWidth: 30 }}
                 title={`Select string ${label}`}
               >
                 {label}
@@ -279,10 +279,10 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
           </div>
 
           {grid.map((measure, m) => (
-            <div key={m} className="flex flex-col" style={{ borderLeft: "2px solid rgba(255,255,255,0.35)" }}>
+            <div key={m} className="flex flex-col border-l-2 border-gray-400 dark:border-gray-500">
               <button type="button" onMouseDown={noFocus} onClick={() => { setSel(p => ({ ...p, m, c: 0 })); wrapRef.current?.focus(); }}
-                className="text-left text-[10px] font-bold pl-1.5 leading-none"
-                style={{ height: HEADER_H, color: sel.m === m ? `rgb(${ACCENT})` : "rgba(255,255,255,0.25)" }}>
+                className={`text-left text-[10px] font-bold pl-1.5 leading-none ${sel.m === m ? "text-indigo-600 dark:text-indigo-300" : "text-gray-400 dark:text-gray-500"}`}
+                style={{ height: HEADER_H }}>
                 {m + 1}
               </button>
               <div className="flex">
@@ -290,7 +290,7 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
                   const w = colWidth(col);
                   const colSelected = sel.m === m && sel.c === c;
                   return (
-                    <div key={c} className="flex flex-col" style={{ width: w, background: colSelected ? `rgba(${ACCENT},0.06)` : "transparent" }}>
+                    <div key={c} className={`flex flex-col ${colSelected ? "bg-indigo-500/10" : ""}`} style={{ width: w }}>
                       {col.map((tok, s) => {
                         const selected = colSelected && sel.s === s;
                         return (
@@ -303,14 +303,12 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
                             style={{ height: CELL_H }}
                           >
                             {/* staff/string line */}
-                            <div className="absolute left-0 right-0 pointer-events-none" style={{ top: "50%", height: 1, background: "rgba(255,255,255,0.2)" }} />
+                            <div className="absolute left-0 right-0 pointer-events-none bg-gray-300 dark:bg-gray-600" style={{ top: "50%", height: 1 }} />
                             {selected && (
-                              <div className="absolute inset-y-0.5 inset-x-1 rounded-md pointer-events-none"
-                                style={{ border: `2px solid rgb(${ACCENT})`, boxShadow: `0 0 12px rgba(${ACCENT},0.45)`, background: `rgba(${ACCENT},0.1)` }} />
+                              <div className="absolute inset-y-0.5 inset-x-1 rounded-md pointer-events-none border-2 border-indigo-500 bg-indigo-500/15" />
                             )}
                             {tok && (
-                              <span className="relative z-[1] font-mono text-[13px] font-semibold px-1 rounded"
-                                style={{ background: "#0e1018", color: tok === "x" ? "rgba(248,113,113,0.95)" : "rgba(255,255,255,0.92)" }}>
+                              <span className={`relative z-[1] font-mono text-[13px] font-semibold px-1 rounded bg-gray-50 dark:bg-gray-900 ${tok === "x" ? "text-red-500" : "text-gray-900 dark:text-white"}`}>
                                 {tok}
                               </span>
                             )}
@@ -323,13 +321,14 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
               </div>
             </div>
           ))}
-          <div style={{ borderLeft: "2px solid rgba(255,255,255,0.35)", marginTop: HEADER_H }} />
+          <div className="border-l-2 border-gray-400 dark:border-gray-500" style={{ marginTop: HEADER_H }} />
         </div>
       </div>
 
       {/* ── Keypad ── */}
       {isPiano ? (
-        <div className="space-y-1.5 select-none">
+        <>
+        <div className={padDock}>
           {/* Natural notes with crisp piano-key aesthetic */}
           <div className="grid grid-cols-7 gap-1.5">
             {PIANO_NOTES.map(n => (
@@ -337,12 +336,6 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
                 key={n}
                 type="button"
                 className={padBtn}
-                style={{
-                  background: "linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.08) 100%)",
-                  border: "1px solid rgba(255,255,255,0.22)",
-                  color: "#ffffff",
-                  boxShadow: "0 2px 6px rgba(0,0,0,0.25)",
-                }}
                 onMouseDown={noFocus}
                 onClick={() => typeKey(n)}
               >
@@ -358,18 +351,7 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
                 <button
                   key={m}
                   type="button"
-                  className={padBtn}
-                  style={
-                    isAccidental
-                      ? {
-                          ...padStyle,
-                          background: `rgba(${ACCENT},0.12)`,
-                          border: `1px solid rgba(${ACCENT},0.35)`,
-                          color: `rgb(${ACCENT})`,
-                          fontSize: 16,
-                        }
-                      : padStyle
-                  }
+                  className={`${padBtn} ${isAccidental ? "!text-indigo-600 dark:!text-indigo-300 !text-base" : ""}`}
                   onMouseDown={noFocus}
                   onClick={() => typeKey(m === "♯" ? "#" : m === "♭" ? "b" : m)}
                   title={m === "♯" ? "Sharp (#)" : m === "♭" ? "Flat (b)" : m === "m" ? "Minor" : undefined}
@@ -380,46 +362,48 @@ export default function TabGridEditor({ initialContent, tuning, onChange, instru
             })}
           </div>
           <div className="grid grid-cols-4 gap-1.5">
-            <button type="button" className={padBtn} style={padStyle} onMouseDown={noFocus} onClick={() => moveCol(-1)} title="Previous column"><ArrowLeft size={16} className="mx-auto" /></button>
-            <button type="button" className={padBtn} style={padStyle} onMouseDown={noFocus} onClick={() => moveCol(1)} title="Next column"><ArrowRight size={16} className="mx-auto" /></button>
-            <button type="button" className={padBtn} style={padStyle} onMouseDown={noFocus} onClick={backspace} title="Backspace"><Delete size={16} className="mx-auto" /></button>
-            <button type="button" className={padBtn} style={padStyle} onMouseDown={noFocus} onClick={clearCell} title="Clear cell">Clear</button>
+            <button type="button" className={padBtn} onMouseDown={noFocus} onClick={() => moveCol(-1)} title="Previous column"><ArrowLeft size={16} className="mx-auto" /></button>
+            <button type="button" className={padBtn} onMouseDown={noFocus} onClick={() => moveCol(1)} title="Next column"><ArrowRight size={16} className="mx-auto" /></button>
+            <button type="button" className={padBtn} onMouseDown={noFocus} onClick={backspace} title="Backspace"><Delete size={16} className="mx-auto" /></button>
+            <button type="button" className={padBtn} onMouseDown={noFocus} onClick={clearCell} title="Clear cell">Clear</button>
           </div>
-          <p className="text-[11px] leading-snug" style={{ color: "rgba(255,255,255,0.28)" }}>
+        </div>
+          <p className={helpCls}>
             Tap a cell, then a note (<b>C</b>, <b>D</b>, <b>E</b>, <b>F</b>, <b>G</b>, <b>A</b>, <b>B</b>).
             Add <span className="font-mono">♯</span> or <span className="font-mono">♭</span> for accidentals, or digits for octaves (e.g. <span className="font-mono">C#4</span>).
             Tap notes quickly to build chords (e.g. <span className="font-mono">CEG</span>).
             Desktop: type note letters directly, arrow keys move, Enter/→ next column.
-            {token ? <> Selected: <span className="font-mono" style={{ color: `rgb(${ACCENT})` }}>{token}</span></> : null}
+            {token ? <> Selected: <span className="font-mono text-indigo-600 dark:text-indigo-300">{token}</span></> : null}
           </p>
-        </div>
+        </>
       ) : (
-        <div className="space-y-1.5 select-none">
+        <>
+        <div className={padDock}>
           <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
             {"0123456789".split("").map(d => (
-              <button key={d} type="button" className={padBtn} style={padStyle} onMouseDown={noFocus} onClick={() => typeKey(d)}>{d}</button>
+              <button key={d} type="button" className={padBtn} onMouseDown={noFocus} onClick={() => typeKey(d)}>{d}</button>
             ))}
           </div>
           <div className="grid grid-cols-7 gap-1.5">
             {TECHNIQUES.map(t => (
-              <button key={t} type="button" title={TECH_LABELS[t]} className={padBtn}
-                style={{ ...padStyle, background: `rgba(${ACCENT},0.08)`, border: `1px solid rgba(${ACCENT},0.2)`, color: `rgb(${ACCENT})` }}
+              <button key={t} type="button" title={TECH_LABELS[t]} className={`${padBtn} !text-indigo-600 dark:!text-indigo-300`}
                 onMouseDown={noFocus} onClick={() => typeKey(t)}>{t}</button>
             ))}
           </div>
           <div className="grid grid-cols-4 gap-1.5">
-            <button type="button" className={padBtn} style={padStyle} onMouseDown={noFocus} onClick={() => moveCol(-1)} title="Previous column"><ArrowLeft size={16} className="mx-auto" /></button>
-            <button type="button" className={padBtn} style={padStyle} onMouseDown={noFocus} onClick={() => moveCol(1)} title="Next column"><ArrowRight size={16} className="mx-auto" /></button>
-            <button type="button" className={padBtn} style={padStyle} onMouseDown={noFocus} onClick={backspace} title="Backspace"><Delete size={16} className="mx-auto" /></button>
-            <button type="button" className={padBtn} style={padStyle} onMouseDown={noFocus} onClick={clearCell} title="Clear cell">Clear</button>
+            <button type="button" className={padBtn} onMouseDown={noFocus} onClick={() => moveCol(-1)} title="Previous column"><ArrowLeft size={16} className="mx-auto" /></button>
+            <button type="button" className={padBtn} onMouseDown={noFocus} onClick={() => moveCol(1)} title="Next column"><ArrowRight size={16} className="mx-auto" /></button>
+            <button type="button" className={padBtn} onMouseDown={noFocus} onClick={backspace} title="Backspace"><Delete size={16} className="mx-auto" /></button>
+            <button type="button" className={padBtn} onMouseDown={noFocus} onClick={clearCell} title="Clear cell">Clear</button>
           </div>
-          <p className="text-[11px] leading-snug" style={{ color: "rgba(255,255,255,0.28)" }}>
+        </div>
+          <p className={helpCls}>
             Tap a cell, then a fret number (type <b>1</b> then <b>2</b> quickly for 12). Add a technique after a number —
             <span className="font-mono"> h</span> hammer-on, <span className="font-mono">p</span> pull-off, <span className="font-mono">/ \</span> slides, <span className="font-mono">b</span> bend, <span className="font-mono">~</span> vibrato, <span className="font-mono">x</span> mute.
             Desktop: arrow keys move, Enter/→ next column, Backspace edits.
-            {token ? <> Selected: <span className="font-mono" style={{ color: `rgb(${ACCENT})` }}>{token}</span></> : null}
+            {token ? <> Selected: <span className="font-mono text-indigo-600 dark:text-indigo-300">{token}</span></> : null}
           </p>
-        </div>
+        </>
       )}
     </div>
   );

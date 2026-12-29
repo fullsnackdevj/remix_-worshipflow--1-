@@ -1492,10 +1492,7 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
               <input type="file" ref={chordsInputRef} onChange={e => handleImageUpload(e, "chords")} className="hidden" accept="image/*" />
 
               {editContentTab === "tabs" ? (
-                /* The tabs editor is drawn for a dark background */
-                <div className="rounded-xl p-2 bg-[#13151f]">
-                  <TabsEditorPanel tabs={editTabs} onChange={setEditTabs} />
-                </div>
+                <TabsEditorPanel tabs={editTabs} onChange={setEditTabs} />
               ) : (
                 <>
                   <button type="button" disabled={!!isOcrLoading}

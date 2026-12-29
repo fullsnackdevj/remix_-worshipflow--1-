@@ -137,7 +137,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
   return (
     <div className="space-y-4">
       {/* ── Global Patch & Voicing Steps Bar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700">
         <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1 sm:pb-0">
           {voicings.map((v, i) => {
             const isSelected = v.id === active?.id;
@@ -152,14 +152,9 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                     ? {
                         background: `rgba(${ACCENT_RH},0.2)`,
                         border: `1px solid rgba(${ACCENT_RH},0.5)`,
-                        color: `rgb(${ACCENT_RH})`,
                         boxShadow: `0 0 10px rgba(${ACCENT_RH},0.25)`,
                       }
-                    : {
-                        background: "rgba(255,255,255,0.05)",
-                        border: "1px solid rgba(255,255,255,0.08)",
-                        color: "rgba(255,255,255,0.65)",
-                      }
+                    : { border: "1px solid rgba(128,128,128,0.35)" }
                 }
               >
                 <span className="opacity-50 text-[10px]">{i + 1}.</span>
@@ -170,7 +165,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
           <button
             type="button"
             onClick={addVoicing}
-            className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white/50 border border-dashed border-white/20 hover:text-white/80 transition-all active:scale-95"
+            className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-gray-500 dark:text-gray-400 border border-dashed border-gray-300 dark:border-gray-600 hover:text-indigo-600 transition-all active:scale-95"
           >
             <Plus size={13} /> Add Chord
           </button>
@@ -178,7 +173,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
 
         {/* Global Patch Tag */}
         <div className="flex items-center gap-1.5 w-full sm:w-auto mt-1 sm:mt-0">
-          <Volume2 size={13} className="text-white/40 shrink-0" />
+          <Volume2 size={13} className="text-gray-500 dark:text-gray-400 shrink-0" />
           <input
             value={globalPatch}
             onChange={e => {
@@ -186,13 +181,13 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
               setGlobalPatch(e.target.value);
             }}
             placeholder="Sound Patch (e.g. Grand Piano + Warm Pad)"
-            className="w-full sm:w-64 px-2.5 py-1 text-xs rounded-lg outline-none bg-white/[0.04] border border-white/[0.08] text-white/90 placeholder:text-white/30"
+            className="w-full sm:w-64 px-2.5 py-1 text-xs rounded-lg outline-none bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400"
           />
         </div>
       </div>
 
       {active && (
-        <div className="p-4 rounded-2xl bg-[#0f111a] border border-white/[0.08] space-y-4">
+        <div className="p-4 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-4">
           {/* ── Active Voicing Controls & Metadata ── */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
@@ -201,7 +196,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                   value={active.chord}
                   onChange={e => updateVoicing(active.id, { chord: e.target.value })}
                   placeholder="Chord Name (e.g. Cmaj7, G/B)"
-                  className="w-full px-3 py-1.5 text-sm font-bold rounded-xl outline-none bg-white/[0.05] border border-white/[0.12] text-white placeholder:text-white/30"
+                  className="w-full px-3 py-1.5 text-sm font-bold rounded-xl outline-none bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400"
                 />
               </div>
 
@@ -211,12 +206,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                 onClick={handleAutoDetect}
                 disabled={!active.leftHand.length && !active.rightHand.length}
                 title="Identify chord name from the active keys"
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
-                style={{
-                  background: `rgba(${ACCENT_RH},0.12)`,
-                  border: `1px solid rgba(${ACCENT_RH},0.3)`,
-                  color: `rgb(${ACCENT_RH})`,
-                }}
+                className="flex items-center gap-1 px-3 h-10 rounded-xl text-xs font-semibold border border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300 transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 <Sparkles size={13} />
                 <span>Auto-Detect</span>
@@ -226,7 +216,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                 <button
                   type="button"
                   onClick={() => updateVoicing(active.id, { chord: detectedSuggestion })}
-                  className="text-xs px-2 py-1 rounded-lg bg-teal-500/10 text-teal-300 border border-teal-500/30 hover:bg-teal-500/20 transition-colors"
+                  className="text-xs px-2 py-1 rounded-lg bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/30 hover:bg-teal-500/20 transition-colors"
                 >
                   Suggestion: <b>{detectedSuggestion}</b>
                 </button>
@@ -239,7 +229,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                 type="button"
                 onClick={() => moveVoicing(-1)}
                 title="Move chord step left"
-                className="p-1.5 rounded-lg bg-white/[0.05] border border-white/[0.08] text-white/60 hover:text-white transition-all"
+                className="p-1.5 rounded-lg bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:text-indigo-600 transition-all"
               >
                 <ChevronLeft size={14} />
               </button>
@@ -247,7 +237,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                 type="button"
                 onClick={() => moveVoicing(1)}
                 title="Move chord step right"
-                className="p-1.5 rounded-lg bg-white/[0.05] border border-white/[0.08] text-white/60 hover:text-white transition-all"
+                className="p-1.5 rounded-lg bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:text-indigo-600 transition-all"
               >
                 <ChevronRight size={14} />
               </button>
@@ -255,7 +245,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                 type="button"
                 onClick={duplicateVoicing}
                 title="Duplicate this chord step"
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/[0.05] border border-white/[0.08] text-white/70 hover:text-white transition-all"
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:text-indigo-600 transition-all"
               >
                 <Copy size={13} /> Duplicate
               </button>
@@ -264,7 +254,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                 onClick={deleteVoicing}
                 disabled={voicings.length <= 1}
                 title="Delete this chord step"
-                className="p-1.5 rounded-lg text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 transition-all disabled:opacity-25 disabled:cursor-not-allowed"
+                className="p-1.5 rounded-lg text-red-500 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 transition-all disabled:opacity-25 disabled:cursor-not-allowed"
               >
                 <Trash2 size={14} />
               </button>
@@ -272,10 +262,10 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
           </div>
 
           {/* ── Hand Selector: Left Hand on the left, Right Hand on the right ── */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-xl bg-black/40 border border-white/[0.06]">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700">
             {/* Hand Toggle */}
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-white/40 mr-1">Assign to:</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mr-1">Assign to:</span>
               <button
                 type="button"
                 onClick={() => setActiveHand("LH")}
@@ -285,14 +275,9 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                     ? {
                         background: `rgba(${ACCENT_LH},0.22)`,
                         border: `1.5px solid rgb(${ACCENT_LH})`,
-                        color: `rgb(${ACCENT_LH})`,
                         boxShadow: `0 0 12px rgba(${ACCENT_LH},0.35)`,
                       }
-                    : {
-                        background: "rgba(255,255,255,0.05)",
-                        border: "1px solid rgba(255,255,255,0.08)",
-                        color: "rgba(255,255,255,0.5)",
-                      }
+                    : { border: "1px solid rgba(128,128,128,0.35)" }
                 }
               >
                 <span className="w-2 h-2 rounded-full" style={{ background: `rgb(${ACCENT_LH})` }} />
@@ -308,14 +293,9 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                     ? {
                         background: `rgba(${ACCENT_RH},0.22)`,
                         border: `1.5px solid rgb(${ACCENT_RH})`,
-                        color: `rgb(${ACCENT_RH})`,
                         boxShadow: `0 0 12px rgba(${ACCENT_RH},0.35)`,
                       }
-                    : {
-                        background: "rgba(255,255,255,0.05)",
-                        border: "1px solid rgba(255,255,255,0.08)",
-                        color: "rgba(255,255,255,0.5)",
-                      }
+                    : { border: "1px solid rgba(128,128,128,0.35)" }
                 }
               >
                 <span className="w-2 h-2 rounded-full" style={{ background: `rgb(${ACCENT_RH})` }} />
@@ -323,13 +303,14 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
               </button>
             </div>
 
-            <span className="text-[11px] text-white/40 italic">
+            <span className="text-[11px] text-gray-500 dark:text-gray-400 italic">
               Tap a hand, then tap keys on the piano to assign notes
             </span>
           </div>
 
           {/* ── Interactive Swipe-able Piano Keyboard ── */}
           <div className="py-1">
+            <div className="rounded-xl p-2 bg-[#13151f]">
             <PianoKeyboard
               leftHand={active.leftHand}
               rightHand={active.rightHand}
@@ -338,6 +319,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
               showJumpBar={true}
               autoScrollKey={active.id}
             />
+            </div>
           </div>
 
           {/* ── Active Notes Summary & Quick Remove ── */}
@@ -351,7 +333,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
               }}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: `rgb(${ACCENT_LH})` }}>
+                <span className="text-xs font-bold flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300">
                   <span className="w-2 h-2 rounded-full" style={{ background: `rgb(${ACCENT_LH})` }} />
                   Left Hand (LH Bass)
                 </span>
@@ -359,7 +341,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                   <button
                     type="button"
                     onClick={() => updateVoicing(active.id, { leftHand: [] })}
-                    className="text-[10px] font-semibold text-white/40 hover:text-red-400 transition-colors"
+                    className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 hover:text-red-400 transition-colors"
                   >
                     Clear LH
                   </button>
@@ -377,14 +359,13 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                       style={{
                         background: `rgba(${ACCENT_LH},0.2)`,
                         border: `1px solid rgba(${ACCENT_LH},0.45)`,
-                        color: "#ffffff",
-                      }}
+                        }}
                     >
                       {note} <span className="opacity-60 text-[10px]">✕</span>
                     </button>
                   ))
                 ) : (
-                  <span className="text-xs text-white/30 italic">No notes assigned (tap keys above)</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400 italic">No notes assigned (tap keys above)</span>
                 )}
               </div>
             </div>
@@ -398,7 +379,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
               }}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: `rgb(${ACCENT_RH})` }}>
+                <span className="text-xs font-bold flex items-center gap-1.5 text-teal-700 dark:text-teal-300">
                   <span className="w-2 h-2 rounded-full" style={{ background: `rgb(${ACCENT_RH})` }} />
                   Right Hand (RH Voicing)
                 </span>
@@ -406,7 +387,7 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                   <button
                     type="button"
                     onClick={() => updateVoicing(active.id, { rightHand: [] })}
-                    className="text-[10px] font-semibold text-white/40 hover:text-red-400 transition-colors"
+                    className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 hover:text-red-400 transition-colors"
                   >
                     Clear RH
                   </button>
@@ -424,14 +405,13 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
                       style={{
                         background: `rgba(${ACCENT_RH},0.2)`,
                         border: `1px solid rgba(${ACCENT_RH},0.45)`,
-                        color: "#ffffff",
-                      }}
+                        }}
                     >
                       {note} <span className="opacity-60 text-[10px]">✕</span>
                     </button>
                   ))
                 ) : (
-                  <span className="text-xs text-white/30 italic">No notes assigned (tap keys above)</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400 italic">No notes assigned (tap keys above)</span>
                 )}
               </div>
             </div>
@@ -439,12 +419,12 @@ export default function PianoVoicingEditor({ initialContent, onChange }: PianoVo
 
           {/* ── Optional Tips / Performance Notes ── */}
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-white/40 shrink-0">Performance notes:</span>
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400 shrink-0">Performance notes:</span>
             <input
               value={active.description ?? ""}
               onChange={e => updateVoicing(active.id, { description: e.target.value })}
               placeholder="e.g. Inversion notes, arpeggiated rhythm, hold 4 beats"
-              className="flex-1 px-3 py-1.5 text-xs rounded-lg outline-none bg-white/[0.04] border border-white/[0.08] text-white/80 placeholder:text-white/25"
+              className="flex-1 min-w-0 px-3 py-2.5 text-sm rounded-xl outline-none bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-white/80 placeholder:text-white/25"
             />
           </div>
         </div>
