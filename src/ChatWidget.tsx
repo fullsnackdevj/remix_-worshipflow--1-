@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { collection, query, orderBy, limitToLast, onSnapshot, setDoc, getDoc, doc } from "firebase/firestore";
 import { db } from "./firebase";
-import { MessageSquare, X, Send, Trash2, Reply, AtSign, Search, Settings, Paperclip, Smile, Pin, PinOff, ImageIcon, Link2, ExternalLink, Code2, Pencil, Check, ChevronUp, ChevronDown, MoreVertical } from "lucide-react";
+import {
+  MessageSquare, X, Send, Trash2, Reply, AtSign, Search, Settings, Paperclip, Smile, Pin, PinOff, ImageIcon, Link2, ExternalLink, Code2, Pencil, Check, ChevronUp, ChevronDown, MoreVertical, Mic2, Music, Bug, Lightbulb
+} from "lucide-react";
 import type { Member } from "./types";
 
 // ── Channel type & defaults ──────────────────────────────────────────────────
@@ -25,12 +27,12 @@ type ChannelId = string;
 type SidebarView = "chat" | "dev" | "mentions" | "pinned" | "images" | "links" | "search" | "settings";
 
 const THEMES = [
-  { id: "indigo",  label: "Indigo",  nameClass: "text-indigo-300",  dotClass: "bg-indigo-500",  badgeCls: "bg-indigo-600/30 border-indigo-500/50 text-indigo-300" },
-  { id: "violet",  label: "Violet",  nameClass: "text-violet-300",  dotClass: "bg-violet-500",  badgeCls: "bg-violet-600/30 border-violet-500/50 text-violet-300" },
-  { id: "sky",     label: "Sky",     nameClass: "text-sky-300",     dotClass: "bg-sky-500",     badgeCls: "bg-sky-600/30 border-sky-500/50 text-sky-300" },
-  { id: "emerald", label: "Emerald", nameClass: "text-emerald-300", dotClass: "bg-emerald-500", badgeCls: "bg-emerald-600/30 border-emerald-500/50 text-emerald-300" },
-  { id: "rose",    label: "Rose",    nameClass: "text-rose-300",    dotClass: "bg-rose-500",    badgeCls: "bg-rose-600/30 border-rose-500/50 text-rose-300" },
-  { id: "amber",   label: "Amber",   nameClass: "text-amber-300",   dotClass: "bg-amber-500",   badgeCls: "bg-amber-600/30 border-amber-500/50 text-amber-300" },
+  { id: "indigo",  label: "Indigo",  nameClass: "text-indigo-600 dark:text-indigo-300",  dotClass: "bg-indigo-500",  badgeCls: "bg-indigo-600/30 border-indigo-500/50 text-indigo-300" },
+  { id: "violet",  label: "Violet",  nameClass: "text-violet-600 dark:text-violet-300",  dotClass: "bg-violet-500",  badgeCls: "bg-violet-600/30 border-violet-500/50 text-violet-300" },
+  { id: "sky",     label: "Sky",     nameClass: "text-sky-600 dark:text-sky-300",     dotClass: "bg-sky-500",     badgeCls: "bg-sky-600/30 border-sky-500/50 text-sky-300" },
+  { id: "emerald", label: "Emerald", nameClass: "text-emerald-600 dark:text-emerald-300", dotClass: "bg-emerald-500", badgeCls: "bg-emerald-600/30 border-emerald-500/50 text-emerald-300" },
+  { id: "rose",    label: "Rose",    nameClass: "text-rose-600 dark:text-rose-300",    dotClass: "bg-rose-500",    badgeCls: "bg-rose-600/30 border-rose-500/50 text-rose-300" },
+  { id: "amber",   label: "Amber",   nameClass: "text-amber-600 dark:text-amber-300",   dotClass: "bg-amber-500",   badgeCls: "bg-amber-600/30 border-amber-500/50 text-amber-300" },
 ] as const;
 type ThemeId = (typeof THEMES)[number]["id"];
 
@@ -263,12 +265,15 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   // ── State ─────────────────────────────────────────────────────────────────
   const [open,          setOpen]          = useState(false);
   const [closing,        setClosing]        = useState(false);
+  // The panel opens on the channel list; a conversation counts as "viewed" only once tapped into
+  const [inThread,       setInThread]       = useState(false);
+  const [lastByChannel,  setLastByChannel]  = useState<Record<string, { userId: string; userName: string; text: string; ts: number }>>({});
   const [sidebarView,   setSidebarView]   = useState<SidebarView>("chat");
   const [chatTheme,     setChatTheme]     = useState<ThemeId>(() => {
     try { return (localStorage.getItem(`wf_${widgetId}_theme`) as ThemeId) || "indigo"; } catch { return "indigo"; }
   });
   const [bubbleStyle,    setBubbleStyle]    = useState<"flat"|"bubble"|"minimal">(() => {
-    try { return (localStorage.getItem(`wf_${widgetId}_bubble`) ?? "flat") as "flat"|"bubble"|"minimal"; } catch { return "flat"; }
+    try { return (localStorage.getItem(`wf_${widgetId}_bubble`) ?? "bubble") as "flat"|"bubble"|"minimal"; } catch { return "bubble"; }
   });
   const [bgPattern,      setBgPattern]      = useState<"none"|"dots"|"grid">(() => {
     try { return (localStorage.getItem(`wf_${widgetId}_pattern`) ?? "none") as "none"|"dots"|"grid"; } catch { return "none"; }
@@ -340,13 +345,9 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   const [devMentionedIds, setDevMentionedIds] = useState<string[]>([]);
   // ── Mobile ⋮ menu + inline search bar ────────────────────────────────────────
   const [mobileMenuOpen,         setMobileMenuOpen]         = useState(false);
-  const [mobileSearchOpen,       setMobileSearchOpen]       = useState(false);
   const [devMobileMenuOpen,      setDevMobileMenuOpen]      = useState(false);
   const [inputFocused,           setInputFocused]           = useState(false);
   const [devInputFocused,        setDevInputFocused]        = useState(false);
-  const [channelDropdownOpen,    setChannelDropdownOpen]    = useState(false);
-  const [devChannelDropdownOpen, setDevChannelDropdownOpen] = useState(false);
-  const [modeDropdownOpen,       setModeDropdownOpen]       = useState(false);
   // ── Mobile long-press context menu ───────────────────────────────────────────
   const [longPressTarget, setLongPressTarget] = useState<{ msg: ChatMessage; isTeam: boolean } | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -391,6 +392,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   const devLocalPinnedRef  = useRef<Set<string>>(new Set());
   // ── Live refs for background listener (stale-closure-free, no re-subscribe needed) ──
   const openRef             = useRef(false);
+  const inThreadRef         = useRef(false);
   const sidebarViewRef      = useRef<SidebarView>("chat");
   const activeChannelRef    = useRef<string>(CH[0]?.id ?? "");
   const devActiveChannelRef = useRef<string>(DEV_CHANNELS[0].id);
@@ -427,6 +429,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   useEffect(() => { activeChRef.current = activeChannel; }, [activeChannel]);
   useEffect(() => { openRef.current = open; }, [open]);
+  useEffect(() => { inThreadRef.current = inThread; }, [inThread]);
   useEffect(() => { sidebarViewRef.current = sidebarView; }, [sidebarView]);
   useEffect(() => { activeChannelRef.current = activeChannel; }, [activeChannel]);
   useEffect(() => { devActiveChannelRef.current = devActiveChannel; }, [devActiveChannel]);
@@ -517,29 +520,29 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
 
   // ── Write own seen receipt when actively viewing Team chat ────────────────
   useEffect(() => {
-    if (!open || sidebarView !== "chat" || !userId) return;
+    if (!open || sidebarView !== "chat" || !inThread || !userId) return;
     const lastMsg = messages[messages.length - 1];
     if (!lastMsg || lastMsg.id.startsWith("_opt_")) return;
     const now = Date.now();
     if (now - writeTeamReceiptAt.current < 3_000) return; // 3 s debounce
     writeTeamReceiptAt.current = now;
     writeSeenReceipt(activeChannel, lastMsg.id);
-  }, [open, sidebarView, activeChannel, messages, userId, writeSeenReceipt]);
+  }, [open, sidebarView, inThread, activeChannel, messages, userId, writeSeenReceipt]);
 
   // ── Write own seen receipt when actively viewing Dev chat ─────────────────
   useEffect(() => {
-    if (!open || sidebarView !== "dev" || !userId) return;
+    if (!open || sidebarView !== "dev" || !inThread || !userId) return;
     const lastMsg = devMessages[devMessages.length - 1];
     if (!lastMsg || lastMsg.id.startsWith("_opt_")) return;
     const now = Date.now();
     if (now - writeDevReceiptAt.current < 3_000) return;
     writeDevReceiptAt.current = now;
     writeSeenReceipt(devActiveChannel, lastMsg.id);
-  }, [open, sidebarView, devActiveChannel, devMessages, userId, writeSeenReceipt]);
+  }, [open, sidebarView, inThread, devActiveChannel, devMessages, userId, writeSeenReceipt]);
 
   // ── Firestore real-time listener: Team Chat (zero Netlify reads, instant updates) ──
   useEffect(() => {
-    if (!open || sidebarView !== "chat") return;
+    if (!open || sidebarView !== "chat" || !inThread) return;
     const cached = loadCache(activeChannel);
     if (cached.length > 0) { setMessages(cached); setSettled(true); }
     else setSettled(false);
@@ -574,7 +577,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       () => { if (mountedRef.current) setSettled(true); }
     );
     return () => unsub();
-  }, [open, activeChannel, sidebarView]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, activeChannel, sidebarView, inThread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Focus search when switching to search view ──────────────────────────────
   useEffect(() => {
@@ -615,11 +618,12 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           const msgDoc = snap.docs[0];
           const data   = msgDoc.data();
           const lastTs = data.createdAt?.toDate?.()?.getTime() ?? 0;
+          setLastByChannel(prev => ({ ...prev, [ch.id]: { userId: data.userId, userName: data.userName ?? "", text: data.text ?? "", ts: lastTs } }));
           if (data.userId === userId) return;                              // own message
           if (lastTs <= (lastReadRef.current[ch.id] ?? 0)) return;         // already read locally
           if (notifiedBgMsgIds.current.has(msgDoc.id)) return;             // already processed
           notifiedBgMsgIds.current.add(msgDoc.id);
-          const isViewing = openRef.current && sidebarViewRef.current === "chat" && ch.id === activeChannelRef.current;
+          const isViewing = openRef.current && inThreadRef.current && sidebarViewRef.current === "chat" && ch.id === activeChannelRef.current;
           if (isViewing) return;
           // Cross-device check: verify Firestore seen_receipts so messages already read on another device/session don't show a red dot
           try {
@@ -635,7 +639,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
             }
           } catch { /* best-effort */ }
           if (!mountedRef.current) return;
-          const stillViewing = openRef.current && sidebarViewRef.current === "chat" && ch.id === activeChannelRef.current;
+          const stillViewing = openRef.current && inThreadRef.current && sidebarViewRef.current === "chat" && ch.id === activeChannelRef.current;
           if (!stillViewing) setUnreadDots(prev => new Set([...prev, ch.id]));
           // Push only for @mentions / @everyone (not every message)
           if (!openRef.current && !muteNotifsRef.current && shouldPush(data, lastTs)) {
@@ -659,13 +663,14 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           const msgDoc = snap.docs[0];
           const data   = msgDoc.data();
           const lastTs = data.createdAt?.toDate?.()?.getTime() ?? 0;
+          setLastByChannel(prev => ({ ...prev, [ch.id]: { userId: data.userId, userName: data.userName ?? "", text: data.text ?? "", ts: lastTs } }));
           const devReadKey = `wf_${widgetId}_dev_read_${ch.id}`;
           const lastSeen = parseInt(localStorage.getItem(devReadKey) ?? "0", 10) || 0;
           if (data.userId === userId) return;                              // own message
           if (lastTs <= lastSeen) return;                                  // already read locally
           if (notifiedBgMsgIds.current.has(msgDoc.id)) return;             // already processed
           notifiedBgMsgIds.current.add(msgDoc.id);
-          const isViewing = openRef.current && sidebarViewRef.current === "dev" && ch.id === devActiveChannelRef.current;
+          const isViewing = openRef.current && inThreadRef.current && sidebarViewRef.current === "dev" && ch.id === devActiveChannelRef.current;
           if (isViewing) return;
           // Cross-device check via Firestore seen_receipts
           try {
@@ -680,7 +685,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
             }
           } catch { /* best-effort */ }
           if (!mountedRef.current) return;
-          const stillViewing = openRef.current && sidebarViewRef.current === "dev" && ch.id === devActiveChannelRef.current;
+          const stillViewing = openRef.current && inThreadRef.current && sidebarViewRef.current === "dev" && ch.id === devActiveChannelRef.current;
           if (!stillViewing) setDevUnreadDots(prev => new Set([...prev, ch.id]));
           // Push only for @mentions / @everyone
           if (!openRef.current && !muteNotifsRef.current && shouldPush(data, lastTs)) {
@@ -700,23 +705,23 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
 
   // ── Scroll: instant on open/switch, smooth on new message ────────────────
   useEffect(() => {
-    if (open && sidebarView === "chat" && messages.length > 0)
+    if (open && sidebarView === "chat" && inThread && messages.length > 0)
       messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
-  }, [open, activeChannel, sidebarView]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, activeChannel, sidebarView, inThread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!open || sidebarView !== "chat" || messages.length === 0) return;
+    if (!open || sidebarView !== "chat" || !inThread || messages.length === 0) return;
     if (messages.length > prevLenRef.current) {
       const last = messages[messages.length - 1];
       if (last.userId !== userId) playNotifSound();
       setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 60);
     }
     prevLenRef.current = messages.length;
-  }, [messages.length, open, sidebarView]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [messages.length, open, sidebarView, inThread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Firestore real-time listener: Dev Chat (zero Netlify reads, instant updates) ──
   useEffect(() => {
-    if (!open || sidebarView !== "dev") return;
+    if (!open || sidebarView !== "dev" || !inThread) return;
     setDevSettled(false);
     const unsub = onSnapshot(
       query(collection(db, "chat_channels", devActiveChannel, "messages"), orderBy("createdAt", "asc"), limitToLast(50)),
@@ -746,13 +751,13 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       () => { if (mountedRef.current) setDevSettled(true); }
     );
     return () => unsub();
-  }, [open, devActiveChannel, sidebarView]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, devActiveChannel, sidebarView, inThread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dev scroll: instant on switch (also re-fires when returning to chat sub-view)
   useEffect(() => {
     if (open && sidebarView === "dev" && devMessages.length > 0)
       devMessagesEndRef.current?.scrollIntoView({ behavior: "auto" });
-  }, [open, devActiveChannel, sidebarView, devSubView]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, devActiveChannel, sidebarView, devSubView, inThread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dev scroll: smooth on new message
   useEffect(() => {
@@ -1006,6 +1011,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     closeWidgetTimer.current = setTimeout(() => {
       setOpen(false);
       setClosing(false);
+      setInThread(false);
       setReactingMsgId(null);
       closeWidgetTimer.current = null;
       onClose?.();
@@ -1041,7 +1047,6 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   // Covers ALL navigation paths (result click, sidebar btn, Team/Dev toggle, etc.)
   useEffect(() => {
     if (sidebarView !== "search") {
-      setMobileSearchOpen(false);
       setSearchQuery("");
     }
   }, [sidebarView]);
@@ -1354,9 +1359,9 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   // ── Appearance helpers (derived from settings) ───────────────────────────
   const avatarCls = avatarShape === "squircle" ? "rounded-[35%]" : "rounded-full";
   const bgPatternStyle: React.CSSProperties = bgPattern === "dots"
-    ? { backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px)", backgroundSize: "20px 20px" }
+    ? { backgroundImage: "radial-gradient(circle, rgba(128,128,128,0.16) 1px, transparent 1px)", backgroundSize: "20px 20px" }
     : bgPattern === "grid"
-    ? { backgroundImage: "linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)", backgroundSize: "24px 24px" }
+    ? { backgroundImage: "linear-gradient(rgba(128,128,128,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(128,128,128,0.12) 1px, transparent 1px)", backgroundSize: "24px 24px" }
     : {};
   const fmtTime = (ts: any): string | null => {
     if (timestampStyle === "hidden") return null;
@@ -1365,11 +1370,11 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     }
     return timeAgo(ts);
   };
-  const msgBubbleCls = (mine: boolean) => bubbleStyle === "bubble"
-    ? `rounded-xl px-2.5 py-2 ${mine ? "bg-indigo-900/30 border border-indigo-800/30" : "bg-gray-800/40 border border-gray-700/30"}`
-    : "";
-  const devBubbleCls = (mine: boolean) => bubbleStyle === "bubble"
-    ? `rounded-xl px-2.5 py-2 ${mine ? "bg-emerald-900/30 border border-emerald-800/30" : "bg-gray-800/40 border border-gray-700/30"}`
+  // "Bubble" (the default) puts your messages on the right; "Flat" and "Minimal" keep every message on the left
+  const bubbles = bubbleStyle === "bubble";
+  const bodyCls = (mine: boolean) => bubbles ? `min-w-0 max-w-[80%] flex flex-col ${mine ? "items-end" : "items-start"}` : "flex-1 min-w-0";
+  const bubbleCls = (mine: boolean, accent: string) => bubbles
+    ? `max-w-full rounded-[20px] px-3.5 py-2 ${mine ? `${accent} text-white [&_p]:!text-white [&_span]:!text-white [&_a]:!text-white [&>div>div.border-l-2]:!bg-white/15 [&>div>div.border-l-2]:!border-white/60` : "bg-white dark:bg-gray-900"}`
     : "";
 
   // If allMembers prop is empty (members API timeout / cache expired), build a
@@ -1441,24 +1446,6 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       return { msg, isGrouped, showDate, dateLabel: d };
     });
   }, [messages]);
-
-  // ── Sidebar icon button ───────────────────────────────────────────────────
-  const SidebarBtn = ({ view, icon, title, badge }: { view: SidebarView; icon: React.ReactNode; title: string; badge?: number }) => (
-    <button
-      onClick={() => setSidebarView(v => v === view ? "chat" : view)}
-      title={title}
-      className={`relative w-9 h-9 flex items-center justify-center rounded-xl transition-all ${
-        sidebarView === view ? "bg-indigo-600/30 text-indigo-400" : "text-gray-600 hover:text-gray-300 hover:bg-gray-800/60"
-      }`}
-    >
-      {icon}
-      {badge != null && badge > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-3.5 flex items-center justify-center rounded-full bg-indigo-500 text-white text-[8px] font-bold px-0.5">
-          {badge > 9 ? "9+" : badge}
-        </span>
-      )}
-    </button>
-  );
 
   // ── Shared close button ───────────────────────────────────────────────────
   const CloseBtn = () => (
@@ -1545,23 +1532,129 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     return devMessages.filter(msg => msg.text?.toLowerCase().includes(q)).sort((a, b) => getMs(b.createdAt) - getMs(a.createdAt));
   }, [devMessages, devSearchQuery]);
 
-  // ── Dev sidebar button (controls devSubView, emerald accent) ──────────────
-  const DevSidebarBtn = ({ view, icon, title, badge }: { view: SidebarView; icon: React.ReactNode; title: string; badge?: number }) => (
-    <button
-      onClick={() => setDevSubView(v => v === view ? "chat" : view)}
-      title={title}
-      className={`relative w-9 h-9 flex items-center justify-center rounded-xl transition-all ${
-        devSubView === view ? "bg-emerald-600/30 text-emerald-400" : "text-gray-600 hover:text-gray-300 hover:bg-gray-800/60"
-      }`}
-    >
-      {icon}
-      {badge != null && badge > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-3.5 flex items-center justify-center rounded-full bg-emerald-500 text-white text-[8px] font-bold px-0.5">
-          {badge > 9 ? "9+" : badge}
-        </span>
-      )}
-    </button>
+  // ── Channel list + headers ────────────────────────────────────────────────
+  const CHANNEL_ICONS: Record<string, React.ElementType> = {
+    "chit-chats": MessageSquare, "audio-tech": Mic2, "music-team": Music,
+    "bug-tracker": Bug, "feature-proposals": Lightbulb, "system-improvements": Settings,
+  };
+  const isDevMode = sidebarView === "dev";
+  const sqBtn = "relative w-9 h-9 shrink-0 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-200";
+  const listTime = (ts: number) => {
+    const d = new Date(ts);
+    const label = getDateLabel(d.toISOString());
+    if (label === "Today") return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return label === "Yesterday" ? label : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  };
+  const setMode = (mode: "chat" | "dev") => {
+    setSidebarView(mode); setDevSubView("chat"); setInThread(false);
+  };
+  const openChannel = (id: string) => {
+    if (isDevMode) { switchDevChannel(id); setDevSubView("chat"); }
+    else switchChannel(id);
+    setInThread(true);
+  };
+
+  const renderChannelList = () => (
+    <>
+      <div className="flex items-center gap-2 px-3 py-3 shrink-0">
+        <h3 className="flex-1 px-1 text-[17px] font-extrabold text-gray-900 dark:text-white">Team chat</h3>
+        <button className={sqBtn} aria-label="Chat settings" title="Settings" onClick={() => isDevMode ? setDevSubView("settings") : setSidebarView("settings")}><Settings size={17} /></button>
+        <button className={sqBtn} aria-label="Close chat" title="Close" onClick={closeWidget}><X size={18} /></button>
+      </div>
+      <div className="mx-3 mb-3 flex p-1 rounded-[14px] bg-gray-100 dark:bg-gray-800 shrink-0">
+        {([["chat", "Team"], ["dev", "Dev"]] as const).map(([mode, label]) => {
+          const on = isDevMode === (mode === "dev");
+          const hasDot = mode === "dev" ? devUnreadDots.size > 0 : unreadDots.size > 0;
+          return (
+            <button key={mode} onClick={() => setMode(mode)} aria-pressed={on}
+              className={`flex-1 min-h-[34px] flex items-center justify-center gap-1.5 rounded-[11px] text-[13px] font-extrabold ${on ? `${mode === "dev" ? "bg-emerald-600" : "bg-indigo-600"} text-white` : "text-gray-500 dark:text-gray-400"}`}>
+              {label}
+              {hasDot && !on && <span className="w-2 h-2 rounded-full bg-red-500" />}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 space-y-2">
+        {(isDevMode ? DEV_CHANNELS : CH).map(ch => {
+          const Icon = CHANNEL_ICONS[ch.id];
+          const last = lastByChannel[ch.id];
+          const unread = isDevMode ? devUnreadDots.has(ch.id) : unreadDots.has(ch.id);
+          return (
+            <button key={ch.id} onClick={() => openChannel(ch.id)}
+              className="w-full flex items-center gap-3 p-3 rounded-[20px] border border-gray-200 dark:border-gray-700 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors">
+              <span className={`w-[38px] h-[38px] shrink-0 rounded-[13px] flex items-center justify-center text-lg ${isDevMode ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"}`}>
+                {Icon ? <Icon size={18} /> : ch.emoji}
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-extrabold text-gray-900 dark:text-white truncate">{ch.name}</span>
+                <span className={`block text-xs truncate ${unread ? "font-bold text-gray-900 dark:text-white" : "text-gray-500 dark:text-gray-400"}`}>
+                  {last ? `${last.userId === userId ? "You" : last.userName.split(" ")[0]}: ${last.text || "Sent a picture"}` : ch.desc}
+                </span>
+              </span>
+              <span className="shrink-0 flex flex-col items-end gap-1.5">
+                {last && last.ts > 0 && <span className="text-[11px] font-bold text-gray-500">{listTime(last.ts)}</span>}
+                {unread && <span className="w-[9px] h-[9px] rounded-full bg-red-500" aria-label="Unread" />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
+
+  // Plain function (not a component) so the header is not remounted on every render
+  const renderThreadHeader = () => {
+    const ch = isDevMode ? devActiveCh : activeCh;
+    const menuOpen = isDevMode ? devMobileMenuOpen : mobileMenuOpen;
+    const setMenu = isDevMode ? setDevMobileMenuOpen : setMobileMenuOpen;
+    const mentions = (isDevMode ? devMentionMessages : mentionMessages).length;
+    const otherUnread = isDevMode
+      ? [...devUnreadDots].some(id => id !== devActiveChannel)
+      : [...unreadDots].some(id => id !== activeChannel);
+    const items: { view: SidebarView; Icon: React.ElementType; label: string; badge?: number }[] = [
+      { view: "search", Icon: Search, label: "Search" },
+      { view: "mentions", Icon: AtSign, label: "Mentions", badge: mentions },
+      { view: "pinned", Icon: Pin, label: "Pinned" },
+      { view: "images", Icon: ImageIcon, label: "Pictures" },
+      { view: "links", Icon: Link2, label: "Links" },
+      { view: "settings", Icon: Settings, label: "Settings" },
+    ];
+    return (
+      <div className="flex items-center gap-2 px-3 py-3 border-b border-gray-200 dark:border-gray-800 shrink-0">
+        <button className={sqBtn} aria-label="Back to channels" onClick={() => { setMenu(false); setInThread(false); }}>
+          <ChevronDown size={18} className="rotate-90" />
+          {otherUnread && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500" />}
+        </button>
+        <div className="flex-1 min-w-0">
+          <h3 className="text-base font-extrabold leading-tight text-gray-900 dark:text-white truncate">{ch.name}</h3>
+          <p className="text-[11.5px] text-gray-500 dark:text-gray-400 truncate">{ch.desc}</p>
+        </div>
+        <div className="relative shrink-0">
+          <button className={sqBtn} aria-label="More" aria-expanded={menuOpen} onClick={() => setMenu(o => !o)}>
+            <MoreVertical size={17} />
+            {mentions > 0 && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-indigo-500" />}
+          </button>
+          {menuOpen && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} />
+              <div className="wf-menu-drop absolute right-0 top-full mt-1.5 z-50 w-44 p-1.5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-2xl">
+                {items.map(({ view, Icon, label, badge }) => (
+                  <button key={view}
+                    onClick={() => { setMenu(false); if (isDevMode) setDevSubView(view); else setSidebarView(view); }}
+                    className="w-full flex items-center gap-2.5 px-3 min-h-[40px] rounded-xl text-[13px] font-bold text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
+                    <Icon size={16} />
+                    <span className="flex-1 text-left">{label}</span>
+                    {!!badge && <span className="min-w-[18px] px-1 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold text-center">{badge > 9 ? "9+" : badge}</span>}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        <button className={sqBtn} aria-label="Close chat" title="Close" onClick={closeWidget}><X size={18} /></button>
+      </div>
+    );
+  };
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -1655,325 +1748,31 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       {/* ── Chat Panel ──────────────────────────────────────────────────────── */}
       {(open || closing) && (
         <div
-          className={`flex fixed inset-0 sm:static sm:inset-auto sm:w-[540px] sm:h-[min(600px,calc(100dvh-52px))] sm:rounded-b-2xl overflow-hidden${closing ? " wf-panel-closing" : " wf-panel-opening"}`}
-          style={{ boxShadow: sidebarView === "dev" ? "0 -4px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(16,185,129,0.2)" : "0 -4px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(99,102,241,0.18)", background: sidebarView === "dev" ? "#060d09" : "#09090b" }}
+          className={`flex fixed inset-0 sm:static sm:inset-auto sm:w-[520px] sm:h-[min(600px,calc(100dvh-52px))] sm:rounded-b-[22px] overflow-hidden bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 sm:border shadow-2xl${closing ? " wf-panel-closing" : " wf-panel-opening"}`}
         >
-          {/* ────────── LEFT SIDEBAR ────────── */}
-          <div className="hidden sm:flex w-14 flex-col items-center py-3 gap-1.5 border-r border-gray-800/60 shrink-0" style={{ background: sidebarView === "dev" ? "#08110a" : "#0c0c0f" }}>
-            {/* Chat — always top */}
-            <SidebarBtn view="chat" icon={<MessageSquare size={17} />} title="Team Chats" />
-            {/* Dev channels — below chat */}
-            <SidebarBtn view="dev" icon={<Code2 size={17} />} title="Dev Chats" />
-            <div className="flex-1" />
-            {/* Team utility buttons — shown only in team mode */}
-            {sidebarView !== "dev" && (<>
-              <SidebarBtn view="search"   icon={<Search    size={17} />} title="Search" />
-              <SidebarBtn view="mentions" icon={<AtSign    size={17} />} title="Mentions" badge={mentionMessages.length} />
-              <SidebarBtn view="pinned"   icon={<Pin       size={17} />} title="Pinned" />
-              <SidebarBtn view="images"   icon={<ImageIcon size={17} />} title="Images" />
-              <SidebarBtn view="links"    icon={<Link2     size={17} />} title="Links" />
-              <SidebarBtn view="settings" icon={<Settings  size={17} />} title="Settings" />
-            </>)}
-            {/* Dev utility buttons — shown only in dev mode (emerald, controls devSubView) */}
-            {sidebarView === "dev" && (<>
-              <DevSidebarBtn view="search"   icon={<Search    size={17} />} title="Dev Search" />
-              <DevSidebarBtn view="mentions" icon={<AtSign    size={17} />} title="Dev Mentions" badge={devMentionMessages.length || undefined} />
-              <DevSidebarBtn view="pinned"   icon={<Pin       size={17} />} title="Dev Pinned" />
-              <DevSidebarBtn view="images"   icon={<ImageIcon size={17} />} title="Dev Images" />
-              <DevSidebarBtn view="links"    icon={<Link2     size={17} />} title="Dev Links" />
-              <DevSidebarBtn view="settings" icon={<Settings  size={17} />} title="Settings" />
-            </>)}
-          </div>
+          <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
 
-          {/* ────────── MAIN CONTENT ────────── */}
-          <div className="flex-1 min-w-0 flex flex-col overflow-hidden sm:m-0 m-3 rounded-2xl">
-
-            {/* ── Mobile top nav bar — MOBILE ONLY (sm:hidden hides on desktop) ─── */}
-            <div
-              className="sm:hidden grid shrink-0 border-b border-gray-800/60 items-center"
-              style={{ gridTemplateColumns: "1fr auto 1fr", background: "#0c0c0f", padding: "6px 4px" }}
-            >
-              {/* LEFT col: Mode switcher dropdown */}
-              <div className="relative">
-                <button
-                  onClick={() => setModeDropdownOpen(o => !o)}
-                  className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                    sidebarView === "dev"
-                      ? "bg-emerald-600/30 text-emerald-300"
-                      : "bg-indigo-600/30 text-indigo-300"
-                  }`}
-                >
-                  {sidebarView === "dev" ? <Code2 size={15} /> : <MessageSquare size={15} />}
-                  <span>{sidebarView === "dev" ? "Dev" : "Team"}</span>
-                  <svg width="11" height="11" viewBox="0 0 14 14" fill="none"
-                    className={`transition-transform duration-200 ${modeDropdownOpen ? "rotate-180" : ""}`}>
-                    <path d="M2 4.5L7 9.5L12 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                </button>
-
-                {modeDropdownOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setModeDropdownOpen(false)} />
-                    <div
-                      className="absolute left-0 top-full mt-1.5 z-50 overflow-hidden rounded-2xl min-w-[140px]"
-                      style={{
-                        background: "linear-gradient(145deg, #141420 0%, #1a1a2e 100%)",
-                        border: "1px solid rgba(99,102,241,0.25)",
-                        boxShadow: "0 12px 40px rgba(0,0,0,0.6)",
-                      }}
-                    >
-                      <p className="text-[10px] text-gray-600 font-semibold uppercase tracking-wider px-3 pt-2.5 pb-1.5">
-                        Chat Mode
-                      </p>
-                      <button
-                        onClick={() => { setSidebarView("chat"); setModeDropdownOpen(false); setChannelDropdownOpen(false); }}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2.5 transition-all text-left ${
-                          sidebarView !== "dev"
-                            ? "bg-indigo-600/20 border-l-2 border-indigo-500 text-indigo-300"
-                            : "border-l-2 border-transparent text-gray-300 hover:bg-gray-800/60"
-                        }`}
-                      >
-                        <MessageSquare size={15} />
-                        <div>
-                          <p className="text-sm font-semibold leading-tight">Team</p>
-                          <p className="text-[10px] text-gray-500 leading-tight">Team channels</p>
-                        </div>
-                        {sidebarView !== "dev" && (
-                          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="ml-auto text-indigo-400">
-                            <path d="M3 8L6.5 11.5L13 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                          </svg>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => { setSidebarView("dev"); setModeDropdownOpen(false); setDevChannelDropdownOpen(false); }}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2.5 transition-all text-left ${
-                          sidebarView === "dev"
-                            ? "bg-emerald-600/20 border-l-2 border-emerald-500 text-emerald-300"
-                            : "border-l-2 border-transparent text-gray-300 hover:bg-gray-800/60"
-                        }`}
-                      >
-                        <Code2 size={15} />
-                        <div>
-                          <p className="text-sm font-semibold leading-tight">Dev</p>
-                          <p className="text-[10px] text-gray-500 leading-tight">Dev channels</p>
-                        </div>
-                        {sidebarView === "dev" && (
-                          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="ml-auto text-emerald-400">
-                            <path d="M3 8L6.5 11.5L13 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                          </svg>
-                        )}
-                      </button>
-                      <div className="h-1.5" />
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* CENTER col: Search — true mathematical center, never overlaps sides */}
-              {mobileSearchOpen ? (
-                <div className="flex items-center gap-1.5 w-36 bg-gray-800/70 border border-indigo-500/60 rounded-2xl px-3 py-2.5 transition-colors">
-                  <Search size={14} className="text-indigo-400 shrink-0" />
-                  <input
-                    ref={searchInputRef}
-                    autoFocus
-                    type="text"
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    placeholder="Search…"
-                    className="flex-1 bg-transparent text-sm text-gray-200 placeholder-gray-500 outline-none min-w-0 w-0"
-                  />
-                  {searchQuery && (
-                    <button onClick={() => setSearchQuery("")} className="text-gray-600 hover:text-gray-300 transition-colors shrink-0">
-                      <X size={13} />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => { setMobileSearchOpen(false); setSidebarView("chat"); setSearchQuery(""); }}
-                    className="text-gray-600 hover:text-red-400 transition-colors shrink-0"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => { setMobileSearchOpen(true); setSidebarView("search"); }}
-                  className="w-36 flex items-center gap-1.5 px-3 py-2.5 rounded-2xl text-sm font-medium text-gray-400 hover:text-gray-200 bg-gray-800/50 hover:bg-gray-800/80 border border-gray-700/50 hover:border-gray-600/60 transition-all"
-                >
-                  <Search size={14} />
-                  <span>Search…</span>
-                </button>
-              )}
-
-              {/* RIGHT col: Minimize + Close — pushed to the right with justify-self */}
-              <div className="flex items-center gap-0.5 justify-self-end mr-1">
-                <button onClick={closeWidget} title="Minimize" className="p-3 rounded-lg text-gray-600 hover:text-gray-200 hover:bg-gray-800/60 transition-all">
-                  <svg width="16" height="16" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <line x1="2" y1="11" x2="12" y2="11" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-                  </svg>
-                </button>
-                <button onClick={closeWidget} title="Close" className="p-3 rounded-lg text-gray-600 hover:text-red-400 hover:bg-red-900/20 transition-all">
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
+            {!inThread && (sidebarView === "chat" || (sidebarView === "dev" && devSubView === "chat")) && renderChannelList()}
 
             {/* ══════════ DEV CHAT VIEW (full clone, emerald accents) ══════════ */}
             {sidebarView === "dev" && (
               <>
                 {/* ── Dev Chat sub-view ── */}
-                {devSubView === "chat" && (
+                {devSubView === "chat" && inThread && (
                   <>
-                    {/* ── Dev Chat Header — tap channel name to switch ── */}
-                    <div className="relative shrink-0">
-                      <div className="flex items-center gap-1 px-4 py-3 border-b border-gray-800/60">
-                        {/* LEFT: tappable channel name + chevron */}
-                        <button
-                          onClick={() => setDevChannelDropdownOpen(o => !o)}
-                          className="flex items-center gap-2.5 min-w-0 text-left group"
-                        >
-                          <span className="text-lg leading-none shrink-0">{devActiveCh.emoji}</span>
-                          <div className="min-w-0">
-                            <h3 className="text-sm font-bold text-white leading-tight flex items-center gap-1.5">
-                              {devActiveCh.name}
-                              <svg
-                                width="14" height="14" viewBox="0 0 14 14" fill="none"
-                                className={`text-emerald-400 shrink-0 transition-transform duration-200 ${devChannelDropdownOpen ? "rotate-180" : ""}`}
-                              >
-                                <path d="M2 4.5L7 9.5L12 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                              </svg>
-                            </h3>
-                            <p className="text-[10px] text-gray-500 leading-tight truncate">{devActiveCh.desc}</p>
-                          </div>
-                        </button>
-
-                        {/* Spacer */}
-                        <div className="flex-1" />
-
-                        {/* RIGHT: Minimize + Close — desktop only (mobile top bar has them) */}
-                        <div className="hidden sm:flex items-center gap-0.5 shrink-0">
-                          <button onClick={closeWidget} title="Minimize" className="p-2 rounded-lg text-gray-600 hover:text-gray-200 hover:bg-gray-800/60 transition-all">
-                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="2" y1="11" x2="12" y2="11" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
-                          </button>
-                          <button onClick={closeWidget} title="Close" className="p-2 rounded-lg text-gray-600 hover:text-red-400 hover:bg-red-900/20 transition-all">
-                            <X size={16} />
-                          </button>
-                        </div>
-
-                        {/* RIGHT: ⋮ mobile only */}
-                        <div className="relative sm:hidden shrink-0">
-                          <button
-                            onClick={() => setDevMobileMenuOpen(o => !o)}
-                            className={`p-1.5 rounded-lg transition-colors ${devMobileMenuOpen ? "text-emerald-400 bg-emerald-900/30" : "text-gray-500 hover:text-gray-200 hover:bg-gray-800/60"}`}
-                          >
-                            <MoreVertical size={16} />
-                          </button>
-                          {devMobileMenuOpen && (
-                            <div
-                              className="wf-menu-drop absolute right-0 top-full mt-1.5 z-50 flex flex-col gap-0.5 p-1.5 rounded-2xl"
-                              style={{
-                                background: "linear-gradient(145deg, #0d1f18 0%, #0f2318 100%)",
-                                border: "1px solid rgba(16,185,129,0.2)",
-                                boxShadow: "0 8px 32px rgba(0,0,0,0.5), 0 0 0 0.5px rgba(16,185,129,0.1)",
-                                minWidth: "44px",
-                              }}
-                            >
-                              {[
-                                { view: "mentions" as SidebarView, icon: <AtSign size={15} />,    badge: devMentionMessages.length, label: "Mentions" },
-                                { view: "pinned"   as SidebarView, icon: <Pin size={15} />,       label: "Pinned" },
-                                { view: "images"   as SidebarView, icon: <ImageIcon size={15} />, label: "Images" },
-                                { view: "links"    as SidebarView, icon: <Link2 size={15} />,     label: "Links" },
-                                { view: "settings" as SidebarView, icon: <Settings size={15} />,  label: "Settings" },
-                              ].map(({ view, icon, badge, label }) => (
-                                <button
-                                  key={view}
-                                  title={label}
-                                  onClick={() => { setDevSubView(view); setDevMobileMenuOpen(false); }}
-                                  className={`relative flex items-center justify-center w-9 h-9 rounded-xl transition-all ${
-                                    devSubView === view
-                                      ? "bg-emerald-600/30 text-emerald-300 ring-1 ring-emerald-500/40"
-                                      : "text-gray-500 hover:text-gray-200 hover:bg-gray-800/60"
-                                  }`}
-                                >
-                                  {icon}
-                                  {badge > 0 && (
-                                    <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-3.5 flex items-center justify-center rounded-full bg-emerald-500 text-white text-[8px] font-bold px-0.5">
-                                      {badge}
-                                    </span>
-                                  )}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* ── Dev Channel Dropdown ── */}
-                      {devChannelDropdownOpen && (
-                        <>
-                          <div
-                            className="fixed inset-0 z-40"
-                            onClick={() => setDevChannelDropdownOpen(false)}
-                          />
-                          <div
-                            className="absolute left-0 right-0 top-full z-50 mx-2 mt-1 overflow-hidden rounded-2xl"
-                            style={{
-                              background: "linear-gradient(145deg, #0d1f18 0%, #0f2318 100%)",
-                              border: "1px solid rgba(16,185,129,0.25)",
-                              boxShadow: "0 12px 40px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(16,185,129,0.1)",
-                            }}
-                          >
-                            <p className="text-[10px] text-gray-600 font-semibold uppercase tracking-wider px-4 pt-3 pb-2">
-                              Switch Channel
-                            </p>
-                            {DEV_CHANNELS.map(ch => {
-                              const isActive = devActiveChannel === ch.id;
-                              return (
-                                <button
-                                  key={ch.id}
-                                  onClick={() => { switchDevChannel(ch.id); setDevChannelDropdownOpen(false); }}
-                                  className={`w-full flex items-center gap-3 px-4 py-3 transition-all text-left ${
-                                    isActive
-                                      ? "bg-emerald-600/20 border-l-2 border-emerald-500"
-                                      : "hover:bg-gray-800/60 border-l-2 border-transparent"
-                                  }`}
-                                >
-                                  <span className="text-xl leading-none shrink-0 relative">
-                                    {ch.emoji}
-                                    {devUnreadDots.has(ch.id) && !isActive && (
-                                      <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-1 ring-gray-900" />
-                                    )}
-                                  </span>
-                                  <div className="flex-1 min-w-0">
-                                    <p className={`text-sm font-semibold leading-tight ${isActive ? "text-emerald-300" : "text-gray-200"}`}>
-                                      {ch.name}
-                                    </p>
-                                    <p className="text-[11px] text-gray-500 leading-tight truncate mt-0.5">{ch.desc}</p>
-                                  </div>
-                                  {isActive && (
-                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="text-emerald-400 shrink-0">
-                                      <path d="M3 8L6.5 11.5L13 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                                    </svg>
-                                  )}
-                                </button>
-                              );
-                            })}
-                            <div className="h-2" />
-                          </div>
-                        </>
-                      )}
-                    </div>
+                    {renderThreadHeader()}
 
                     {/* Messages */}
-                    <div className="flex-1 overflow-y-auto py-2" style={{ overscrollBehavior: "contain", ...bgPatternStyle }}
+                    <div className="flex-1 overflow-y-auto py-2 bg-gray-100 dark:bg-gray-800" style={{ overscrollBehavior: "contain", ...bgPatternStyle }}
                       onClick={() => setDevReactingMsgId(null)}>
                       {!devSettled && devMessages.length === 0 ? (
                         <div />
                       ) : devMessages.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                          <div className="w-14 h-14 rounded-2xl bg-gray-800/60 flex items-center justify-center mb-3 text-2xl">{devActiveCh.emoji}</div>
-                          <p className="text-sm font-semibold text-gray-300">{devActiveCh.name}</p>
+                          <div className="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-gray-800/60 flex items-center justify-center mb-3 text-2xl">{devActiveCh.emoji}</div>
+                          <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">{devActiveCh.name}</p>
                           <p className="text-xs text-gray-600 mt-1 max-w-[200px]">{devActiveCh.desc}</p>
-                          <p className="text-xs text-gray-700 mt-3">Be the first to say something 👋</p>
+                          <p className="text-xs text-gray-400 dark:text-gray-700 mt-3">Be the first to say something 👋</p>
                         </div>
                       ) : (
                         <div className="px-2">
@@ -1983,47 +1782,46 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                             return (
                               <React.Fragment key={msg.id}>
                                 {showDate && (
-                                  <div className="flex items-center gap-2 py-2 px-2">
-                                    <div className="flex-1 h-px bg-gray-800/80" />
-                                    <span className="text-[9px] text-gray-600 font-semibold uppercase tracking-wider">{dateLabel}</span>
-                                    <div className="flex-1 h-px bg-gray-800/80" />
+                                  <div className="flex justify-center py-2">
+                                    <span className="px-3 py-1 rounded-full bg-white dark:bg-gray-900 text-[11px] font-extrabold text-gray-500 dark:text-gray-400">{dateLabel}</span>
                                   </div>
                                 )}
                                 <div
                                   ref={el => { if (el) devMsgRefs.current.set(msg.id, el); else devMsgRefs.current.delete(msg.id); }}
                                   {...getLongPressHandlers(msg, false)}
-                                  className={`group relative flex items-start gap-3 px-3 py-2.5 rounded-xl transition-all cursor-default select-none ${isGrouped ? "mt-0.5" : "mt-4"} ${devHighlightedMsgId === msg.id ? "msg-found-dev" : ""} ${longPressTarget?.msg.id === msg.id ? "bg-gray-700/40 scale-[0.98]" : ""} ${msg.pinned ? "bg-emerald-500/5 border border-emerald-500/10 hover:bg-emerald-500/8" : bubbleStyle !== "minimal" ? "hover:bg-gray-800/30" : ""}`}
+                                  className={`group relative flex items-start gap-2.5 px-1.5 rounded-2xl ${bubbles && isMine ? "flex-row-reverse" : ""} ${bubbles ? "py-0.5" : "py-2"} transition-all cursor-default select-none ${isGrouped ? "mt-0.5" : "mt-3"} ${devHighlightedMsgId === msg.id ? "msg-found-dev" : ""} ${longPressTarget?.msg.id === msg.id ? "bg-gray-200/60 dark:bg-gray-700/40 scale-[0.98]" : ""} ${msg.pinned ? "bg-emerald-500/5 border border-emerald-500/10 hover:bg-emerald-500/8" : bubbleStyle === "flat" ? "hover:bg-black/[0.03] dark:hover:bg-gray-900/40" : ""}`}
                                 >
                                   {msg.pinned && <span className="absolute top-1.5 right-8 text-[9px] text-emerald-400/60 select-none pointer-events-none">📌</span>}
-                                  <div className="w-10 shrink-0">
+                                  <div className={`w-9 shrink-0 ${bubbles && isMine ? "hidden" : ""}`}>
                                     {!isGrouped ? (
                                       msg.userPhoto
-                                        ? <img src={msg.userPhoto} alt={msg.userName} className={`w-10 h-10 ${avatarCls} object-cover ring-1 ring-gray-700/60`} onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                                        : <div className={`w-10 h-10 ${avatarCls} bg-emerald-900/50 border border-emerald-800/40 flex items-center justify-center text-emerald-300 text-sm font-bold`}>{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>
+                                        ? <img src={msg.userPhoto} alt={msg.userName} className={`w-9 h-9 ${avatarCls} object-cover ring-1 ring-gray-700/60`} onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                                        : <div className={`w-9 h-9 ${avatarCls} bg-emerald-100 dark:bg-emerald-900/50 border border-emerald-800/40 flex items-center justify-center text-emerald-600 dark:text-emerald-300 text-sm font-bold`}>{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>
                                     ) : (
-                                      <span className="text-[9px] text-transparent group-hover:text-gray-700 transition-colors block text-right pt-1.5 leading-none select-none">
+                                      <span className="text-[9px] text-transparent group-hover:text-gray-400 dark:group-hover:text-gray-700 transition-colors block text-right pt-1.5 leading-none select-none">
                                         {new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                                       </span>
                                     )}
                                   </div>
-                                  <div className={`flex-1 min-w-0 ${devBubbleCls(isMine)}`}>
+                                  <div className={bodyCls(isMine)}>
                                     {!isGrouped && (
                                       <div className="flex items-baseline gap-2 mb-0.5">
-                                        <span className={`text-sm font-semibold leading-tight ${isMine ? "text-emerald-300" : "text-gray-100"}`}>
-                                          {msg.userName}
-                                          {isMine && <span className="ml-1.5 text-[10px] text-emerald-500/70 font-normal">you</span>}
+                                        <span className={`text-sm font-semibold leading-tight ${isMine ? "text-emerald-600 dark:text-emerald-300" : "text-gray-900 dark:text-gray-100"}`}>
+                                          {bubbles && isMine ? "You" : msg.userName}
+                                          {isMine && !bubbles && <span className="ml-1.5 text-[10px] text-gray-500 font-normal">you</span>}
                                         </span>
                                         {fmtTime(msg.createdAt) !== null && <span className="text-xs text-gray-600 leading-tight">{fmtTime(msg.createdAt)}</span>}
                                       </div>
                                     )}
-                                    {msg.replyTo && (
-                                      <div className="mb-1.5 pl-2 border-l-2 border-emerald-500/50 bg-emerald-950/20 rounded-r-lg py-1 pr-2">
+                                    <div className={devDeletingId === msg.id || devEditingId === msg.id ? "w-full" : bubbleCls(isMine, "bg-emerald-600")}>
+{msg.replyTo && (
+                                      <div className="mb-1.5 pl-2 border-l-2 border-emerald-500/50 bg-emerald-500/10 dark:bg-emerald-950/20 rounded-r-lg py-1 pr-2">
                                         <div className="flex items-center gap-1 mb-0.5">
                                           {msg.replyTo.userPhoto
                                             ? <img src={msg.replyTo.userPhoto} alt="" className="w-3.5 h-3.5 rounded-full object-cover shrink-0" />
-                                            : <div className="w-3.5 h-3.5 rounded-full bg-emerald-900/50 flex items-center justify-center text-emerald-400 text-[7px] font-bold shrink-0">{msg.replyTo.userName?.[0]?.toUpperCase() ?? "?"}</div>
+                                            : <div className="w-3.5 h-3.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 text-[7px] font-bold shrink-0">{msg.replyTo.userName?.[0]?.toUpperCase() ?? "?"}</div>
                                           }
-                                          <span className="text-[10px] text-emerald-400 font-semibold leading-tight">
+                                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold leading-tight">
                                             ↩ {msg.replyTo.userId === userId ? "you" : msg.replyTo.userName}
                                           </span>
                                         </div>
@@ -2033,48 +1831,50 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                       </div>
                                     )}
                                     {devDeletingId === msg.id ? (
-                                      <div className="flex items-center gap-2 mt-1 bg-red-950/60 border border-red-900/40 rounded-xl px-3 py-2">
-                                        <span className="text-[11px] text-red-400 flex-1">Delete this message?</span>
+                                      <div className="flex items-center gap-2 mt-1 bg-red-50 dark:bg-red-950/60 border border-red-900/40 rounded-xl px-3 py-2">
+                                        <span className="text-[11px] text-red-600 dark:text-red-400 flex-1">Delete this message?</span>
                                         <button onClick={() => deleteDevMessage(msg.id)} className="text-[10px] px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-500 transition-colors">Delete</button>
-                                        <button onClick={() => setDevDeletingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-700 text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
+                                        <button onClick={() => setDevDeletingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
                                       </div>
                                     ) : devEditingId === msg.id ? (
                                       <div className="mt-1 flex flex-col gap-1.5">
                                         <textarea
                                           autoFocus
-                                          className="w-full bg-gray-800/80 border border-emerald-500/40 rounded-xl px-3 py-2 text-sm text-gray-100 resize-none focus:outline-none focus:border-emerald-400/70"
+                                          className="w-full bg-gray-100 dark:bg-gray-800/80 border border-emerald-500/40 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-gray-100 resize-none focus:outline-none focus:border-emerald-400/70"
                                           rows={2}
                                           value={devEditText}
                                           onChange={e => setDevEditText(e.target.value)}
                                           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveEditDevMessage(); } if (e.key === "Escape") setDevEditingId(null); }}
                                         />
                                         <div className="flex gap-1.5 justify-end">
-                                          <button onClick={() => setDevEditingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-700 text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
+                                          <button onClick={() => setDevEditingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
                                           <button onClick={saveEditDevMessage} className="text-[10px] px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-500 transition-colors flex items-center gap-1"><Check size={10} />Save</button>
                                         </div>
                                       </div>
                                     ) : (
                                       <>
-                                        <p className="text-sm text-gray-200 leading-relaxed break-words whitespace-pre-wrap">{renderText(msg.text)}{msg.editedAt && <span className="text-[9px] text-gray-500 ml-1.5">(edited)</span>}</p>
+                                        <p className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed break-words whitespace-pre-wrap">{renderText(msg.text)}{msg.editedAt && <span className="text-[9px] text-gray-500 ml-1.5">(edited)</span>}</p>
                                         {devDeletingId !== msg.id && (() => {
                                           const urls = [...new Set([...(msg.text?.match(MSG_URL_RE) ?? [])])].slice(0, 2);
                                           return urls.map(url => <LinkPreview key={url} url={url} />);
                                         })()}
                                         {msg.imageUrl && (
                                           <img src={msg.imageUrl} alt="attachment"
-                                            className="mt-2 max-w-[220px] max-h-52 rounded-xl border border-gray-700/50 object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                                            className="mt-2 max-w-[220px] max-h-52 rounded-xl border border-gray-200 dark:border-gray-700/50 object-cover cursor-pointer hover:opacity-90 transition-opacity"
                                             onClick={() => window.open(msg.imageUrl, "_blank")} />
                                         )}
                                       </>
                                     )}
-                                    {reactionEntries.length > 0 && (
+                                </div>
+
+                                {reactionEntries.length > 0 && (
                                       <div className="flex flex-wrap gap-1 mt-1.5">
                                         {reactionEntries.map(([emoji, userIds]) => {
                                           const iReacted = userIds.includes(userId);
                                           return (
                                             <button key={emoji}
                                               onMouseDown={e => { e.preventDefault(); e.stopPropagation(); toggleDevReaction(msg, emoji); }}
-                                              className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-xs transition-all ${iReacted ? "bg-emerald-600/30 border border-emerald-500/50 text-emerald-300" : "bg-gray-800/60 border border-gray-700/40 text-gray-400 hover:border-gray-600"}`}
+                                              className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-xs transition-all ${iReacted ? "bg-emerald-600/30 border border-emerald-500/50 text-emerald-600 dark:text-emerald-300" : "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400"}`}
                                             >
                                               <span>{emoji}</span>
                                               <span className="text-[10px] font-semibold">{userIds.length}</span>
@@ -2087,7 +1887,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                   {/* Floating action pill toolbar */}
                                   {devDeletingId !== msg.id && (
                                     <div className={`absolute right-1 -top-5 z-20 translate-y-1 transition-all duration-150 ${devReactingMsgId === msg.id ? "opacity-100 pointer-events-auto translate-y-0" : "opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto group-hover:translate-y-0"}`}>
-                                      <div className="flex items-center bg-gray-900/95 backdrop-blur-sm border border-gray-700/50 rounded-2xl shadow-2xl overflow-visible">
+                                      <div className="flex items-center bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border border-gray-200 dark:border-gray-700/50 rounded-2xl shadow-2xl overflow-visible">
                                         <div className="relative">
                                           <button onMouseDown={e => e.stopPropagation()}
                                             onClick={e => { e.stopPropagation(); setDevReactingMsgId(prev => prev === msg.id ? null : msg.id); }}
@@ -2096,20 +1896,20 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                           {devReactingMsgId === msg.id && (
                                             <>
                                               <div className="absolute bottom-full left-0 right-0 h-3 pointer-events-auto" />
-                                              <div className="absolute bottom-full mb-3 right-0 flex gap-0.5 p-1.5 bg-gray-900 border border-gray-700/70 rounded-2xl shadow-2xl z-50"
+                                              <div className="absolute bottom-full mb-3 right-0 flex gap-0.5 p-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700/70 rounded-2xl shadow-2xl z-50"
                                                 onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                                                 {REACTION_EMOJIS.map(emoji => (
                                                   <button key={emoji}
                                                     onMouseDown={e => { e.preventDefault(); e.stopPropagation(); toggleDevReaction(msg, emoji); }}
                                                     onClick={e => e.stopPropagation()}
-                                                    className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-700/80 text-lg transition-all hover:scale-125"
+                                                    className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700/80 text-lg transition-all hover:scale-125"
                                                   >{emoji}</button>
                                                 ))}
                                               </div>
                                             </>
                                           )}
                                         </div>
-                                        <div className="w-px h-5 bg-gray-700/60 shrink-0" />
+                                        <div className="w-px h-5 bg-gray-200 dark:bg-gray-700/60 shrink-0" />
                                         <button onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleDevPin(msg); }}
                                           className={`flex items-center justify-center w-8 h-8 transition-all ${msg.pinned ? "text-amber-400 hover:bg-amber-900/20" : "text-gray-500 hover:text-amber-400 hover:bg-amber-900/15"}`}
                                           title={msg.pinned ? "Unpin" : "Pin message"}>
@@ -2117,21 +1917,21 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                         </button>
                                         <button onMouseDown={e => e.stopPropagation()}
                                           onClick={() => { setDevReplyingTo({ id: msg.id, userId: msg.userId, userName: msg.userName, text: msg.text, userPhoto: msg.userPhoto, imageUrl: msg.imageUrl }); devInputRef.current?.focus(); }}
-                                          className={`flex items-center justify-center w-8 h-8 transition-all text-gray-500 hover:text-emerald-400 hover:bg-emerald-900/20 ${!canDevDelete(msg) ? "rounded-r-2xl" : ""}`}
+                                          className={`flex items-center justify-center w-8 h-8 transition-all text-gray-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-900/20 ${!canDevDelete(msg) ? "rounded-r-2xl" : ""}`}
                                           title="Reply">
                                           <Reply size={13} />
                                         </button>
                                         {canDevDelete(msg) && (
                                           <>
-                                            <div className="w-px h-5 bg-gray-700/60 shrink-0" />
+                                            <div className="w-px h-5 bg-gray-200 dark:bg-gray-700/60 shrink-0" />
                                             {msg.userId === userId && (
                                               <button onMouseDown={e => e.stopPropagation()} onClick={() => { setDevEditingId(msg.id); setDevEditText(msg.text || ""); }}
-                                                className="flex items-center justify-center w-8 h-8 text-gray-600 hover:text-emerald-400 hover:bg-emerald-900/15 transition-all" title="Edit message">
+                                                className="flex items-center justify-center w-8 h-8 text-gray-600 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-900/15 transition-all" title="Edit message">
                                                 <Pencil size={12} />
                                               </button>
                                             )}
                                             <button onMouseDown={e => e.stopPropagation()} onClick={() => setDevDeletingId(msg.id)}
-                                              className="flex items-center justify-center w-8 h-8 rounded-r-2xl text-gray-600 hover:text-red-400 hover:bg-red-900/15 transition-all" title="Delete">
+                                              className="flex items-center justify-center w-8 h-8 rounded-r-2xl text-gray-600 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-900/15 transition-all" title="Delete">
                                               <Trash2 size={12} />
                                             </button>
                                           </>
@@ -2152,8 +1952,8 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                 <span className="text-[9px] text-gray-600 mr-0.5">Seen</span>
                                 {others.slice(0, 6).map(r => (
                                   r.userPhoto
-                                    ? <img key={r.userId} src={r.userPhoto} alt={r.userName} title={`Seen by ${r.userName}`} className="w-[18px] h-[18px] rounded-full border-2 border-[#16201a] object-cover" />
-                                    : <div key={r.userId} title={`Seen by ${r.userName}`} className="w-[18px] h-[18px] rounded-full bg-gray-700 border-2 border-[#16201a] flex items-center justify-center text-[8px] text-gray-300 font-bold">{r.userName?.[0]?.toUpperCase() ?? "?"}</div>
+                                    ? <img key={r.userId} src={r.userPhoto} alt={r.userName} title={`Seen by ${r.userName}`} className="w-[18px] h-[18px] rounded-full border-2 border-gray-100 dark:border-gray-800 object-cover" />
+                                    : <div key={r.userId} title={`Seen by ${r.userName}`} className="w-[18px] h-[18px] rounded-full bg-gray-200 dark:bg-gray-700 border-2 border-gray-100 dark:border-gray-800 flex items-center justify-center text-[8px] text-gray-700 dark:text-gray-300 font-bold">{r.userName?.[0]?.toUpperCase() ?? "?"}</div>
                                 ))}
                                 {others.length > 6 && <span className="text-[9px] text-gray-600">+{others.length - 6}</span>}
                               </div>
@@ -2166,21 +1966,21 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
 
                     {/* @mention dropdown */}
                     {devMentionSuggestions.length > 0 && (
-                      <div className="mx-3 mb-1 bg-gray-900 border border-gray-700/60 rounded-xl overflow-hidden shadow-2xl shrink-0">
-                        <p className="text-[9px] text-gray-600 px-3 pt-2 pb-1.5 font-semibold uppercase tracking-wider sticky top-0 bg-gray-900 border-b border-gray-800/60">
+                      <div className="mx-3 mb-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700/60 rounded-xl overflow-hidden shadow-2xl shrink-0">
+                        <p className="text-[9px] text-gray-600 px-3 pt-2 pb-1.5 font-semibold uppercase tracking-wider sticky top-0 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800/60">
                           Mention a member
-                          <span className="ml-1.5 text-gray-700 normal-case font-normal tracking-normal">{devMentionSuggestions.length} member{devMentionSuggestions.length !== 1 ? "s" : ""}</span>
+                          <span className="ml-1.5 text-gray-400 dark:text-gray-700 normal-case font-normal tracking-normal">{devMentionSuggestions.length} member{devMentionSuggestions.length !== 1 ? "s" : ""}</span>
                         </p>
                         <div ref={devMentionListRef} className="max-h-44 overflow-y-auto overscroll-contain">
                           {devMentionSuggestions.map((m, idx) => (
                             <button key={m.email || m.id}
                               onMouseDown={e => { e.preventDefault(); e.stopPropagation(); insertDevMention(m); }}
                               onMouseEnter={() => setDevMentionHlIdx(idx)}
-                              className={`w-full flex items-center gap-2.5 px-3 py-2 transition-colors text-left ${idx === devMentionHlIdx ? "bg-emerald-600/20 border-l-2 border-emerald-500" : "hover:bg-gray-800"}`}
+                              className={`w-full flex items-center gap-2.5 px-3 py-2 transition-colors text-left ${idx === devMentionHlIdx ? "bg-emerald-600/20 border-l-2 border-emerald-500" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}
                             >
                               {m.photo ? <img src={m.photo} alt={m.name} className="w-6 h-6 rounded-full object-cover shrink-0" />
-                                : <div className="w-6 h-6 rounded-full bg-emerald-900/50 flex items-center justify-center text-emerald-400 text-[10px] font-bold shrink-0">{(m.name || m.firstName)?.[0]?.toUpperCase() ?? "?"}</div>}
-                              <span className={`text-xs font-medium ${idx === devMentionHlIdx ? "text-white" : "text-gray-100"}`}>{m.name || m.firstName}</span>
+                                : <div className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 text-[10px] font-bold shrink-0">{(m.name || m.firstName)?.[0]?.toUpperCase() ?? "?"}</div>}
+                              <span className={`text-xs font-medium ${idx === devMentionHlIdx ? "text-white" : "text-gray-900 dark:text-gray-100"}`}>{m.name || m.firstName}</span>
                               {m.roles?.[0] && <span className="text-[10px] text-gray-600 ml-auto shrink-0">{m.roles[0]}</span>}
                             </button>
                           ))}
@@ -2189,40 +1989,38 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                     )}
 
                     {/* Input area */}
-                    <div className="px-3 pb-3 pt-2 border-t border-gray-800/60 bg-gray-950 shrink-0">
+                    <div className="px-3 pb-3 pt-2 border-t border-gray-200 dark:border-gray-800/60 bg-white dark:bg-gray-900 shrink-0">
                       {devReplyingTo && (
-                        <div className="flex items-start gap-2 mb-2 px-2 py-1.5 bg-emerald-950/30 border border-emerald-800/30 rounded-xl">
+                        <div className="flex items-start gap-2 mb-2 px-2 py-1.5 bg-emerald-500/10 dark:bg-emerald-950/30 border border-emerald-800/30 rounded-xl">
                           <div className="flex-1 min-w-0">
-                            <span className="text-[10px] text-emerald-400 font-semibold block leading-tight">
+                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold block leading-tight">
                               ↩ Replying to {devReplyingTo.userId === userId ? "yourself" : devReplyingTo.userName}
                             </span>
                             <span className="text-[11px] text-gray-500 leading-snug line-clamp-1 break-words">
                               {devReplyingTo.text.length > 60 ? devReplyingTo.text.slice(0, 60) + "…" : devReplyingTo.text}
                             </span>
                           </div>
-                          <button onClick={() => setDevReplyingTo(null)} onMouseDown={e => e.stopPropagation()} className="shrink-0 p-0.5 text-gray-600 hover:text-gray-300 rounded transition-colors mt-0.5"><X size={12} /></button>
+                          <button onClick={() => setDevReplyingTo(null)} onMouseDown={e => e.stopPropagation()} className="shrink-0 p-0.5 text-gray-600 hover:text-gray-700 dark:hover:text-gray-300 rounded transition-colors mt-0.5"><X size={12} /></button>
                         </div>
                       )}
                       {devFileError && (
-                        <div className="flex items-center gap-2 mb-2 px-3 py-2 bg-red-950/70 border border-red-800/50 rounded-xl">
-                          <span className="text-[11px] text-red-400 flex-1 leading-snug">{devFileError}</span>
-                          <button onClick={() => setDevFileError(null)} className="text-red-600 hover:text-red-400 transition-colors shrink-0"><X size={11} /></button>
+                        <div className="flex items-center gap-2 mb-2 px-3 py-2 bg-red-50 dark:bg-red-950/70 border border-red-800/50 rounded-xl">
+                          <span className="text-[11px] text-red-600 dark:text-red-400 flex-1 leading-snug">{devFileError}</span>
+                          <button onClick={() => setDevFileError(null)} className="text-red-600 hover:text-red-600 dark:hover:text-red-400 transition-colors shrink-0"><X size={11} /></button>
                         </div>
                       )}
                       {devAttachedImage && (
                         <div className="relative mb-2 w-fit">
                           <img src={devAttachedImage} alt="preview" className="max-h-28 rounded-xl border border-emerald-500/30 object-cover" />
                           <button onClick={() => setDevAttachedImage(null)}
-                            className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-gray-800 border border-gray-600 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:bg-gray-700 transition-colors">
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-gray-100 dark:bg-gray-800 border border-gray-600 rounded-full flex items-center justify-center text-gray-700 dark:text-gray-300 hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
                             <X size={10} />
                           </button>
                         </div>
                       )}
-                      <div className="flex items-center gap-2 bg-gray-800/50 border border-gray-700/40 rounded-2xl px-3 py-2.5 focus-within:border-emerald-500/50 focus-within:ring-1 focus-within:ring-emerald-500/10 transition-all">
-                        {userPhoto ? <img src={userPhoto} alt={userName} className="w-8 h-8 rounded-full object-cover shrink-0" />
-                          : <div className="w-8 h-8 rounded-full bg-emerald-900/50 flex items-center justify-center text-emerald-300 text-xs font-bold shrink-0">{userName?.[0]?.toUpperCase() ?? "?"}</div>}
+                      <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 rounded-[22px] pl-1 pr-1.5 py-1">
                         <button onMouseDown={e => e.stopPropagation()} onClick={() => devFileInputRef.current?.click()}
-                          className="p-2.5 rounded-xl text-gray-600 hover:text-emerald-400 hover:bg-emerald-900/20 transition-all shrink-0" title="Attach image">
+                          className="p-2.5 rounded-xl text-gray-600 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-900/20 transition-all shrink-0" title="Attach image">
                           <Paperclip size={17} />
                         </button>
                         <input ref={devFileInputRef} type="file" accept="image/*" className="hidden" onChange={handleDevFileAttach} />
@@ -2231,19 +2029,19 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                           onFocus={() => setDevInputFocused(true)}
                           onBlur={() => setDevInputFocused(false)}
                           disabled={!userId || sending}
-                          className={`flex-1 bg-transparent text-sm text-gray-100 placeholder-gray-600 resize-none outline-none py-1.5 max-h-[120px] transition-[height] duration-200 ease-in-out disabled:opacity-40 leading-relaxed ${devInputFocused ? "overflow-y-auto" : "overflow-hidden"}`} />
+                          className={`flex-1 bg-transparent text-sm text-gray-900 dark:text-gray-100 placeholder-gray-600 resize-none outline-none py-1.5 max-h-[120px] transition-[height] duration-200 ease-in-out disabled:opacity-40 leading-relaxed ${devInputFocused ? "overflow-y-auto" : "overflow-hidden"}`} />
                         <div className="relative shrink-0 mb-0.5">
                           <button onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); setDevEmojiPickerOpen(p => !p); }}
                             className={`p-2.5 rounded-xl transition-all ${devEmojiPickerOpen ? "text-yellow-400 bg-yellow-900/20" : "text-gray-600 hover:text-yellow-400 hover:bg-yellow-900/10"}`}
                             title="Insert emoji"><Smile size={18} /></button>
                           {devEmojiPickerOpen && (
-                            <div className="absolute bottom-full right-0 mb-2 w-72 p-3 bg-gray-900 border border-gray-700/60 rounded-2xl shadow-2xl z-50"
+                            <div className="absolute bottom-full right-0 mb-2 w-72 p-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700/60 rounded-2xl shadow-2xl z-50"
                               onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                               <p className="text-[9px] text-gray-600 font-semibold uppercase tracking-wider mb-2 px-0.5">Emoji</p>
                               <div className="grid grid-cols-8 gap-1">
                                 {TEXT_EMOJIS.map(emoji => (
                                   <button key={emoji} onMouseDown={e => { e.preventDefault(); e.stopPropagation(); insertDevEmoji(emoji); }}
-                                    className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-700 text-xl transition-all hover:scale-125 active:scale-95">{emoji}</button>
+                                    className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 text-xl transition-all hover:scale-125 active:scale-95">{emoji}</button>
                                 ))}
                               </div>
                             </div>
@@ -2251,20 +2049,15 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                         </div>
                         <button onMouseDown={e => e.stopPropagation()} onClick={sendDevMessage}
                           disabled={(!devInput.trim() && !devAttachedImage) || sending || !userId}
-                          className="w-10 h-10 flex items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all shrink-0 hover:scale-105 active:scale-95">
+                          className="w-11 h-11 flex items-center justify-center rounded-full bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all shrink-0 hover:scale-105 active:scale-95">
                           <Send size={16} />
                         </button>
-                      </div>
-                      <div className="flex items-center justify-between mt-1.5 px-1">
-                        <span className="text-[9px] text-gray-700">
-                          <kbd className="font-mono">Enter</kbd> send · <kbd className="font-mono">Shift+Enter</kbd> newline · <kbd className="font-mono">@</kbd> mention
-                        </span>
-                        <span className="text-[9px] text-gray-700">{devActiveCh.emoji} {devActiveCh.name}</span>
                       </div>
                     </div>
                   </>
                 )}
 
+                {devSubView !== "chat" && (<div className="dark flex-1 min-h-0 flex flex-col bg-[#09090b]">
                 {/* ── Dev Mentions sub-view ── */}
                 {devSubView === "mentions" && (
                   <>
@@ -2538,164 +2331,18 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                     </div>
                   </>
                 )}
+                </div>)}
               </>
             )}
 
             {/* member name color driven by theme */}
-            {sidebarView === "chat" && (
+            {sidebarView === "chat" && inThread && (
               <>
-              {/* ── Team Chat Header — tap channel name to switch ── */}
-              <div className="relative shrink-0">
-                <div className="flex items-center gap-1 px-4 py-3 border-b border-gray-800/60">
-
-                  {/* LEFT: tappable channel name + chevron */}
-                  <button
-                    onClick={() => setChannelDropdownOpen(o => !o)}
-                    className="flex items-center gap-2.5 min-w-0 text-left group"
-                  >
-                    <span className="text-lg leading-none shrink-0">{activeCh.emoji}</span>
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-white leading-tight flex items-center gap-1.5 relative">
-                        {activeCh.name}
-                        {unreadDots.size > (unreadDots.has(activeChannel) ? 1 : 0) && (
-                          <div className="absolute -top-1 -right-3 w-2 h-2 bg-red-500 rounded-full border border-gray-900" />
-                        )}
-                        <svg
-                          width="14" height="14" viewBox="0 0 14 14" fill="none"
-                          className={`text-indigo-400 shrink-0 transition-transform duration-200 ${channelDropdownOpen ? "rotate-180" : ""}`}
-                        >
-                          <path d="M2 4.5L7 9.5L12 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
-                      </h3>
-                      <p className="text-[10px] text-gray-500 leading-tight truncate">{activeCh.desc}</p>
-                    </div>
-                  </button>
-
-
-
-                  {/* Spacer pushes controls to far right */}
-                  <div className="flex-1" />
-
-                  {/* RIGHT: Minimize + Close — desktop only (mobile top bar has them) */}
-                  <div className="hidden sm:flex items-center gap-0.5 shrink-0">
-                    <button onClick={closeWidget} title="Minimize" className="p-2 rounded-lg text-gray-600 hover:text-gray-200 hover:bg-gray-800/60 transition-all">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="2" y1="11" x2="12" y2="11" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
-                    </button>
-                    <button onClick={closeWidget} title="Close" className="p-2 rounded-lg text-gray-600 hover:text-red-400 hover:bg-red-900/20 transition-all">
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  {/* RIGHT: ⋮ mobile only */}
-                  <div className="relative sm:hidden shrink-0">
-                    <button
-                      onClick={() => setMobileMenuOpen(o => !o)}
-                      className={`p-1.5 rounded-lg transition-colors ${mobileMenuOpen ? "text-indigo-400 bg-indigo-900/30" : "text-gray-500 hover:text-gray-200 hover:bg-gray-800/60"}`}
-                    >
-                      <MoreVertical size={16} />
-                    </button>
-                    {mobileMenuOpen && (
-                      <div
-                        className="wf-menu-drop absolute right-0 top-full mt-1.5 z-50 flex flex-col gap-0.5 p-1.5 rounded-2xl"
-                        style={{
-                          background: "linear-gradient(145deg, #141420 0%, #1a1a2e 100%)",
-                          border: "1px solid rgba(99,102,241,0.2)",
-                          boxShadow: "0 8px 32px rgba(0,0,0,0.5), 0 0 0 0.5px rgba(99,102,241,0.1)",
-                          minWidth: "44px",
-                        }}
-                      >
-                        {[
-                          { view: "mentions" as SidebarView, icon: <AtSign size={15} />, badge: mentionMessages.length, label: "Mentions" },
-                          { view: "pinned"   as SidebarView, icon: <Pin size={15} />,    label: "Pinned" },
-                          { view: "images"   as SidebarView, icon: <ImageIcon size={15} />, label: "Images" },
-                          { view: "links"    as SidebarView, icon: <Link2 size={15} />,  label: "Links" },
-                          { view: "settings" as SidebarView, icon: <Settings size={15} />, label: "Settings" },
-                        ].map(({ view, icon, badge, label }) => (
-                          <button
-                            key={view}
-                            title={label}
-                            onClick={() => { setSidebarView(view); setMobileMenuOpen(false); }}
-                            className={`relative flex items-center justify-center w-9 h-9 rounded-xl transition-all ${
-                              sidebarView === view
-                                ? "bg-indigo-600/30 text-indigo-300 ring-1 ring-indigo-500/40"
-                                : "text-gray-500 hover:text-gray-200 hover:bg-gray-800/60"
-                            }`}
-                          >
-                            {icon}
-                            {badge > 0 && (
-                              <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-3.5 flex items-center justify-center rounded-full bg-indigo-500 text-white text-[8px] font-bold px-0.5">
-                                {badge}
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* ── Channel Dropdown ── */}
-                {channelDropdownOpen && (
-                  <>
-                    {/* Backdrop */}
-                    <div
-                      className="fixed inset-0 z-40"
-                      onClick={() => setChannelDropdownOpen(false)}
-                    />
-                    {/* Dropdown panel */}
-                    <div
-                      className="absolute left-0 right-0 top-full z-50 mx-2 mt-1 overflow-hidden rounded-2xl"
-                      style={{
-                        background: "linear-gradient(145deg, #141420 0%, #1a1a2e 100%)",
-                        border: "1px solid rgba(99,102,241,0.25)",
-                        boxShadow: "0 12px 40px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(99,102,241,0.1)",
-                      }}
-                    >
-                      <p className="text-[10px] text-gray-600 font-semibold uppercase tracking-wider px-4 pt-3 pb-2">
-                        Switch Channel
-                      </p>
-                      {CH.map(ch => {
-                        const isActive = activeChannel === ch.id;
-                        const hasDot = unreadDots.has(ch.id);
-                        return (
-                          <button
-                            key={ch.id}
-                            onClick={() => { switchChannel(ch.id); setChannelDropdownOpen(false); }}
-                            className={`w-full flex items-center gap-3 px-4 py-3 transition-all text-left ${
-                              isActive
-                                ? "bg-indigo-600/20 border-l-2 border-indigo-500"
-                                : "hover:bg-gray-800/60 border-l-2 border-transparent"
-                            }`}
-                          >
-                            <span className="text-xl leading-none shrink-0">{ch.emoji}</span>
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-sm font-semibold leading-tight ${isActive ? "text-indigo-300" : "text-gray-200"}`}>
-                                {ch.name}
-                              </p>
-                              <p className="text-[11px] text-gray-500 leading-tight truncate mt-0.5">{ch.desc}</p>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              {hasDot && !isActive && (
-                                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                              )}
-                              {isActive && (
-                                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="text-indigo-400">
-                                  <path d="M3 8L6.5 11.5L13 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                                </svg>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                      <div className="h-2" />
-                    </div>
-                  </>
-                )}
-              </div>
+              {renderThreadHeader()}
 
                 {/* Messages */}
                 <div
-                  className="flex-1 overflow-y-auto py-2"
+                  className="flex-1 overflow-y-auto py-2 bg-gray-100 dark:bg-gray-800"
                   style={{ overscrollBehavior: "contain", ...bgPatternStyle }}
                   onClick={() => setReactingMsgId(null)}
                 >
@@ -2703,10 +2350,10 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                     <div />
                   ) : messages.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                      <div className="w-14 h-14 rounded-2xl bg-gray-800/60 flex items-center justify-center mb-3 text-2xl">{activeCh.emoji}</div>
-                      <p className="text-sm font-semibold text-gray-300">{activeCh.name}</p>
+                      <div className="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-gray-800/60 flex items-center justify-center mb-3 text-2xl">{activeCh.emoji}</div>
+                      <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">{activeCh.name}</p>
                       <p className="text-xs text-gray-600 mt-1 max-w-[200px]">{activeCh.desc}</p>
-                      <p className="text-xs text-gray-700 mt-3">Be the first to say something 👋</p>
+                      <p className="text-xs text-gray-400 dark:text-gray-700 mt-3">Be the first to say something 👋</p>
                     </div>
                   ) : (
                     <div className="px-2">
@@ -2716,54 +2363,53 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                         return (
                           <React.Fragment key={msg.id}>
                             {showDate && (
-                              <div className="flex items-center gap-2 py-2 px-2">
-                                <div className="flex-1 h-px bg-gray-800/80" />
-                                <span className="text-[9px] text-gray-600 font-semibold uppercase tracking-wider">{dateLabel}</span>
-                                <div className="flex-1 h-px bg-gray-800/80" />
-                              </div>
-                            )}
+                              <div className="flex justify-center py-2">
+                                    <span className="px-3 py-1 rounded-full bg-white dark:bg-gray-900 text-[11px] font-extrabold text-gray-500 dark:text-gray-400">{dateLabel}</span>
+                                  </div>
+                                )}
 
                             <div
                               ref={el => { if (el) msgRefs.current.set(msg.id, el); else msgRefs.current.delete(msg.id); }}
                               {...getLongPressHandlers(msg, true)}
-                              className={`group relative flex items-start gap-3 px-3 py-2.5 rounded-xl transition-colors cursor-default select-none ${isGrouped ? "mt-0.5" : "mt-4"} ${highlightedMsgId === msg.id ? "msg-found" : ""} ${longPressTarget?.msg.id === msg.id ? "bg-gray-700/40 scale-[0.98]" : ""} ${msg.pinned ? "bg-pink-500/5 border border-pink-500/10 hover:bg-pink-500/8" : bubbleStyle !== "minimal" ? "hover:bg-gray-800/30" : ""}`}>
+                              className={`group relative flex items-start gap-2.5 px-1.5 rounded-2xl ${bubbles && isMine ? "flex-row-reverse" : ""} ${bubbles ? "py-0.5" : "py-2"} transition-colors cursor-default select-none ${isGrouped ? "mt-0.5" : "mt-3"} ${highlightedMsgId === msg.id ? "msg-found" : ""} ${longPressTarget?.msg.id === msg.id ? "bg-gray-200/60 dark:bg-gray-700/40 scale-[0.98]" : ""} ${msg.pinned ? "bg-pink-500/5 border border-pink-500/10 hover:bg-pink-500/8" : bubbleStyle === "flat" ? "hover:bg-black/[0.03] dark:hover:bg-gray-900/40" : ""}`}>
                               {msg.pinned && (
                                 <span className="absolute top-1.5 right-8 text-[9px] text-pink-400/60 select-none pointer-events-none">📌</span>
                               )}
                               {/* Avatar col */}
-                              <div className="w-10 shrink-0">
+                              <div className={`w-9 shrink-0 ${bubbles && isMine ? "hidden" : ""}`}>
                                 {!isGrouped ? (
                                   msg.userPhoto
-                                    ? <img src={msg.userPhoto} alt={msg.userName} className={`w-10 h-10 ${avatarCls} object-cover ring-1 ring-gray-700/60`} onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                                    : <div className={`w-10 h-10 ${avatarCls} bg-indigo-900/50 border border-indigo-800/40 flex items-center justify-center text-indigo-300 text-sm font-bold`}>{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>
+                                    ? <img src={msg.userPhoto} alt={msg.userName} className={`w-9 h-9 ${avatarCls} object-cover ring-1 ring-gray-700/60`} onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                                    : <div className={`w-9 h-9 ${avatarCls} bg-indigo-100 dark:bg-indigo-900/50 border border-indigo-800/40 flex items-center justify-center text-indigo-600 dark:text-indigo-300 text-sm font-bold`}>{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>
                                 ) : (
-                                  <span className="text-[9px] text-transparent group-hover:text-gray-700 transition-colors block text-right pt-1.5 leading-none select-none">
+                                  <span className="text-[9px] text-transparent group-hover:text-gray-400 dark:group-hover:text-gray-700 transition-colors block text-right pt-1.5 leading-none select-none">
                                     {new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                                   </span>
                                 )}
                               </div>
 
                               {/* Body */}
-                              <div className={`flex-1 min-w-0 ${msgBubbleCls(isMine)}`}>
+                              <div className={bodyCls(isMine)}>
                                 {!isGrouped && (
                                   <div className="flex items-baseline gap-2 mb-0.5">
-                                    <span className={`text-sm font-semibold leading-tight ${isMine ? theme.nameClass : "text-gray-100"}`}>
-                                      {msg.userName}
-                                      {isMine && <span className="ml-1.5 text-[10px] text-indigo-500/70 font-normal">you</span>}
+                                    <span className={`text-sm font-semibold leading-tight ${isMine ? theme.nameClass : "text-gray-900 dark:text-gray-100"}`}>
+                                      {bubbles && isMine ? "You" : msg.userName}
+                                      {isMine && !bubbles && <span className="ml-1.5 text-[10px] text-gray-500 font-normal">you</span>}
                                     </span>
                                     {fmtTime(msg.createdAt) !== null && <span className="text-xs text-gray-600 leading-tight">{fmtTime(msg.createdAt)}</span>}
                                   </div>
                                 )}
 
-                                {/* Reply quote */}
+                                <div className={deletingId === msg.id || editingId === msg.id ? "w-full" : bubbleCls(isMine, "bg-indigo-600")}>
+{/* Reply quote */}
                                 {msg.replyTo && (
-                                  <div className="mb-1.5 pl-2 border-l-2 border-indigo-500/50 bg-indigo-950/20 rounded-r-lg py-1 pr-2">
+                                  <div className="mb-1.5 pl-2 border-l-2 border-indigo-500/50 bg-indigo-500/10 dark:bg-indigo-950/20 rounded-r-lg py-1 pr-2">
                                     <div className="flex items-center gap-1 mb-0.5">
                                       {msg.replyTo.userPhoto
                                         ? <img src={msg.replyTo.userPhoto} alt="" className="w-3.5 h-3.5 rounded-full object-cover shrink-0" />
-                                        : <div className="w-3.5 h-3.5 rounded-full bg-indigo-900/50 flex items-center justify-center text-indigo-400 text-[7px] font-bold shrink-0">{msg.replyTo.userName?.[0]?.toUpperCase() ?? "?"}</div>
+                                        : <div className="w-3.5 h-3.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-[7px] font-bold shrink-0">{msg.replyTo.userName?.[0]?.toUpperCase() ?? "?"}</div>
                                       }
-                                      <span className="text-[10px] text-indigo-400 font-semibold leading-tight">
+                                      <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold leading-tight">
                                         ↩ {msg.replyTo.userId === userId ? "you" : msg.replyTo.userName}
                                       </span>
                                     </div>
@@ -2775,29 +2421,29 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
 
                                 {/* Delete confirm / edit mode / message text */}
                                 {deletingId === msg.id ? (
-                                  <div className="flex items-center gap-2 mt-1 bg-red-950/60 border border-red-900/40 rounded-xl px-3 py-2">
-                                    <span className="text-[11px] text-red-400 flex-1">Delete this message?</span>
+                                  <div className="flex items-center gap-2 mt-1 bg-red-50 dark:bg-red-950/60 border border-red-900/40 rounded-xl px-3 py-2">
+                                    <span className="text-[11px] text-red-600 dark:text-red-400 flex-1">Delete this message?</span>
                                     <button onClick={() => deleteMessage(msg.id)} className="text-[10px] px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-500 transition-colors">Delete</button>
-                                    <button onClick={() => setDeletingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-700 text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
+                                    <button onClick={() => setDeletingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
                                   </div>
                                 ) : editingId === msg.id ? (
                                   <div className="mt-1 flex flex-col gap-1.5">
                                     <textarea
                                       autoFocus
-                                      className="w-full bg-gray-800/80 border border-indigo-500/40 rounded-xl px-3 py-2 text-sm text-gray-100 resize-none focus:outline-none focus:border-indigo-400/70"
+                                      className="w-full bg-gray-100 dark:bg-gray-800/80 border border-indigo-500/40 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-gray-100 resize-none focus:outline-none focus:border-indigo-400/70"
                                       rows={2}
                                       value={editText}
                                       onChange={e => setEditText(e.target.value)}
                                       onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveEditMessage(); } if (e.key === "Escape") setEditingId(null); }}
                                     />
                                     <div className="flex gap-1.5 justify-end">
-                                      <button onClick={() => setEditingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-700 text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
+                                      <button onClick={() => setEditingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
                                       <button onClick={saveEditMessage} className="text-[10px] px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500 transition-colors flex items-center gap-1"><Check size={10} />Save</button>
                                     </div>
                                   </div>
                                 ) : (
                                   <>
-                                    <p className="text-sm text-gray-200 leading-relaxed break-words whitespace-pre-wrap">{renderText(msg.text)}{msg.editedAt && <span className="text-[9px] text-gray-500 ml-1.5">(edited)</span>}</p>
+                                    <p className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed break-words whitespace-pre-wrap">{renderText(msg.text)}{msg.editedAt && <span className="text-[9px] text-gray-500 ml-1.5">(edited)</span>}</p>
                                     {/* Link previews — one card per unique URL in the message */}
                                     {deletingId !== msg.id && (() => {
                                       const urls = [...new Set([...(msg.text.match(MSG_URL_RE) ?? [])])].slice(0, 2);
@@ -2807,12 +2453,13 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                       <img
                                         src={msg.imageUrl}
                                         alt="attachment"
-                                        className="mt-2 max-w-[220px] max-h-52 rounded-xl border border-gray-700/50 object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                                        className="mt-2 max-w-[220px] max-h-52 rounded-xl border border-gray-200 dark:border-gray-700/50 object-cover cursor-pointer hover:opacity-90 transition-opacity"
                                         onClick={() => window.open(msg.imageUrl, "_blank")}
                                       />
                                     )}
                                   </>
                                 )}
+                                </div>
 
                                 {/* Reaction pills */}
                                 {reactionEntries.length > 0 && (
@@ -2825,8 +2472,8 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                           onMouseDown={e => { e.preventDefault(); e.stopPropagation(); toggleReaction(msg, emoji); }}
                                           className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-xs transition-all ${
                                             iReacted
-                                              ? "bg-indigo-600/30 border border-indigo-500/50 text-indigo-300"
-                                              : "bg-gray-800/60 border border-gray-700/40 text-gray-400 hover:border-gray-600"
+                                              ? "bg-indigo-600/30 border border-indigo-500/50 text-indigo-600 dark:text-indigo-300"
+                                              : "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400"
                                           }`}
                                         >
                                           <span>{emoji}</span>
@@ -2847,7 +2494,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                       : "opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto group-hover:translate-y-0"
                                   }`}
                                 >
-                                  <div className="flex items-center bg-gray-900/95 backdrop-blur-sm border border-gray-700/50 rounded-2xl shadow-2xl overflow-visible">
+                                  <div className="flex items-center bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border border-gray-200 dark:border-gray-700/50 rounded-2xl shadow-2xl overflow-visible">
 
                                     {/* Emoji reaction */}
                                     <div className="relative">
@@ -2866,7 +2513,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                           {/* Invisible bridge fills the gap so mouse doesn't lose hover */}
                                           <div className="absolute bottom-full left-0 right-0 h-3 pointer-events-auto" />
                                           <div
-                                            className="absolute bottom-full mb-3 right-0 flex gap-0.5 p-1.5 bg-gray-900 border border-gray-700/70 rounded-2xl shadow-2xl z-50"
+                                            className="absolute bottom-full mb-3 right-0 flex gap-0.5 p-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700/70 rounded-2xl shadow-2xl z-50"
                                             onMouseDown={e => e.stopPropagation()}
                                             onClick={e => e.stopPropagation()}
                                           >
@@ -2875,7 +2522,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                               key={emoji}
                                               onMouseDown={e => { e.preventDefault(); e.stopPropagation(); toggleReaction(msg, emoji); }}
                                               onClick={e => e.stopPropagation()}
-                                              className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-700/80 text-lg transition-all hover:scale-125"
+                                              className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700/80 text-lg transition-all hover:scale-125"
                                             >
                                               {emoji}
                                             </button>
@@ -2885,7 +2532,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                       )}
                                     </div>
 
-                                    <div className="w-px h-5 bg-gray-700/60 shrink-0" />
+                                    <div className="w-px h-5 bg-gray-200 dark:bg-gray-700/60 shrink-0" />
 
                                     {/* 📌 Pin / Unpin */}
                                     <button
@@ -2905,7 +2552,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                     <button
                                       onMouseDown={e => e.stopPropagation()}
                                       onClick={() => { setReplyingTo({ id: msg.id, userId: msg.userId, userName: msg.userName, text: msg.text, userPhoto: msg.userPhoto, imageUrl: msg.imageUrl }); inputRef.current?.focus(); }}
-                                      className={`flex items-center justify-center w-8 h-8 transition-all text-gray-500 hover:text-indigo-400 hover:bg-indigo-900/20 ${!canDelete(msg) ? "rounded-r-2xl" : ""}`}
+                                      className={`flex items-center justify-center w-8 h-8 transition-all text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-900/20 ${!canDelete(msg) ? "rounded-r-2xl" : ""}`}
                                       title="Reply"
                                     >
                                       <Reply size={13} />
@@ -2914,12 +2561,12 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                     {/* 🗑 Delete / ✏️ Edit */}
                                     {canDelete(msg) && (
                                       <>
-                                        <div className="w-px h-5 bg-gray-700/60 shrink-0" />
+                                        <div className="w-px h-5 bg-gray-200 dark:bg-gray-700/60 shrink-0" />
                                         {msg.userId === userId && (
                                           <button
                                             onMouseDown={e => e.stopPropagation()}
                                             onClick={() => { setEditingId(msg.id); setEditText(msg.text || ""); }}
-                                            className="flex items-center justify-center w-8 h-8 text-gray-600 hover:text-indigo-400 hover:bg-indigo-900/15 transition-all"
+                                            className="flex items-center justify-center w-8 h-8 text-gray-600 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-900/15 transition-all"
                                             title="Edit message"
                                           >
                                             <Pencil size={12} />
@@ -2928,7 +2575,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                         <button
                                           onMouseDown={e => e.stopPropagation()}
                                           onClick={() => setDeletingId(msg.id)}
-                                          className="flex items-center justify-center w-8 h-8 rounded-r-2xl text-gray-600 hover:text-red-400 hover:bg-red-900/15 transition-all"
+                                          className="flex items-center justify-center w-8 h-8 rounded-r-2xl text-gray-600 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-900/15 transition-all"
                                           title="Delete"
                                         >
                                           <Trash2 size={12} />
@@ -2951,8 +2598,8 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                             <span className="text-[9px] text-gray-600 mr-0.5">Seen</span>
                             {others.slice(0, 6).map(r => (
                               r.userPhoto
-                                ? <img key={r.userId} src={r.userPhoto} alt={r.userName} title={`Seen by ${r.userName}`} className="w-[18px] h-[18px] rounded-full border-2 border-[#1a1f2e] object-cover" />
-                                : <div key={r.userId} title={`Seen by ${r.userName}`} className="w-[18px] h-[18px] rounded-full bg-gray-700 border-2 border-[#1a1f2e] flex items-center justify-center text-[8px] text-gray-300 font-bold">{r.userName?.[0]?.toUpperCase() ?? "?"}</div>
+                                ? <img key={r.userId} src={r.userPhoto} alt={r.userName} title={`Seen by ${r.userName}`} className="w-[18px] h-[18px] rounded-full border-2 border-gray-100 dark:border-gray-800 object-cover" />
+                                : <div key={r.userId} title={`Seen by ${r.userName}`} className="w-[18px] h-[18px] rounded-full bg-gray-200 dark:bg-gray-700 border-2 border-gray-100 dark:border-gray-800 flex items-center justify-center text-[8px] text-gray-700 dark:text-gray-300 font-bold">{r.userName?.[0]?.toUpperCase() ?? "?"}</div>
                             ))}
                             {others.length > 6 && <span className="text-[9px] text-gray-600">+{others.length - 6}</span>}
                           </div>
@@ -2965,10 +2612,10 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
 
                 {/* @mention dropdown */}
                 {mentionSuggestions.length > 0 && (
-                  <div className="mx-3 mb-1 bg-gray-900 border border-gray-700/60 rounded-xl overflow-hidden shadow-2xl shrink-0">
-                    <p className="text-[9px] text-gray-600 px-3 pt-2 pb-1.5 font-semibold uppercase tracking-wider sticky top-0 bg-gray-900 border-b border-gray-800/60">
+                  <div className="mx-3 mb-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700/60 rounded-xl overflow-hidden shadow-2xl shrink-0">
+                    <p className="text-[9px] text-gray-600 px-3 pt-2 pb-1.5 font-semibold uppercase tracking-wider sticky top-0 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800/60">
                       Mention a member
-                      <span className="ml-1.5 text-gray-700 normal-case font-normal tracking-normal">
+                      <span className="ml-1.5 text-gray-400 dark:text-gray-700 normal-case font-normal tracking-normal">
                         {mentionSuggestions.length} member{mentionSuggestions.length !== 1 ? "s" : ""}
                       </span>
                     </p>
@@ -2979,14 +2626,14 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                           onMouseDown={e => { e.preventDefault(); e.stopPropagation(); insertMention(m); }}
                           onMouseEnter={() => setMentionHlIdx(idx)}
                           className={`w-full flex items-center gap-2.5 px-3 py-2 transition-colors text-left ${
-                            idx === mentionHlIdx ? "bg-indigo-600/20 border-l-2 border-indigo-500" : "hover:bg-gray-800"
+                            idx === mentionHlIdx ? "bg-indigo-600/20 border-l-2 border-indigo-500" : "hover:bg-gray-100 dark:hover:bg-gray-800"
                           }`}
                         >
                           {m.photo
                             ? <img src={m.photo} alt={m.name} className="w-6 h-6 rounded-full object-cover shrink-0" />
-                            : <div className="w-6 h-6 rounded-full bg-indigo-900/50 flex items-center justify-center text-indigo-400 text-[10px] font-bold shrink-0">{(m.name || m.firstName)?.[0]?.toUpperCase() ?? "?"}</div>
+                            : <div className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-[10px] font-bold shrink-0">{(m.name || m.firstName)?.[0]?.toUpperCase() ?? "?"}</div>
                           }
-                          <span className={`text-xs font-medium ${idx === mentionHlIdx ? "text-white" : "text-gray-100"}`}>{m.name || m.firstName}</span>
+                          <span className={`text-xs font-medium ${idx === mentionHlIdx ? "text-white" : "text-gray-900 dark:text-gray-100"}`}>{m.name || m.firstName}</span>
                           {m.roles?.[0] && <span className="text-[10px] text-gray-600 ml-auto shrink-0">{m.roles[0]}</span>}
                         </button>
                       ))}
@@ -2995,18 +2642,18 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                 )}
 
                 {/* Input area */}
-                <div className="px-3 pb-3 pt-2 border-t border-gray-800/60 bg-gray-950 shrink-0">
+                <div className="px-3 pb-3 pt-2 border-t border-gray-200 dark:border-gray-800/60 bg-white dark:bg-gray-900 shrink-0">
                   {replyingTo && (
-                    <div className="flex items-start gap-2 mb-2 px-2 py-1.5 bg-indigo-950/30 border border-indigo-800/30 rounded-xl">
+                    <div className="flex items-start gap-2 mb-2 px-2 py-1.5 bg-indigo-500/10 dark:bg-indigo-950/30 border border-indigo-800/30 rounded-xl">
                       <div className="flex-1 min-w-0">
-                        <span className="text-[10px] text-indigo-400 font-semibold block leading-tight">
+                        <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold block leading-tight">
                           ↩ Replying to {replyingTo.userId === userId ? "yourself" : replyingTo.userName}
                         </span>
                         <span className="text-[11px] text-gray-500 leading-snug line-clamp-1 break-words">
                           {replyingTo.text.length > 60 ? replyingTo.text.slice(0, 60) + "…" : replyingTo.text}
                         </span>
                       </div>
-                      <button onClick={() => setReplyingTo(null)} onMouseDown={e => e.stopPropagation()} className="shrink-0 p-0.5 text-gray-600 hover:text-gray-300 rounded transition-colors mt-0.5">
+                      <button onClick={() => setReplyingTo(null)} onMouseDown={e => e.stopPropagation()} className="shrink-0 p-0.5 text-gray-600 hover:text-gray-700 dark:hover:text-gray-300 rounded transition-colors mt-0.5">
                         <X size={12} />
                       </button>
                     </div>
@@ -3014,9 +2661,9 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
 
                   {/* ── File-size error banner ── */}
                   {fileError && (
-                    <div className="flex items-center gap-2 mb-2 px-3 py-2 bg-red-950/70 border border-red-800/50 rounded-xl">
-                      <span className="text-[11px] text-red-400 flex-1 leading-snug">{fileError}</span>
-                      <button onClick={() => setFileError(null)} className="text-red-600 hover:text-red-400 transition-colors shrink-0"><X size={11} /></button>
+                    <div className="flex items-center gap-2 mb-2 px-3 py-2 bg-red-50 dark:bg-red-950/70 border border-red-800/50 rounded-xl">
+                      <span className="text-[11px] text-red-600 dark:text-red-400 flex-1 leading-snug">{fileError}</span>
+                      <button onClick={() => setFileError(null)} className="text-red-600 hover:text-red-600 dark:hover:text-red-400 transition-colors shrink-0"><X size={11} /></button>
                     </div>
                   )}
 
@@ -3026,25 +2673,19 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                       <img src={attachedImage} alt="preview" className="max-h-28 rounded-xl border border-indigo-500/30 object-cover" />
                       <button
                         onClick={() => setAttachedImage(null)}
-                        className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-gray-800 border border-gray-600 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-gray-100 dark:bg-gray-800 border border-gray-600 rounded-full flex items-center justify-center text-gray-700 dark:text-gray-300 hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                       ><X size={10} /></button>
                     </div>
                   )}
 
                   {/* Toolbar row */}
-                  <div className="flex items-center gap-2 bg-gray-800/50 border border-gray-700/40 rounded-2xl px-3 py-2.5 focus-within:border-indigo-500/50 focus-within:ring-1 focus-within:ring-indigo-500/10 transition-all">
-
-                    {/* Left: user avatar */}
-                    {userPhoto
-                      ? <img src={userPhoto} alt={userName} className="w-8 h-8 rounded-full object-cover shrink-0" />
-                      : <div className="w-8 h-8 rounded-full bg-indigo-900/50 flex items-center justify-center text-indigo-300 text-xs font-bold shrink-0">{userName?.[0]?.toUpperCase() ?? "?"}</div>
-                    }
+                  <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 rounded-[22px] pl-1 pr-1.5 py-1">
 
                     {/* Attachment button */}
                     <button
                       onMouseDown={e => e.stopPropagation()}
                       onClick={() => fileInputRef.current?.click()}
-                      className="p-2.5 rounded-xl text-gray-600 hover:text-indigo-400 hover:bg-indigo-900/20 transition-all shrink-0"
+                      className="p-2.5 rounded-xl text-gray-600 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-900/20 transition-all shrink-0"
                       title="Attach image"
                     ><Paperclip size={17} /></button>
                     <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileAttach} />
@@ -3062,7 +2703,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                       disabled={!userId || sending}
                       onFocus={() => setInputFocused(true)}
                       onBlur={() => setInputFocused(false)}
-                      className={`flex-1 bg-transparent text-sm text-gray-100 placeholder-gray-600 resize-none outline-none py-1.5 max-h-[120px] transition-[height] duration-200 ease-in-out disabled:opacity-40 leading-relaxed ${inputFocused ? "overflow-y-auto" : "overflow-hidden"}`}
+                      className={`flex-1 bg-transparent text-sm text-gray-900 dark:text-gray-100 placeholder-gray-600 resize-none outline-none py-1.5 max-h-[120px] transition-[height] duration-200 ease-in-out disabled:opacity-40 leading-relaxed ${inputFocused ? "overflow-y-auto" : "overflow-hidden"}`}
                     />
 
                     {/* Emoji picker trigger */}
@@ -3079,7 +2720,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                       {/* Emoji grid popup */}
                       {emojiPickerOpen && (
                         <div
-                          className="absolute bottom-full right-0 mb-2 w-72 p-3 bg-gray-900 border border-gray-700/60 rounded-2xl shadow-2xl z-50"
+                          className="absolute bottom-full right-0 mb-2 w-72 p-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700/60 rounded-2xl shadow-2xl z-50"
                           onMouseDown={e => e.stopPropagation()}
                           onClick={e => e.stopPropagation()}
                         >
@@ -3089,7 +2730,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                               <button
                                 key={emoji}
                                 onMouseDown={e => { e.preventDefault(); e.stopPropagation(); insertEmoji(emoji); }}
-                                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-700 text-xl transition-all hover:scale-125 active:scale-95"
+                                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 text-xl transition-all hover:scale-125 active:scale-95"
                               >{emoji}</button>
                             ))}
                           </div>
@@ -3102,20 +2743,15 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                       onMouseDown={e => e.stopPropagation()}
                       onClick={sendMessage}
                       disabled={(!input.trim() && !attachedImage) || sending || !userId}
-                      className="w-10 h-10 flex items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all shrink-0 hover:scale-105 active:scale-95"
+                      className="w-11 h-11 flex items-center justify-center rounded-full bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all shrink-0 hover:scale-105 active:scale-95"
                     ><Send size={16} /></button>
                   </div>
 
-                  <div className="flex items-center justify-between mt-1.5 px-1">
-                    <span className="text-[9px] text-gray-700">
-                      <kbd className="font-mono">Enter</kbd> send · <kbd className="font-mono">Shift+Enter</kbd> newline · <kbd className="font-mono">@</kbd> mention
-                    </span>
-                    <span className="text-[9px] text-gray-700">{activeCh.emoji} {activeCh.name}</span>
-                  </div>
                 </div>
               </>
             )}
 
+            {sidebarView !== "chat" && sidebarView !== "dev" && (<div className="dark flex-1 min-h-0 flex flex-col bg-[#09090b]">
             {/* ══════════ MENTIONS VIEW ══════════ */}
             {sidebarView === "mentions" && (
               <>
@@ -3144,7 +2780,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                       {mentionMessages.map(msg => (
                         <button
                           key={msg.id}
-                          onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setMobileSearchOpen(false); setSearchQuery(""); }}
+                          onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
                           className="w-full flex items-start gap-3 px-4 py-3 hover:bg-gray-800/40 transition-colors text-left border-b border-gray-800/30 last:border-0"
                         >
                           {msg.userPhoto
@@ -3171,7 +2807,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
               <>
                 {/* Header */}
                 <div className="flex items-center px-3 py-2.5 border-b border-gray-800/60 shrink-0">
-                  <BackBtn onBack={() => { setMobileSearchOpen(false); setSidebarView("chat"); setSearchQuery(""); }} />
+                  <BackBtn onBack={() => { setSidebarView("chat"); setSearchQuery(""); }} />
                   <Search size={14} className="text-indigo-400 shrink-0" />
                   <h3 className="text-sm font-bold text-white ml-1.5">Search</h3>
                   <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gray-800 text-gray-500 ml-2">{activeCh.emoji} {activeCh.name}</span>
@@ -3184,7 +2820,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                 </div>
 
                 {/* Desktop-only search input (mobile uses the top nav bar input) */}
-                <div className="hidden sm:flex items-center gap-2 mx-3 my-2.5 px-3 py-2.5 bg-gray-800/50 border border-gray-700/50 rounded-xl focus-within:border-indigo-500/50 transition-colors shrink-0">
+                <div className="flex items-center gap-2 mx-3 my-2.5 px-3 py-2.5 bg-gray-800/50 border border-gray-700/50 rounded-xl focus-within:border-indigo-500/50 transition-colors shrink-0">
                   <Search size={13} className="text-gray-500 shrink-0" />
                   <input
                     ref={searchInputRef}
@@ -3224,7 +2860,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                         return (
                           <button
                             key={msg.id}
-                            onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setMobileSearchOpen(false); setSearchQuery(""); }}
+                            onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
                             className="w-full flex items-start gap-3 px-4 py-3 hover:bg-gray-800/40 transition-colors text-left border-b border-gray-800/30 last:border-0"
                           >
                             {msg.userPhoto
@@ -3279,7 +2915,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                       {pinnedMessages.map(msg => (
                         <button
                           key={msg.id}
-                          onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setMobileSearchOpen(false); setSearchQuery(""); }}
+                          onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
                           className="w-full flex items-start gap-3 px-4 py-3 hover:bg-gray-800/40 transition-colors text-left border-b border-gray-800/30 last:border-0"
                         >
                           <Pin size={11} className="text-amber-400 mt-0.5 shrink-0" />
@@ -3327,7 +2963,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                       {imageMessages.map(msg => (
                         <button
                           key={msg.id}
-                          onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setMobileSearchOpen(false); setSearchQuery(""); }}
+                          onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
                           title={`${msg.userName} • ${timeAgo(msg.createdAt)}`}
                           className="relative group/img aspect-square rounded-xl overflow-hidden border border-gray-700/40 hover:border-sky-500/50 transition-all"
                         >
@@ -3414,7 +3050,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                             </div>
                             {/* Click to jump to message */}
                             <button
-                              onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setMobileSearchOpen(false); setSearchQuery(""); }}
+                              onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
                               className="w-full px-3 pt-1 pb-2.5 text-left"
                             >
                               <p className="text-[10px] text-gray-600 hover:text-gray-400 line-clamp-2 break-words transition-colors pl-8">{msg.text}</p>
@@ -3536,7 +3172,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                 </div>
               </>
             )}
-
+            </div>)}
           </div>{/* end main content */}
         </div>
       )}
@@ -3585,26 +3221,25 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
             />
             {/* Sheet */}
             <div
-              className="fixed bottom-0 left-0 right-0 z-[401] rounded-t-3xl overflow-hidden"
+              className="fixed bottom-0 left-0 right-0 z-[401] rounded-t-3xl overflow-hidden bg-white dark:bg-gray-900"
               style={{
-                background: "linear-gradient(180deg, #111115 0%, #0d0d10 100%)",
                 boxShadow: "0 -8px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06)",
                 animation: "slideUpSheet 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards",
               }}
             >
               {/* Drag handle */}
               <div className="flex justify-center pt-3 pb-1">
-                <div className="w-10 h-1 rounded-full bg-gray-700" />
+                <div className="w-10 h-1 rounded-full bg-gray-200 dark:bg-gray-700" />
               </div>
 
               {/* Message preview */}
-              <div className="px-5 py-3 border-b border-gray-800/60">
+              <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-800/60">
                 <div className="flex items-center gap-2.5 mb-1">
                   {msg.userPhoto
                     ? <img src={msg.userPhoto} alt={msg.userName} className="w-6 h-6 rounded-full object-cover ring-1 ring-gray-700" />
                     : <div className={`w-6 h-6 rounded-full bg-${accent}-900/60 flex items-center justify-center text-${accent}-300 text-[10px] font-bold`}>{msg.userName?.[0]?.toUpperCase()}</div>
                   }
-                  <span className="text-xs font-semibold text-gray-300">{msg.userName}</span>
+                  <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{msg.userName}</span>
                   {isMine && <span className="text-[9px] text-gray-600 font-medium">you</span>}
                 </div>
                 <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed pl-8">
@@ -3613,14 +3248,14 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
               </div>
 
               {/* Quick emoji reactions */}
-              <div className="flex items-center justify-around px-4 py-3 border-b border-gray-800/40">
+              <div className="flex items-center justify-around px-4 py-3 border-b border-gray-200 dark:border-gray-800/40">
                 {REACTION_EMOJIS.map(emoji => {
                   const hasReacted = msg.reactions?.[emoji]?.includes(userId ?? "");
                   return (
                     <button
                       key={emoji}
                       onClick={() => doReaction(emoji)}
-                      className={`flex flex-col items-center gap-0.5 p-2 rounded-2xl transition-all active:scale-90 ${hasReacted ? `bg-${accent}-900/40 ring-1 ring-${accent}-500/50` : "hover:bg-gray-800/60"}`}
+                      className={`flex flex-col items-center gap-0.5 p-2 rounded-2xl transition-all active:scale-90 ${hasReacted ? `bg-${accent}-900/40 ring-1 ring-${accent}-500/50` : "hover:bg-gray-100 dark:hover:bg-gray-800/60"}`}
                     >
                       <span className="text-2xl leading-none">{emoji}</span>
                       {msg.reactions?.[emoji]?.length ? (
@@ -3635,24 +3270,24 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
               <div className="px-4 py-2 space-y-1 pb-safe-bottom" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
                 {/* Reply */}
                 <button onClick={doReply}
-                  className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-gray-800/60 active:bg-gray-700/60 transition-all text-left">
+                  className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800/60 active:bg-gray-200 dark:active:bg-gray-700/60 transition-all text-left">
                   <div className="w-9 h-9 rounded-xl bg-indigo-900/40 flex items-center justify-center shrink-0">
-                    <Reply size={17} className="text-indigo-400" />
+                    <Reply size={17} className="text-indigo-600 dark:text-indigo-400" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-gray-100">Reply</p>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Reply</p>
                     <p className="text-[10px] text-gray-600">Quote and respond to this message</p>
                   </div>
                 </button>
 
                 {/* Pin / Unpin */}
                 <button onClick={doPin}
-                  className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-gray-800/60 active:bg-gray-700/60 transition-all text-left">
+                  className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800/60 active:bg-gray-200 dark:active:bg-gray-700/60 transition-all text-left">
                   <div className="w-9 h-9 rounded-xl bg-amber-900/30 flex items-center justify-center shrink-0">
                     {isPinned ? <PinOff size={17} className="text-amber-400" /> : <Pin size={17} className="text-amber-400" />}
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-gray-100">{isPinned ? "Unpin" : "Pin Message"}</p>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{isPinned ? "Unpin" : "Pin Message"}</p>
                     <p className="text-[10px] text-gray-600">{isPinned ? "Remove from pinned messages" : "Keep this message at the top"}</p>
                   </div>
                 </button>
@@ -3660,12 +3295,12 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                 {/* Edit — own messages only */}
                 {isMine && msg.text && (
                   <button onClick={doEdit}
-                    className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-gray-800/60 active:bg-gray-700/60 transition-all text-left">
+                    className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800/60 active:bg-gray-200 dark:active:bg-gray-700/60 transition-all text-left">
                     <div className="w-9 h-9 rounded-xl bg-sky-900/30 flex items-center justify-center shrink-0">
                       <Pencil size={17} className="text-sky-400" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-gray-100">Edit Message</p>
+                      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Edit Message</p>
                       <p className="text-[10px] text-gray-600">Fix typos or update your message</p>
                     </div>
                   </button>
@@ -3676,10 +3311,10 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                   <button onClick={doDelete}
                     className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-red-900/20 active:bg-red-900/30 transition-all text-left">
                     <div className="w-9 h-9 rounded-xl bg-red-900/30 flex items-center justify-center shrink-0">
-                      <Trash2 size={17} className="text-red-400" />
+                      <Trash2 size={17} className="text-red-600 dark:text-red-400" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-red-300">Delete Message</p>
+                      <p className="text-sm font-semibold text-red-600 dark:text-red-300">Delete Message</p>
                       <p className="text-[10px] text-gray-600">Permanently remove this message</p>
                     </div>
                   </button>
@@ -3687,9 +3322,9 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
 
                 {/* Cancel */}
                 <button onClick={dismiss}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-gray-800/40 hover:bg-gray-700/40 active:bg-gray-600/40 transition-all mt-2">
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-gray-100 dark:bg-gray-800/40 hover:bg-gray-200/60 dark:hover:bg-gray-700/40 active:bg-gray-600/40 transition-all mt-2">
                   <X size={15} className="text-gray-500" />
-                  <span className="text-sm font-semibold text-gray-400">Cancel</span>
+                  <span className="text-sm font-semibold text-gray-600 dark:text-gray-400">Cancel</span>
                 </button>
               </div>
             </div>
