@@ -241,7 +241,6 @@ function LinkPreview({ url }: { url: string }) {
   );
 }
 
-
 // ── Component ─────────────────────────────────────────────────────────────────
 export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "member", allMembers,
   widgetId = "main", customChannels, externalOpen, onClose, onUnreadChange,
@@ -289,13 +288,11 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   const [settled,       setSettled]       = useState(() => loadCache(CH[0]?.id ?? "").length > 0);
   const [input,         setInput]         = useState("");
   const [sending,       setSending]       = useState(false);
-  const [deletingId,    setDeletingId]    = useState<string | null>(null);
   const [replyingTo,    setReplyingTo]    = useState<ReplyTo | null>(null);
   const [mentionQuery,    setMentionQuery]    = useState<string | null>(null);
   const [mentionStart,    setMentionStart]    = useState(0);
   const [mentionHlIdx,    setMentionHlIdx]    = useState(0);
   const [unreadDots,    setUnreadDots]    = useState<Set<string>>(new Set());
-  const [reactingMsgId,   setReactingMsgId]   = useState<string | null>(null);
   const [searchQuery,     setSearchQuery]     = useState("");
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
   const [attachedImage,   setAttachedImage]   = useState<string | null>(null);
@@ -323,8 +320,6 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   const [devMentionQuery,     setDevMentionQuery]     = useState<string | null>(null);
   const [devMentionStart,     setDevMentionStart]     = useState(0);
   const [devMentionHlIdx,     setDevMentionHlIdx]     = useState(0);
-  const [devReactingMsgId,    setDevReactingMsgId]    = useState<string | null>(null);
-  const [devDeletingId,       setDevDeletingId]       = useState<string | null>(null);
   // ── Notification state ────────────────────────────────────────────────────
   const [devUnreadDots, setDevUnreadDots] = useState<Set<string>>(new Set());
   const [muteNotifs,    setMuteNotifs]    = useState<boolean>(() => {
@@ -350,6 +345,15 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   const [devInputFocused,        setDevInputFocused]        = useState(false);
   // ── Mobile long-press context menu ───────────────────────────────────────────
   const [longPressTarget, setLongPressTarget] = useState<{ msg: ChatMessage; isTeam: boolean } | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Every newly opened (or closed) menu starts on the action list
+  useEffect(() => {
+    setConfirmingDelete(false);
+    if (!longPressTarget) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setLongPressTarget(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [longPressTarget]);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressMoved = useRef(false);
 
@@ -420,8 +424,11 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       if (longPressTimer.current) clearTimeout(longPressTimer.current);
     },
     onContextMenu: (e: React.MouseEvent) => {
-      // Prevent native context menu on long-press (mobile WebKit)
+      // Right-click on desktop, long-press on mobile: our menu instead of the browser's.
+      // Links and the edit box keep the browser menu.
+      if ((e.target as HTMLElement).closest("a, textarea")) return;
       e.preventDefault();
+      setLongPressTarget({ msg, isTeam });
     },
   });
   const devMentionListRef= useRef<HTMLDivElement>(null);
@@ -773,7 +780,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     setDevMessages([]);
     setDevSettled(false);
     setDevSubView("chat");
-    setDevDeletingId(null); setDevReplyingTo(null); setDevMentionQuery(null); setDevReactingMsgId(null);
+    setDevReplyingTo(null); setDevMentionQuery(null);
     // Clear unread dot for the channel we just switched to
     setDevUnreadDots(prev => { const n = new Set(prev); n.delete(id); return n; });
     try { localStorage.setItem(`wf_${widgetId}_dev_read_${id}`, String(Date.now())); } catch {}
@@ -856,7 +863,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       if (newR[emoji].length === 0) delete newR[emoji];
       return { ...m, reactions: newR };
     }));
-    setDevReactingMsgId(null);
+   
     try {
       await fetch("/api/chat/reaction", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -866,7 +873,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   };
 
   const deleteDevMessage = async (msgId: string) => {
-    setDevDeletingId(null);
+   
     let backup: ChatMessage | undefined;
     setDevMessages(prev => { backup = prev.find(m => m.id === msgId); return prev.filter(m => m.id !== msgId); });
     try {
@@ -1012,7 +1019,8 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       setOpen(false);
       setClosing(false);
       setInThread(false);
-      setReactingMsgId(null);
+      setLongPressTarget(null);
+     
       closeWidgetTimer.current = null;
       onClose?.();
     }, 320);
@@ -1141,7 +1149,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
 
   // ── Delete message ────────────────────────────────────────────────────────
   const deleteMessage = useCallback(async (msgId: string) => {
-    setDeletingId(null);
+   
     let backup: ChatMessage | undefined;
     setMessages(prev => { backup = prev.find(m => m.id === msgId); return prev.filter(m => m.id !== msgId); });
     try {
@@ -1231,7 +1239,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       if (newReactions[emoji].length === 0) delete newReactions[emoji];
       return { ...m, reactions: newReactions };
     }));
-    setReactingMsgId(null);
+   
     try {
       await fetch("/api/chat/reaction", {
         method: "POST",
@@ -1339,7 +1347,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     setActiveChannel(id);
     const cached = loadCache(id);
     setMessages(cached); setSettled(cached.length > 0);
-    setDeletingId(null); setReplyingTo(null); setMentionQuery(null); setReactingMsgId(null);
+    setReplyingTo(null); setMentionQuery(null);
     // clear unread dot for the channel we're now viewing and record read timestamp immediately
     const nowTs = Date.now();
     lastReadRef.current[id] = Math.max(lastReadRef.current[id] ?? 0, nowTs);
@@ -1347,7 +1355,6 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     setUnreadDots(prev => { const n = new Set(prev); n.delete(id); return n; });
   };
 
-  const canDelete = (msg: ChatMessage) => isAdmin || msg.userId === userId;
   const activeCh    = CH.find(c => c.id === activeChannel) ?? CH[0];
   const devActiveCh = DEV_CHANNELS.find(c => c.id === devActiveChannel) ?? DEV_CHANNELS[0];
   const theme     = THEMES.find(t => t.id === chatTheme) ?? THEMES[0];
@@ -1484,7 +1491,6 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   [messages]);
 
   // ── Dev derived values ────────────────────────────────────────────────────
-  const canDevDelete = (msg: ChatMessage) => isAdmin || msg.userId === userId;
   const devMentionSuggestions = devMentionQuery !== null
     ? effectiveMembers.filter(m => (m.name || m.firstName || "").toLowerCase().includes(devMentionQuery ?? ""))
     : [];
@@ -1685,10 +1691,6 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           animation: msgPulseFindDev 1.8s ease forwards;
           border-radius: 12px;
         }
-        @keyframes slideUpSheet {
-          from { transform: translateY(100%); opacity: 0.6; }
-          to   { transform: translateY(0);    opacity: 1;   }
-        }
         @keyframes wf-menu-drop {
           from { opacity: 0; transform: translateY(-6px) scale(0.96); }
           to   { opacity: 1; transform: translateY(0)   scale(1); }
@@ -1763,8 +1765,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                     {renderThreadHeader()}
 
                     {/* Messages */}
-                    <div className="flex-1 overflow-y-auto py-2 bg-gray-100 dark:bg-gray-800" style={{ overscrollBehavior: "contain", ...bgPatternStyle }}
-                      onClick={() => setDevReactingMsgId(null)}>
+                    <div className="flex-1 overflow-y-auto py-2 bg-gray-100 dark:bg-gray-800" style={{ overscrollBehavior: "contain", ...bgPatternStyle }}>
                       {!devSettled && devMessages.length === 0 ? (
                         <div />
                       ) : devMessages.length === 0 ? (
@@ -1813,7 +1814,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                         {fmtTime(msg.createdAt) !== null && <span className="text-xs text-gray-600 leading-tight">{fmtTime(msg.createdAt)}</span>}
                                       </div>
                                     )}
-                                    <div className={devDeletingId === msg.id || devEditingId === msg.id ? "w-full" : bubbleCls(isMine, "bg-emerald-600")}>
+                                    <div className={devEditingId === msg.id ? "w-[270px] max-w-full" : bubbleCls(isMine, "bg-emerald-600")}>
 {msg.replyTo && (
                                       <div className="mb-1.5 pl-2 border-l-2 border-emerald-500/50 bg-emerald-500/10 dark:bg-emerald-950/20 rounded-r-lg py-1 pr-2">
                                         <div className="flex items-center gap-1 mb-0.5">
@@ -1830,31 +1831,25 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                         </span>
                                       </div>
                                     )}
-                                    {devDeletingId === msg.id ? (
-                                      <div className="flex items-center gap-2 mt-1 bg-red-50 dark:bg-red-950/60 border border-red-900/40 rounded-xl px-3 py-2">
-                                        <span className="text-[11px] text-red-600 dark:text-red-400 flex-1">Delete this message?</span>
-                                        <button onClick={() => deleteDevMessage(msg.id)} className="text-[10px] px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-500 transition-colors">Delete</button>
-                                        <button onClick={() => setDevDeletingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
-                                      </div>
-                                    ) : devEditingId === msg.id ? (
+                                    {devEditingId === msg.id ? (
                                       <div className="mt-1 flex flex-col gap-1.5">
                                         <textarea
                                           autoFocus
-                                          className="w-full bg-gray-100 dark:bg-gray-800/80 border border-emerald-500/40 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-gray-100 resize-none focus:outline-none focus:border-emerald-400/70"
+                                          className="w-full rounded-[18px] px-3 py-2.5 text-[13.5px] bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 border-2 border-emerald-600 resize-none focus:outline-none"
                                           rows={2}
                                           value={devEditText}
                                           onChange={e => setDevEditText(e.target.value)}
                                           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveEditDevMessage(); } if (e.key === "Escape") setDevEditingId(null); }}
                                         />
                                         <div className="flex gap-1.5 justify-end">
-                                          <button onClick={() => setDevEditingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
-                                          <button onClick={saveEditDevMessage} className="text-[10px] px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-500 transition-colors flex items-center gap-1"><Check size={10} />Save</button>
+                                          <button onClick={() => setDevEditingId(null)} className="min-h-[34px] px-4 rounded-xl text-[12.5px] font-extrabold bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200">Cancel</button>
+                                          <button onClick={saveEditDevMessage} className="min-h-[34px] px-4 rounded-xl text-[12.5px] font-extrabold bg-emerald-600 text-white flex items-center gap-1"><Check size={10} />Save</button>
                                         </div>
                                       </div>
                                     ) : (
                                       <>
                                         <p className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed break-words whitespace-pre-wrap">{renderText(msg.text)}{msg.editedAt && <span className="text-[9px] text-gray-500 ml-1.5">(edited)</span>}</p>
-                                        {devDeletingId !== msg.id && (() => {
+                                        {(() => {
                                           const urls = [...new Set([...(msg.text?.match(MSG_URL_RE) ?? [])])].slice(0, 2);
                                           return urls.map(url => <LinkPreview key={url} url={url} />);
                                         })()}
@@ -1884,61 +1879,15 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                       </div>
                                     )}
                                   </div>
-                                  {/* Floating action pill toolbar */}
-                                  {devDeletingId !== msg.id && (
-                                    <div className={`absolute right-1 -top-5 z-20 translate-y-1 transition-all duration-150 ${devReactingMsgId === msg.id ? "opacity-100 pointer-events-auto translate-y-0" : "opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto group-hover:translate-y-0"}`}>
-                                      <div className="flex items-center bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border border-gray-200 dark:border-gray-700/50 rounded-2xl shadow-2xl overflow-visible">
-                                        <div className="relative">
-                                          <button onMouseDown={e => e.stopPropagation()}
-                                            onClick={e => { e.stopPropagation(); setDevReactingMsgId(prev => prev === msg.id ? null : msg.id); }}
-                                            className={`flex items-center justify-center w-9 h-8 text-base rounded-l-2xl transition-all ${Object.keys(msg.reactions ?? {}).length > 0 ? "text-yellow-400 bg-yellow-900/10 hover:bg-yellow-900/25" : "text-gray-500 hover:text-yellow-400 hover:bg-yellow-900/15"}`}
-                                          >😊</button>
-                                          {devReactingMsgId === msg.id && (
-                                            <>
-                                              <div className="absolute bottom-full left-0 right-0 h-3 pointer-events-auto" />
-                                              <div className="absolute bottom-full mb-3 right-0 flex gap-0.5 p-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700/70 rounded-2xl shadow-2xl z-50"
-                                                onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
-                                                {REACTION_EMOJIS.map(emoji => (
-                                                  <button key={emoji}
-                                                    onMouseDown={e => { e.preventDefault(); e.stopPropagation(); toggleDevReaction(msg, emoji); }}
-                                                    onClick={e => e.stopPropagation()}
-                                                    className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700/80 text-lg transition-all hover:scale-125"
-                                                  >{emoji}</button>
-                                                ))}
-                                              </div>
-                                            </>
-                                          )}
-                                        </div>
-                                        <div className="w-px h-5 bg-gray-200 dark:bg-gray-700/60 shrink-0" />
-                                        <button onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleDevPin(msg); }}
-                                          className={`flex items-center justify-center w-8 h-8 transition-all ${msg.pinned ? "text-amber-400 hover:bg-amber-900/20" : "text-gray-500 hover:text-amber-400 hover:bg-amber-900/15"}`}
-                                          title={msg.pinned ? "Unpin" : "Pin message"}>
-                                          {msg.pinned ? <PinOff size={13} /> : <Pin size={13} />}
-                                        </button>
-                                        <button onMouseDown={e => e.stopPropagation()}
-                                          onClick={() => { setDevReplyingTo({ id: msg.id, userId: msg.userId, userName: msg.userName, text: msg.text, userPhoto: msg.userPhoto, imageUrl: msg.imageUrl }); devInputRef.current?.focus(); }}
-                                          className={`flex items-center justify-center w-8 h-8 transition-all text-gray-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-900/20 ${!canDevDelete(msg) ? "rounded-r-2xl" : ""}`}
-                                          title="Reply">
-                                          <Reply size={13} />
-                                        </button>
-                                        {canDevDelete(msg) && (
-                                          <>
-                                            <div className="w-px h-5 bg-gray-200 dark:bg-gray-700/60 shrink-0" />
-                                            {msg.userId === userId && (
-                                              <button onMouseDown={e => e.stopPropagation()} onClick={() => { setDevEditingId(msg.id); setDevEditText(msg.text || ""); }}
-                                                className="flex items-center justify-center w-8 h-8 text-gray-600 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-900/15 transition-all" title="Edit message">
-                                                <Pencil size={12} />
-                                              </button>
-                                            )}
-                                            <button onMouseDown={e => e.stopPropagation()} onClick={() => setDevDeletingId(msg.id)}
-                                              className="flex items-center justify-center w-8 h-8 rounded-r-2xl text-gray-600 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-900/15 transition-all" title="Delete">
-                                              <Trash2 size={12} />
-                                            </button>
-                                          </>
-                                        )}
-                                      </div>
-                                    </div>
-                                  )}
+                                  {/* Desktop: hover button (right-click works too). Phones: long press. */}
+                                  <button
+                                    type="button"
+                                    aria-label="Message actions"
+                                    onClick={e => { e.stopPropagation(); setLongPressTarget({ msg, isTeam: false }); }}
+                                    className="hidden sm:flex self-center shrink-0 w-7 h-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                                  >
+                                    <MoreVertical size={15} />
+                                  </button>
                                 </div>
                               </React.Fragment>
                             );
@@ -2344,7 +2293,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                 <div
                   className="flex-1 overflow-y-auto py-2 bg-gray-100 dark:bg-gray-800"
                   style={{ overscrollBehavior: "contain", ...bgPatternStyle }}
-                  onClick={() => setReactingMsgId(null)}
+                 
                 >
                   {!settled && messages.length === 0 ? (
                     <div />
@@ -2400,7 +2349,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                   </div>
                                 )}
 
-                                <div className={deletingId === msg.id || editingId === msg.id ? "w-full" : bubbleCls(isMine, "bg-indigo-600")}>
+                                <div className={editingId === msg.id ? "w-[270px] max-w-full" : bubbleCls(isMine, "bg-indigo-600")}>
 {/* Reply quote */}
                                 {msg.replyTo && (
                                   <div className="mb-1.5 pl-2 border-l-2 border-indigo-500/50 bg-indigo-500/10 dark:bg-indigo-950/20 rounded-r-lg py-1 pr-2">
@@ -2420,32 +2369,26 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                 )}
 
                                 {/* Delete confirm / edit mode / message text */}
-                                {deletingId === msg.id ? (
-                                  <div className="flex items-center gap-2 mt-1 bg-red-50 dark:bg-red-950/60 border border-red-900/40 rounded-xl px-3 py-2">
-                                    <span className="text-[11px] text-red-600 dark:text-red-400 flex-1">Delete this message?</span>
-                                    <button onClick={() => deleteMessage(msg.id)} className="text-[10px] px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-500 transition-colors">Delete</button>
-                                    <button onClick={() => setDeletingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
-                                  </div>
-                                ) : editingId === msg.id ? (
+                                {editingId === msg.id ? (
                                   <div className="mt-1 flex flex-col gap-1.5">
                                     <textarea
                                       autoFocus
-                                      className="w-full bg-gray-100 dark:bg-gray-800/80 border border-indigo-500/40 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-gray-100 resize-none focus:outline-none focus:border-indigo-400/70"
+                                      className="w-full rounded-[18px] px-3 py-2.5 text-[13.5px] bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 border-2 border-indigo-600 resize-none focus:outline-none"
                                       rows={2}
                                       value={editText}
                                       onChange={e => setEditText(e.target.value)}
                                       onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveEditMessage(); } if (e.key === "Escape") setEditingId(null); }}
                                     />
                                     <div className="flex gap-1.5 justify-end">
-                                      <button onClick={() => setEditingId(null)} className="text-[10px] px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-600 transition-colors">Cancel</button>
-                                      <button onClick={saveEditMessage} className="text-[10px] px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-500 transition-colors flex items-center gap-1"><Check size={10} />Save</button>
+                                      <button onClick={() => setEditingId(null)} className="min-h-[34px] px-4 rounded-xl text-[12.5px] font-extrabold bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200">Cancel</button>
+                                      <button onClick={saveEditMessage} className="min-h-[34px] px-4 rounded-xl text-[12.5px] font-extrabold bg-indigo-600 text-white flex items-center gap-1"><Check size={10} />Save</button>
                                     </div>
                                   </div>
                                 ) : (
                                   <>
                                     <p className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed break-words whitespace-pre-wrap">{renderText(msg.text)}{msg.editedAt && <span className="text-[9px] text-gray-500 ml-1.5">(edited)</span>}</p>
                                     {/* Link previews — one card per unique URL in the message */}
-                                    {deletingId !== msg.id && (() => {
+                                    {(() => {
                                       const urls = [...new Set([...(msg.text.match(MSG_URL_RE) ?? [])])].slice(0, 2);
                                       return urls.map(url => <LinkPreview key={url} url={url} />);
                                     })()}
@@ -2485,106 +2428,15 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                                 )}
                               </div>
 
-                              {/* ── Floating action pill toolbar (appears on hover) ── */}
-                              {deletingId !== msg.id && (
-                                <div
-                                  className={`absolute right-1 -top-5 z-20 translate-y-1 transition-all duration-150 ${
-                                    reactingMsgId === msg.id
-                                      ? "opacity-100 pointer-events-auto translate-y-0"          // keep visible while picker is open
-                                      : "opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto group-hover:translate-y-0"
-                                  }`}
-                                >
-                                  <div className="flex items-center bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border border-gray-200 dark:border-gray-700/50 rounded-2xl shadow-2xl overflow-visible">
-
-                                    {/* Emoji reaction */}
-                                    <div className="relative">
-                                      <button
-                                        onMouseDown={e => e.stopPropagation()}
-                                        onClick={(e) => { e.stopPropagation(); setReactingMsgId(prev => prev === msg.id ? null : msg.id); }}
-                                        className={`flex items-center justify-center w-9 h-8 text-base rounded-l-2xl transition-all ${
-                                          Object.keys(msg.reactions ?? {}).length > 0
-                                            ? "text-yellow-400 bg-yellow-900/10 hover:bg-yellow-900/25"
-                                            : "text-gray-500 hover:text-yellow-400 hover:bg-yellow-900/15"
-                                        }`}
-                                      >😊</button>
-                                      {/* Floating emoji picker — pops ABOVE the pill */}
-                                      {reactingMsgId === msg.id && (
-                                        <>
-                                          {/* Invisible bridge fills the gap so mouse doesn't lose hover */}
-                                          <div className="absolute bottom-full left-0 right-0 h-3 pointer-events-auto" />
-                                          <div
-                                            className="absolute bottom-full mb-3 right-0 flex gap-0.5 p-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700/70 rounded-2xl shadow-2xl z-50"
-                                            onMouseDown={e => e.stopPropagation()}
-                                            onClick={e => e.stopPropagation()}
-                                          >
-                                          {REACTION_EMOJIS.map(emoji => (
-                                            <button
-                                              key={emoji}
-                                              onMouseDown={e => { e.preventDefault(); e.stopPropagation(); toggleReaction(msg, emoji); }}
-                                              onClick={e => e.stopPropagation()}
-                                              className="w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700/80 text-lg transition-all hover:scale-125"
-                                            >
-                                              {emoji}
-                                            </button>
-                                          ))}
-                                          </div>
-                                        </>
-                                      )}
-                                    </div>
-
-                                    <div className="w-px h-5 bg-gray-200 dark:bg-gray-700/60 shrink-0" />
-
-                                    {/* 📌 Pin / Unpin */}
-                                    <button
-                                      onMouseDown={e => e.stopPropagation()}
-                                      onClick={(e) => { e.stopPropagation(); togglePin(msg); }}
-                                      className={`flex items-center justify-center w-8 h-8 transition-all ${
-                                        msg.pinned
-                                          ? "text-amber-400 hover:bg-amber-900/20"
-                                          : "text-gray-500 hover:text-amber-400 hover:bg-amber-900/15"
-                                      }`}
-                                      title={msg.pinned ? "Unpin" : "Pin message"}
-                                    >
-                                      {msg.pinned ? <PinOff size={13} /> : <Pin size={13} />}
-                                    </button>
-
-                                    {/* ↩ Reply */}
-                                    <button
-                                      onMouseDown={e => e.stopPropagation()}
-                                      onClick={() => { setReplyingTo({ id: msg.id, userId: msg.userId, userName: msg.userName, text: msg.text, userPhoto: msg.userPhoto, imageUrl: msg.imageUrl }); inputRef.current?.focus(); }}
-                                      className={`flex items-center justify-center w-8 h-8 transition-all text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-900/20 ${!canDelete(msg) ? "rounded-r-2xl" : ""}`}
-                                      title="Reply"
-                                    >
-                                      <Reply size={13} />
-                                    </button>
-
-                                    {/* 🗑 Delete / ✏️ Edit */}
-                                    {canDelete(msg) && (
-                                      <>
-                                        <div className="w-px h-5 bg-gray-200 dark:bg-gray-700/60 shrink-0" />
-                                        {msg.userId === userId && (
-                                          <button
-                                            onMouseDown={e => e.stopPropagation()}
-                                            onClick={() => { setEditingId(msg.id); setEditText(msg.text || ""); }}
-                                            className="flex items-center justify-center w-8 h-8 text-gray-600 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-900/15 transition-all"
-                                            title="Edit message"
-                                          >
-                                            <Pencil size={12} />
-                                          </button>
-                                        )}
-                                        <button
-                                          onMouseDown={e => e.stopPropagation()}
-                                          onClick={() => setDeletingId(msg.id)}
-                                          className="flex items-center justify-center w-8 h-8 rounded-r-2xl text-gray-600 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-900/15 transition-all"
-                                          title="Delete"
-                                        >
-                                          <Trash2 size={12} />
-                                        </button>
-                                      </>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
+                              {/* Desktop: hover button (right-click works too). Phones: long press. */}
+                              <button
+                                type="button"
+                                aria-label="Message actions"
+                                onClick={e => { e.stopPropagation(); setLongPressTarget({ msg, isTeam: true }); }}
+                                className="hidden sm:flex self-center shrink-0 w-7 h-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                              >
+                                <MoreVertical size={15} />
+                              </button>
                             </div>
                           </React.Fragment>
                         );
@@ -3177,12 +3029,10 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
         </div>
       )}
 
-      {/* ── Mobile Long-Press Bottom Sheet ─────────────────────────────────── */}
+      {/* ── Message actions: reactions, the message, then what you can do ──── */}
       {longPressTarget && (() => {
         const { msg, isTeam } = longPressTarget;
-        const accent  = isTeam ? "indigo" : "emerald";
         const isMine  = msg.userId === userId;
-        const isPinned = msg.pinned;
         const dismiss = () => setLongPressTarget(null);
 
         const doReaction = (emoji: string) => {
@@ -3207,128 +3057,71 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           dismiss();
         };
         const doDelete = () => {
-          if (isTeam) setDeletingId(msg.id);
-          else        setDevDeletingId(msg.id);
+          if (isTeam) deleteMessage(msg.id);
+          else        deleteDevMessage(msg.id);
           dismiss();
         };
 
+        const row = "w-full flex items-center gap-3 min-h-[46px] px-4 text-[13.5px] font-extrabold hover:bg-gray-100 dark:hover:bg-gray-800";
+        const card = "rounded-[20px] overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-2xl";
+
         return (
-          <>
-            {/* Backdrop */}
+          <div
+            className="fixed inset-0 sm:left-auto sm:w-[520px] sm:top-14 sm:bottom-auto sm:h-[min(600px,calc(100dvh-52px))] z-[400] flex flex-col p-4 overflow-y-auto bg-black/65 backdrop-blur-[2px] sm:rounded-b-[22px]"
+            onClick={dismiss}
+          >
             <div
-              className="fixed inset-0 z-[400] bg-black/60 backdrop-blur-[2px]"
-              onClick={dismiss}
-            />
-            {/* Sheet */}
-            <div
-              className="fixed bottom-0 left-0 right-0 z-[401] rounded-t-3xl overflow-hidden bg-white dark:bg-gray-900"
-              style={{
-                boxShadow: "0 -8px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06)",
-                animation: "slideUpSheet 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards",
-              }}
+              role="dialog"
+              aria-label="Message actions"
+              className={`my-auto w-full flex flex-col gap-2.5 ${isMine ? "items-end" : "items-start"}`}
             >
-              {/* Drag handle */}
-              <div className="flex justify-center pt-3 pb-1">
-                <div className="w-10 h-1 rounded-full bg-gray-200 dark:bg-gray-700" />
-              </div>
-
-              {/* Message preview */}
-              <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-800/60">
-                <div className="flex items-center gap-2.5 mb-1">
-                  {msg.userPhoto
-                    ? <img src={msg.userPhoto} alt={msg.userName} className="w-6 h-6 rounded-full object-cover ring-1 ring-gray-700" />
-                    : <div className={`w-6 h-6 rounded-full bg-${accent}-900/60 flex items-center justify-center text-${accent}-300 text-[10px] font-bold`}>{msg.userName?.[0]?.toUpperCase()}</div>
-                  }
-                  <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{msg.userName}</span>
-                  {isMine && <span className="text-[9px] text-gray-600 font-medium">you</span>}
+              {!confirmingDelete && (
+                <div onClick={e => e.stopPropagation()} className="flex gap-1 p-1.5 rounded-full bg-white dark:bg-gray-900 shadow-2xl">
+                  {REACTION_EMOJIS.map(emoji => {
+                    const hasReacted = msg.reactions?.[emoji]?.includes(userId ?? "");
+                    return (
+                      <button
+                        key={emoji}
+                        aria-label={`React ${emoji}`}
+                        aria-pressed={!!hasReacted}
+                        onClick={() => doReaction(emoji)}
+                        className={`w-11 h-11 rounded-full text-[22px] transition-transform active:scale-90 ${hasReacted ? (isTeam ? "bg-indigo-500/25" : "bg-emerald-500/25") : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}
+                      >
+                        {emoji}
+                      </button>
+                    );
+                  })}
                 </div>
-                <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed pl-8">
-                  {msg.imageUrl ? "📎 Image attachment" : (msg.text || "")}
-                </p>
+              )}
+
+              <div onClick={e => e.stopPropagation()}
+                className={`max-w-[82%] rounded-[20px] px-3.5 py-2.5 text-[13.5px] leading-relaxed break-words whitespace-pre-wrap ${isMine ? `${isTeam ? "bg-indigo-600" : "bg-emerald-600"} text-white` : "bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"}`}>
+                {!isMine && <p className="text-[11.5px] font-extrabold opacity-70">{msg.userName}</p>}
+                {msg.text && <p className="line-clamp-6">{msg.text}</p>}
+                {msg.imageUrl && <img src={msg.imageUrl} alt="attachment" className="mt-1.5 max-h-32 rounded-xl object-cover" />}
               </div>
 
-              {/* Quick emoji reactions */}
-              <div className="flex items-center justify-around px-4 py-3 border-b border-gray-200 dark:border-gray-800/40">
-                {REACTION_EMOJIS.map(emoji => {
-                  const hasReacted = msg.reactions?.[emoji]?.includes(userId ?? "");
-                  return (
-                    <button
-                      key={emoji}
-                      onClick={() => doReaction(emoji)}
-                      className={`flex flex-col items-center gap-0.5 p-2 rounded-2xl transition-all active:scale-90 ${hasReacted ? `bg-${accent}-900/40 ring-1 ring-${accent}-500/50` : "hover:bg-gray-100 dark:hover:bg-gray-800/60"}`}
-                    >
-                      <span className="text-2xl leading-none">{emoji}</span>
-                      {msg.reactions?.[emoji]?.length ? (
-                        <span className="text-[9px] text-gray-500 font-semibold">{msg.reactions[emoji].length}</span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Action buttons */}
-              <div className="px-4 py-2 space-y-1 pb-safe-bottom" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
-                {/* Reply */}
-                <button onClick={doReply}
-                  className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800/60 active:bg-gray-200 dark:active:bg-gray-700/60 transition-all text-left">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-900/40 flex items-center justify-center shrink-0">
-                    <Reply size={17} className="text-indigo-600 dark:text-indigo-400" />
+              {confirmingDelete ? (
+                <div onClick={e => e.stopPropagation()} className={`${card} w-full p-4 text-center`}>
+                  <h4 className="text-[17px] font-extrabold text-gray-900 dark:text-white">Delete this message?</h4>
+                  <p className="mt-1.5 mb-3.5 text-[13px] text-gray-500 dark:text-gray-400">It will be removed for everyone.</p>
+                  <div className="flex gap-2">
+                    <button onClick={() => setConfirmingDelete(false)} className="flex-1 min-h-[46px] rounded-[15px] text-sm font-extrabold bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200">Cancel</button>
+                    <button onClick={doDelete} className="flex-1 min-h-[46px] rounded-[15px] text-sm font-extrabold bg-red-600 hover:bg-red-700 text-white">Delete</button>
                   </div>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Reply</p>
-                    <p className="text-[10px] text-gray-600">Quote and respond to this message</p>
-                  </div>
-                </button>
-
-                {/* Pin / Unpin */}
-                <button onClick={doPin}
-                  className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800/60 active:bg-gray-200 dark:active:bg-gray-700/60 transition-all text-left">
-                  <div className="w-9 h-9 rounded-xl bg-amber-900/30 flex items-center justify-center shrink-0">
-                    {isPinned ? <PinOff size={17} className="text-amber-400" /> : <Pin size={17} className="text-amber-400" />}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{isPinned ? "Unpin" : "Pin Message"}</p>
-                    <p className="text-[10px] text-gray-600">{isPinned ? "Remove from pinned messages" : "Keep this message at the top"}</p>
-                  </div>
-                </button>
-
-                {/* Edit — own messages only */}
-                {isMine && msg.text && (
-                  <button onClick={doEdit}
-                    className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800/60 active:bg-gray-200 dark:active:bg-gray-700/60 transition-all text-left">
-                    <div className="w-9 h-9 rounded-xl bg-sky-900/30 flex items-center justify-center shrink-0">
-                      <Pencil size={17} className="text-sky-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Edit Message</p>
-                      <p className="text-[10px] text-gray-600">Fix typos or update your message</p>
-                    </div>
-                  </button>
-                )}
-
-                {/* Delete */}
-                {(isMine || isAdmin) && (
-                  <button onClick={doDelete}
-                    className="w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-red-900/20 active:bg-red-900/30 transition-all text-left">
-                    <div className="w-9 h-9 rounded-xl bg-red-900/30 flex items-center justify-center shrink-0">
-                      <Trash2 size={17} className="text-red-600 dark:text-red-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-red-600 dark:text-red-300">Delete Message</p>
-                      <p className="text-[10px] text-gray-600">Permanently remove this message</p>
-                    </div>
-                  </button>
-                )}
-
-                {/* Cancel */}
-                <button onClick={dismiss}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-gray-100 dark:bg-gray-800/40 hover:bg-gray-200/60 dark:hover:bg-gray-700/40 active:bg-gray-600/40 transition-all mt-2">
-                  <X size={15} className="text-gray-500" />
-                  <span className="text-sm font-semibold text-gray-600 dark:text-gray-400">Cancel</span>
-                </button>
-              </div>
+                </div>
+              ) : (
+                <div onClick={e => e.stopPropagation()} className={`${card} w-[210px] divide-y divide-gray-200 dark:divide-gray-700 text-gray-900 dark:text-gray-100`}>
+                  <button onClick={doReply} className={row}><Reply size={17} />Reply</button>
+                  <button onClick={doPin} className={row}>{msg.pinned ? <PinOff size={17} /> : <Pin size={17} />}{msg.pinned ? "Unpin" : "Pin"}</button>
+                  {isMine && <button onClick={doEdit} className={row}><Pencil size={17} />Edit</button>}
+                  {(isMine || isAdmin) && (
+                    <button onClick={() => setConfirmingDelete(true)} className={`${row} text-red-600 dark:text-red-400`}><Trash2 size={17} />Delete</button>
+                  )}
+                </div>
+              )}
             </div>
-          </>
+          </div>
         );
       })()}
 
