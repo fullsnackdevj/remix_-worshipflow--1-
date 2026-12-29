@@ -733,12 +733,7 @@ export default function AdminDashboard({
     const coverageIssues = upcomingEvents.filter(e => isServiceEvent(e) && !e.worshipLeader).length;
     const recentSongs = [...songs].filter(s => s.created_at)
         .sort((a, b) => { try { return new Date(b.created_at!).getTime() - new Date(a.created_at!).getTime(); } catch { return 0; } })
-        .slice(0, 4);
-    const roleGroups = useMemo(() => {
-        const g: Record<string, number> = {};
-        members.forEach(m => { const r = m.roles?.[0] || "Member"; g[r] = (g[r] ?? 0) + 1; });
-        return Object.entries(g).sort((a, b) => b[1] - a[1]);
-    }, [members]);
+        .slice(0, 3);
 
     const myMember = useMemo(() => members.find(m => m.email?.toLowerCase().trim() === userEmail?.toLowerCase().trim()), [members, userEmail]);
     const myMemberId = myMember?.id ?? null;
@@ -1010,7 +1005,7 @@ export default function AdminDashboard({
                     const merged = [...windowEvents, ...(bdayItems as any[])]
                         .sort((a, b) => a.date.localeCompare(b.date));
 
-                    const first5 = merged.slice(0, 5);
+                    const first5 = merged.slice(0, 3);
                     const overflow = merged.length - first5.length;
 
                     return (
@@ -1078,70 +1073,26 @@ export default function AdminDashboard({
                     </div>
                 </Tile>
 
-                {/* Team by Role */}
-                <Tile>
-                    <CardHeader title="Team by Role" action="All members" onAction={() => onNavigate("members")} />
-                    <div className="flex-1 overflow-y-auto scrollbar-hide px-5 py-5 space-y-4">
-                        {roleGroups.length === 0 ? (
-                            <p className="text-sm text-gray-500 dark:text-gray-400">No members yet</p>
-                        ) : roleGroups.slice(0, 5).map(([role, count]) => (
-                            <div key={role}>
-                                <div className="flex justify-between items-center mb-2">
-                                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300 truncate tracking-tight">{role}</span>
-                                    <span className="text-sm font-black text-gray-900 dark:text-white shrink-0 ml-2 tabular-nums">{count}</span>
-                                </div>
-                                <div className="h-1.5 bg-gray-100 dark:bg-gray-700/80 rounded-full overflow-hidden">
-                                    <div className="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-500"
-                                        style={{ width: members.length > 0 ? `${Math.round(count / members.length * 100)}%` : "0%" }} />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                    <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-700/60">
-                        <p className={`text-xs ${MUTED}`}>{members.length} total team members</p>
-                    </div>
-                </Tile>
-
-                {/* What's New */}
-                <Tile>
-                    <CardHeader title={latestBroadcast?.title ?? "What's New in WorshipFlow"} action="Manage" onAction={() => onNavigate("admin")} />
-                    <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5">
-                        {loadingExtra ? (
-                            <div className="animate-pulse space-y-3 pt-1">
-                                <div className="h-3 w-24 bg-gray-200 dark:bg-gray-700 rounded" />
-                                <div className="h-3 w-full bg-gray-200 dark:bg-gray-700 rounded" />
-                                <div className="h-3 w-5/6 bg-gray-200 dark:bg-gray-700 rounded" />
-                                <div className="space-y-2 pt-2">
-                                    {[1,2,3].map(i => (
-                                        <div key={i} className="flex items-start gap-2">
-                                            <div className="w-2 h-2 rounded-full bg-gray-200 dark:bg-gray-700 mt-1.5 shrink-0" />
-                                            <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded flex-1" />
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        ) : latestBroadcast ? (
-                            <>
-                                {latestBroadcast.createdAt && (
-                                    <span className="text-sm text-gray-500 dark:text-gray-400 font-medium block mb-2">Updated {formatBroadcastDate(latestBroadcast.createdAt)}</span>
-                                )}
-                                <p className={`text-sm mb-3 ${MUTED}`}>{latestBroadcast.message}</p>
-                                <ul className="space-y-2.5">
-                                    {(latestBroadcast.bulletPoints ?? []).filter(Boolean).map((h: string, i: number) => (
-                                        <li key={i} className="flex items-start gap-2.5 text-sm text-gray-700 dark:text-gray-200">
-                                            <span className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 shrink-0" />
-                                            {h}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </>
-                        ) : (
-                            <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-sm py-2">
-                                <Megaphone size={16} className="opacity-40" /> No announcements yet
-                            </div>
-                        )}
-                    </div>
-                </Tile>
+                {/* What's New — only when there is an announcement */}
+                {latestBroadcast && (
+                    <Tile className="md:col-span-2">
+                        <CardHeader title={latestBroadcast.title ?? "What's New in WorshipFlow"} action="Manage" onAction={() => onNavigate("admin")} />
+                        <div className="px-5 py-5">
+                            {latestBroadcast.createdAt && (
+                                <span className={`text-xs block mb-2 ${MUTED}`}>Updated {formatBroadcastDate(latestBroadcast.createdAt)}</span>
+                            )}
+                            <p className={`text-sm mb-3 ${MUTED}`}>{latestBroadcast.message}</p>
+                            <ul className="space-y-2.5">
+                                {(latestBroadcast.bulletPoints ?? []).filter(Boolean).map((h: string, i: number) => (
+                                    <li key={i} className="flex items-start gap-2.5 text-sm text-gray-700 dark:text-gray-200">
+                                        <span className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 shrink-0" />
+                                        {h}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </Tile>
+                )}
 
 
             </div>
