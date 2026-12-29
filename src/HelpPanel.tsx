@@ -335,42 +335,6 @@ const ARTICLES: Article[] = [
     ),
   },
 
-  // 9. Preaching
-  {
-    id: "preaching",
-    icon: <Mic2 size={16} />,
-    title: "Writing & Submitting Sermons",
-    summary: "Draft sermons, search Bible verses, and request slide designs.",
-    content: (
-      <div className="space-y-3 text-sm leading-relaxed">
-        <Sh>Creating a sermon draft</Sh>
-        <div className="space-y-1.5">
-          <Step n={1}>Go to <B>Preaching</B> in the sidebar</Step>
-          <Step n={2}>Click <B>+ New Sermon</B> in the left sidebar panel</Step>
-          <Step n={3}>Give it a title and start writing — your draft auto-saves as you type</Step>
-        </div>
-        <Tip>Your drafts are completely private — no one else on the team can see them until you submit.</Tip>
-        <Sh>Searching Bible verses</Sh>
-        <div className="space-y-1.5">
-          <Step n={1}>While writing, tap the <B>Bible Search</B> button</Step>
-          <Step n={2}>Type a verse reference (e.g. "John 3:16") or a keyword</Step>
-          <Step n={3}>Choose a translation (NIV, ESV, Tagalog, and more)</Step>
-          <Step n={4}>Tap the verse to insert it directly into your sermon</Step>
-        </div>
-        <Sh>Submitting for slide design</Sh>
-        <div className="space-y-1.5">
-          <Step n={1}>When your sermon is ready, tap <B>Submit for Design</B></Step>
-          <Step n={2}>The Audio/Tech team receives it as a Design Request</Step>
-          <Step n={3}>You'll get a notification when they <B>claim</B> it and when it's <B>done</B></Step>
-        </div>
-        <Sh>Viewing submitted sermons</Sh>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          Click the <B>Submitted</B> tab to see all your submitted sermons and their current design status (Open, In Progress, Done).
-        </p>
-      </div>
-    ),
-  },
-
   // 10. Design Requests
   {
     id: "design-requests",
@@ -385,11 +349,11 @@ const ARTICLES: Article[] = [
         </p>
         <Sh>How the workflow works</Sh>
         <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400">
-          <p>1. A preacher submits their sermon → a card appears in Design Requests</p>
+          <p>1. Press <B>Share with preacher</B> and send the link; what they submit appears in Design Requests</p>
           <p>2. An Audio/Tech member <B>claims</B> it (locks the card to themselves)</p>
           <p>3. They create the slides outside the app</p>
           <p>4. They mark the card <B>Done</B> when finished</p>
-          <p>5. The preacher gets notified at each step</p>
+          
         </div>
         <Sh>Claiming a request</Sh>
         <div className="space-y-1.5">

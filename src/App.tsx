@@ -67,7 +67,6 @@ const SongsView        = lazy(() => import("./SongsView"));
 const MembersView      = lazy(() => import("./MembersView"));
 const TeamNotesView    = lazy(() => import("./TeamNotesView"));
 const FreedomWallView  = lazy(() => import("./FreedomWallView"));
-const PreachingView       = lazy(() => import("./PreachingView"));
 const BibleView            = lazy(() => import("./BibleView"));
 const DesignRequestsView  = lazy(() => import("./DesignRequestsView"));
 const EventsView          = lazy(() => import("./EventsView"));
@@ -384,7 +383,7 @@ export default function App() {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
   const [isDarkMode, setIsDarkMode] = useState(true);
-  const [currentView, setCurrentView] = useState<"dashboard" | "songs" | "members" | "schedule" | "leave-calendar" | "playground" | "admin" | "team-notes" | "rehearsal" | "freedom-wall" | "preaching" | "design-requests" | "bible" | "playlist" | "live-stage">("dashboard");
+  const [currentView, setCurrentView] = useState<"dashboard" | "songs" | "members" | "schedule" | "leave-calendar" | "playground" | "admin" | "team-notes" | "rehearsal" | "freedom-wall" | "design-requests" | "bible" | "playlist" | "live-stage">("dashboard");
   // Tracks when Rehearsal mobile fullscreen is active so we can hide the app header
   const [rehearsalFullscreen, setRehearsalFullscreen] = useState(false);
   // Bump this key every time user navigates to Design Requests — forces a remount + fresh fetch
@@ -395,11 +394,9 @@ export default function App() {
   // To add a future new module: add a new useState with its own localStorage key
   const [unseenPlanner, setUnseenPlanner] = useState(() => !localStorage.getItem("wf_seen_planner"));
   const [unseenFreedomWall, setUnseenFreedomWall] = useState(() => !localStorage.getItem("wf_seen_freedom_wall"));
-  const [unseenPreaching, setUnseenPreaching] = useState(() => !localStorage.getItem("wf_seen_preaching"));
   const [unseenDesignRequests, setUnseenDesignRequests] = useState(() => !localStorage.getItem("wf_seen_design_requests"));
   const markPlannerSeen        = () => { if (unseenPlanner)        { localStorage.setItem("wf_seen_planner",          "1"); setUnseenPlanner(false);        } };
   const markFreedomWallSeen    = () => { if (unseenFreedomWall)    { localStorage.setItem("wf_seen_freedom_wall",     "1"); setUnseenFreedomWall(false);    } };
-  const markPreachingSeen      = () => { if (unseenPreaching)      { localStorage.setItem("wf_seen_preaching",        "1"); setUnseenPreaching(false);      } };
   const markDesignRequestsSeen = () => { if (unseenDesignRequests) { localStorage.setItem("wf_seen_design_requests",  "1"); setUnseenDesignRequests(false); } };
   // Events — Coming Soon teaser (same pattern, amber accent)
   const [unseenEvents, setUnseenEvents] = useState(() => !localStorage.getItem("wf_seen_events"));
@@ -418,7 +415,7 @@ export default function App() {
   // 📱 Auto-open mobile sidebar when there are unseen new modules
   // Only on mobile (< 1024px). Stops once all modules are seen.
   useEffect(() => {
-    const hasUnseen = (SHOW_MINISTRY_HUB && unseenPlanner) || (SHOW_FREEDOM_WALL && unseenFreedomWall) || unseenPreaching || unseenDesignRequests || (SHOW_EVENTS && unseenEvents) || unseenBible || (SHOW_PLAYLIST && unseenPlaylist);
+    const hasUnseen = (SHOW_MINISTRY_HUB && unseenPlanner) || (SHOW_FREEDOM_WALL && unseenFreedomWall) || unseenDesignRequests || (SHOW_EVENTS && unseenEvents) || unseenBible || (SHOW_PLAYLIST && unseenPlaylist);
     if (hasUnseen && window.innerWidth < 1024) {
       // Small delay so the app finishes the initial render before sliding the drawer open
       const t = setTimeout(() => setIsMobileMenuOpen(true), 400);
@@ -426,7 +423,6 @@ export default function App() {
     }
   }, []); // run once on mount only
   const [pendingTeamNoteId, setPendingTeamNoteId] = useState<string | null>(null); // deep-link into Team Notes
-  const [pendingPreachingTab, setPendingPreachingTab] = useState<'drafts' | 'submitted' | null>(null); // deep-link: force Submitted tab
   const [pendingDesignDraftId, setPendingDesignDraftId] = useState<string | null>(null); // deep-link: highlight card in Design Requests
 
   /** True when SongsView is displaying a song detail panel (not the list) */
@@ -651,9 +647,10 @@ export default function App() {
       setCurrentView("design-requests");
       if (resourceId) setPendingDesignDraftId(resourceId);
     } else if (type === "design_claimed" || type === "design_done") {
-      // Preacher: go to Preaching module → force Submitted tab so they see the status badge
-      setCurrentView("preaching");
-      setPendingPreachingTab("submitted");
+      if (canAccessDesignRequests) {
+        setCurrentView("design-requests");
+        if (resourceId) setPendingDesignDraftId(resourceId);
+      }
     }
   };
 
@@ -1714,42 +1711,6 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
             </div>
           )}
 
-          {/* Preaching — open to all roles except Guest */}
-          {!isGuest && (
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("preaching"); setIsMobileMenuOpen(false); markPreachingSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl font-medium text-sm transition-all ${
-                currentView === "preaching"
-                  ? "bg-indigo-600/20 text-indigo-400"
-                  : unseenPreaching
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60 hover:text-gray-800 dark:hover:text-gray-200"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenPreaching && currentView !== "preaching" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Preaching"
-            >
-              <span className="relative shrink-0">
-                <BookOpen size={18} />
-                {unseenPreaching && currentView !== "preaching" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
-                )}
-              </span>
-              {!isSidebarCollapsed && (
-                <span className="flex items-center gap-2">
-                  Preaching
-                  {unseenPreaching && currentView !== "preaching" && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-                  )}
-                </span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Preaching</span>}
-          </div>
-          )}
 
 
           {/* Admin Panel — admin only, always hidden for QA Specialist */}
@@ -1835,7 +1796,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
           <div className="flex-1 flex items-center gap-2.5 min-w-0">
             <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white whitespace-nowrap truncate">
-              {isGuest && !SHOW_LIVE_STAGE ? "WorshipFlow" : currentView === "dashboard" ? "Dashboard" : currentView === "schedule" ? "Scheduling" : currentView === "leave-calendar" ? "Leave Calendar" : currentView === "members" ? "Team Members" : currentView === "admin" ? "Team Access" : currentView === "playground" ? "Playground" : currentView === "planner" ? "Ministry Hub" : currentView === "team-notes" ? "Notes" : currentView === "rehearsal" ? "Rehearsal" : currentView === "freedom-wall" ? "Freedom Wall" : currentView === "preaching" ? "Preaching" : currentView === "design-requests" ? "Design Requests" : currentView === "events" ? "Events" : currentView === "bible" ? "Bible" : currentView === "playlist" ? "Playlist" : currentView === "live-stage" ? "Live Stage" : "Song Management"}
+              {isGuest && !SHOW_LIVE_STAGE ? "WorshipFlow" : currentView === "dashboard" ? "Dashboard" : currentView === "schedule" ? "Scheduling" : currentView === "leave-calendar" ? "Leave Calendar" : currentView === "members" ? "Team Members" : currentView === "admin" ? "Team Access" : currentView === "playground" ? "Playground" : currentView === "planner" ? "Ministry Hub" : currentView === "team-notes" ? "Notes" : currentView === "rehearsal" ? "Rehearsal" : currentView === "freedom-wall" ? "Freedom Wall" : currentView === "design-requests" ? "Design Requests" : currentView === "events" ? "Events" : currentView === "bible" ? "Bible" : currentView === "playlist" ? "Playlist" : currentView === "live-stage" ? "Live Stage" : "Song Management"}
             </h1>
             {/* Mobile offline badge — shows in topbar on mobile since sidebar is hidden */}
             {!isOnline && (
@@ -2067,7 +2028,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
             <div className={`view-enter flex-1 overflow-x-hidden ${
                 currentView === "live-stage"
                   ? "hidden"
-                  : currentView === "freedom-wall" || currentView === "preaching" || currentView === "design-requests" || currentView === "bible" || currentView === "playlist"
+                  : currentView === "freedom-wall" || currentView === "design-requests" || currentView === "bible" || currentView === "playlist"
                     ? "overflow-y-hidden p-0 flex flex-col"
                     : "overflow-y-auto p-4 sm:p-6"
               }`}>
@@ -2318,12 +2279,6 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                     </div>
                   </div>
                 )
-              ) : currentView === "preaching" ? (
-                <PreachingView
-                  currentUser={{ uid: user?.uid ?? "", name: user?.displayName || user?.email || "", email: user?.email || "", photo: user?.photoURL || "" }}
-                  onToast={showToast}
-                  initialTab={pendingPreachingTab ?? undefined}
-                />
               ) : currentView === "bible" ? (
                 <BibleView userId={user?.uid ?? "guest"} />
               ) : currentView === "events" && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) ? (
@@ -2570,7 +2525,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                   Design Request Status Update
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
-                  If you&apos;ve already finished designing the slides below, please open the card and mark it as <strong>Slides Done</strong> so the preacher is notified.
+                  If you&apos;ve already finished designing the slides below, please open the card and mark it as <strong>Slides Done</strong> so the team knows.
                 </p>
               </div>
             </div>

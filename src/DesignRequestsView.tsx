@@ -1,7 +1,9 @@
+import PreacherShareModal from "./PreacherShareModal";
+import { useAuth } from "./AuthContext";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Palette, BookOpen, CalendarDays, User2, Clock, ChevronDown, ChevronUp, ChevronsUpDown,
-  RefreshCw, Loader2, CornerUpLeft, FileText, Lightbulb, Heart, BookMarked,
+  RefreshCw, Loader2, FileText, Lightbulb, Heart, BookMarked,
   PenLine, CheckCircle2, InboxIcon, AlertTriangle, Copy, Check, Info, X,
   Brush, Sparkles, CheckCheck, Link2, ExternalLink, Download, ScanText,
   LayoutList, LayoutGrid, Trash2, Square, CheckSquare, RotateCcw,
@@ -251,7 +253,10 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const [recallingId, setRecallingId] = useState<string | null>(null);
+  const [showShare, setShowShare] = useState(false);
+  const { userRole } = useAuth();
+  // Same roles that could create preacher links before
+  const canShare = userRole === "admin" || userRole === "audio_tech" || userRole === "qa_specialist";
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -399,41 +404,12 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
     }
   }, [pendingDraftId, items, loading, onPendingDraftHandled]);
 
-  // ── Recall handler ────────────────────────────────────────────────────────
-  const handleRecall = (item: SermonDraft) => {
-    showConfirm({
-      title: "Recall to Drafts",
-      message: `"${item.title || "Untitled"}" will be moved back to the preacher's Drafts.`,
-      detail: "It will be removed from this Design Requests queue.",
-      confirmLabel: "Recall",
-      confirmColor: "#f59e0b",
-      onConfirm: async () => {
-        setConfirmLoading(true);
-        setRecallingId(item.id);
-        try {
-          const res = await fetch(`/api/preaching-drafts/${item.id}/status`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "draft" }),
-          });
-          if (!res.ok) throw new Error();
-          setItems(prev => prev.filter(d => d.id !== item.id));
-          onToast?.("info", `"${item.title || "Untitled"}" recalled back to Drafts`);
-        } catch {
-          onToast?.("error", "Could not recall. Please try again.");
-        }
-        setRecallingId(null);
-        closeConfirm();
-      },
-    });
-  };
-
   // ── Volunteer to design ───────────────────────────────────────────────────
   const handleClaim = (item: SermonDraft) => {
     showConfirm({
       title: "Volunteer to Design",
       message: `You're taking responsibility for designing the slides for "${item.title || "this sermon"}".`,
-      detail: "The preacher will be notified that you're on it. Only you can mark it as done.",
+      detail: "Others will see that you're on it. Only you can mark it as done.",
       confirmLabel: "Yes, I'll design it!",
       confirmColor: "rgba(139,92,246,1)",
       onConfirm: async () => {
@@ -623,6 +599,18 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
         </div>
       </div>
 
+      {canShare && (
+        <div className="shrink-0 px-4 pt-3 flex justify-end">
+          <button onClick={() => setShowShare(true)}
+            className="w-full sm:w-auto min-h-[42px] px-4 flex items-center justify-center gap-2 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+            <Link2 size={15} /> Share with preacher
+          </button>
+        </div>
+      )}
+      {showShare && (
+        <PreacherShareModal currentUserId={currentUserId} currentUserName={currentUserName} onClose={() => setShowShare(false)} onToast={onToast} />
+      )}
+
       {/* ── Bulk action toolbar ── */}
       {isBulkMode && (
         <div className="flex-shrink-0 flex items-center gap-3 px-4 py-2.5 border-b border-white/[0.06]" style={{ background: "rgba(139,92,246,0.08)" }}>
@@ -650,7 +638,7 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
       <div className="flex-shrink-0 mx-4 mt-3 mb-2 rounded-xl px-4 py-3 flex items-start gap-3 bg-indigo-500/[0.07] border border-indigo-400/20">
         <Palette size={16} className="text-indigo-300 mt-0.5 shrink-0" />
         <p className="text-[12px] text-white/55 leading-relaxed">
-          Sermons submitted by the preacher will appear here. Volunteer to design slides and notify the preacher when done.
+          Sermons submitted by the preacher will appear here. Volunteer to design the slides, then mark them done.
         </p>
       </div>
 
@@ -978,31 +966,6 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
                     </div>
                   </button>
                 )}
-                {!isPending && !isMine && (isAdmin || item.authorId === currentUserId) && (
-                  <button
-                    onClick={() => handleRecall(item)}
-                    disabled={recallingId === item.id}
-                    className="flex items-center gap-2 px-4 py-3 shrink-0 border-l border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/20 transition-all active:scale-[0.98]"
-                  >
-                    <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-amber-500/20 border border-amber-400/30">
-                      {recallingId === item.id ? <Loader2 size={15} className="animate-spin text-amber-400" /> : <CornerUpLeft size={15} className="text-amber-400" />}
-                    </div>
-                    <div className="text-left">
-                      <p className="text-[9px] font-bold text-amber-400/60 uppercase tracking-widest whitespace-nowrap">Action</p>
-                      <p className="text-xs font-extrabold text-amber-300 uppercase tracking-wide leading-none whitespace-nowrap">Recall to Drafts</p>
-                    </div>
-                  </button>
-                )}
-                {isMine && (isAdmin || item.authorId === currentUserId) && (
-                  <button
-                    onClick={() => handleRecall(item)}
-                    disabled={recallingId === item.id}
-                    className="flex items-center justify-center w-10 shrink-0 border-l border-amber-400/20 bg-amber-500/[0.06] hover:bg-amber-500/15 transition-all active:scale-[0.98]"
-                    title="Recall to Drafts"
-                  >
-                    {recallingId === item.id ? <Loader2 size={14} className="animate-spin text-amber-400/60" /> : <CornerUpLeft size={14} className="text-amber-400/60" />}
-                  </button>
-                )}
                   </>
                 )}
               </div>
@@ -1215,7 +1178,7 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
             <div>
               <p className="font-bold text-white text-sm">Mark Slides as Done</p>
               <p className="text-xs text-white/55 mt-1">
-                Confirm slides for &ldquo;{completeModalItem.title || "this sermon"}&rdquo; are ready. The preacher will be notified.
+                Confirm slides for &ldquo;{completeModalItem.title || "this sermon"}&rdquo; are ready.
               </p>
             </div>
           </div>
@@ -1469,20 +1432,19 @@ function DesignRequestsInfoModal({ onClose }: { onClose: () => void }) {
   const tabs = [
     { id: "about" as const, label: "About", emoji: "🎨" },
     { id: "workflow" as const, label: "Your Workflow", emoji: "⚡" },
-    { id: "integration" as const, label: "Preaching Link", emoji: "🔗" },
+    { id: "integration" as const, label: "Preacher Link", emoji: "🔗" },
   ];
   const content = {
     about: {
       title: "Design Requests — Your Sermon-to-Slide Pipeline",
-      description: "Design Requests is the exclusive workspace for Admin and Audio/Tech team members. It receives submitted sermons from the Preaching module and helps you prepare beautiful slides and presentations.",
+      description: "Design Requests is the exclusive workspace for Admin and Audio/Tech team members. It receives sermons that preachers send through your shared link and helps you prepare beautiful slides and presentations.",
       color: "var(--wf-at3)",
       items: [
         { icon: "🔒", text: "This module is only visible to Admin and Audio/Tech roles — other team members cannot access it." },
         { icon: "📥", text: "Sermons submitted by the preacher appear here automatically — no manual uploading required." },
-        { icon: "✋", text: "Click 'I'll design this' to volunteer for a sermon. First-come, first-served — the preacher is notified instantly." },
+        { icon: "✋", text: "Click 'I'll design this' to volunteer for a sermon. First-come, first-served — the team is notified instantly." },
         { icon: "🎨", text: "Once you volunteer, the card shows 'Design in Progress' with your name. Others can see it's taken." },
-        { icon: "✅", text: "When slides are done, click 'Done!' to notify the preacher via push notification and in-app alert." },
-        { icon: "↩️", text: "Recall: if you need the preacher to add more details, use the Recall button to send the sermon back to their Drafts." },
+        { icon: "✅", text: "When slides are done, click 'Done!' to let the team know." },
       ],
     },
     workflow: {
@@ -1490,25 +1452,22 @@ function DesignRequestsInfoModal({ onClose }: { onClose: () => void }) {
       description: "Step-by-step guide for your Audio/Tech workflow when a new sermon arrives.",
       color: "#34d399",
       items: [
-        { icon: "🔔", text: "When a preacher submits a sermon, it appears immediately in this queue. Check here before Sunday service preparation." },
+        { icon: "🔔", text: "When a preacher sends a sermon through your link, it appears immediately in this queue. Check here before Sunday service preparation." },
         { icon: "👁️", text: "Click 'View full sermon' to expand and read the complete outline — including all key points and scriptures." },
-        { icon: "✋", text: "Click 'I'll design this' to claim the sermon. You'll be the designated designer and the preacher gets notified." },
+        { icon: "✋", text: "Click 'I'll design this' to claim the sermon. You'll be the designated designer and others can see it is taken." },
         { icon: "🎨", text: "Paste the outline into Canva, PowerPoint, or any tool to start building your slides based on the preacher's structure." },
-        { icon: "✅", text: "Once slides are done, click 'Done!' — the preacher instantly gets a push notification that their slides are ready." },
-        { icon: "↩️", text: "If information is incomplete, click 'Recall' to move it back to the preacher's Drafts with a notification." },
+        { icon: "✅", text: "Once slides are done, click 'Done!' — the team can see the slides are ready." },
       ],
     },
     integration: {
-      title: "Integration with Preaching Module",
-      description: "Design Requests and Preaching are two sides of the same system — here's how they connect.",
+      title: "Sharing a link with the preacher",
+      description: "Preachers send their message from a web page. They don't need an account.",
       color: "var(--wf-at)",
       items: [
-        { icon: "📤", text: "The preacher creates their outline in the Preaching module and clicks 'Submit to Design Requests'." },
-        { icon: "⚡", text: "The sermon instantly appears here with a 'Submitted' badge and the submission timestamp." },
-        { icon: "🔔", text: "When you volunteer, the preacher sees a push notification: '[Name] is designing your slides!'." },
-        { icon: "✅", text: "When you mark it done, the preacher gets another notification: 'Slides are ready! You're all set for Sunday!'." },
-        { icon: "🛡️", text: "Only Admin and Audio/Tech roles can see Design Requests — the preacher cannot see this queue, protecting the workflow separation." },
-        { icon: "💡", text: "This integration eliminates manual file sharing, email attachments, and WhatsApp forwarding of sermon outlines." },
+        { icon: "🔗", text: "Admin and Audio/Tech members press 'Share with preacher' to create and copy a link." },
+        { icon: "💬", text: "Send it through Messenger or any chat app." },
+        { icon: "📤", text: "The preacher fills in the form, and it appears in this list." },
+        { icon: "🛡️", text: "Revoke a link when it should no longer accept submissions." },
       ],
     },
   };
