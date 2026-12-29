@@ -25,6 +25,8 @@ export interface LeaveCalendarViewProps {
   closeConfirm: () => void;
 }
 
+const TOOL = "min-h-[40px] flex items-center justify-center rounded-xl text-sm font-bold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700";
+
 export default function LeaveCalendarView({
   allMembers,
   isAdmin,
@@ -63,15 +65,7 @@ export default function LeaveCalendarView({
 
   // ── Fetch Leaves ─────────────────────────────────────────────────────────────
   const getLeaveColor = (leaveId: string) => {
-    const colors = [
-      "bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800",
-      "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200 border-purple-200 dark:border-purple-800",
-      "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800",
-      "bg-pink-100 dark:bg-pink-900/40 text-pink-800 dark:text-pink-200 border-pink-200 dark:border-pink-800",
-      "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800",
-      "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800",
-      "bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200 border-orange-200 dark:border-orange-800",
-    ];
+    const colors = ["bg-teal-600", "bg-purple-600", "bg-blue-600", "bg-pink-600", "bg-indigo-600", "bg-emerald-600", "bg-orange-600"];
     let hash = 0;
     for (let i = 0; i < leaveId.length; i++) hash = leaveId.charCodeAt(i) + ((hash << 5) - hash);
     return colors[Math.abs(hash) % colors.length];
@@ -264,6 +258,20 @@ export default function LeaveCalendarView({
     return list;
   }, [leaves, selectedMemberFilter, statusFilter]);
 
+  // Approved leaves that touch the month on screen
+  const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const awayThisMonth = leaves
+    .filter(l => l.status === "approved"
+      && (selectedMemberFilter === "all" || l.memberId === selectedMemberFilter)
+      && l.startDate <= `${monthKey}-31` && l.endDate >= `${monthKey}-01`)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  const formatRange = (start: string, end: string) => {
+    const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en", { month: "short", day: "numeric" });
+    if (start === end) return fmt(start);
+    return `${fmt(start)} to ${start.slice(0, 7) === end.slice(0, 7) ? Number(end.slice(8)) : fmt(end)}`;
+  };
+
   const getDurationDays = (start: string, end: string) => {
     const s = new Date(start + "T00:00:00");
     const e = new Date(end + "T00:00:00");
@@ -273,80 +281,44 @@ export default function LeaveCalendarView({
   return (
     <div className="max-w-7xl mx-auto h-full flex flex-col pb-20 sm:pb-8">
       {/* ── Toolbar ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-5">
-        
-        {/* LEFT — Month title + nav arrows */}
-        <div className="flex items-center gap-2">
-          <h2 className="font-black text-gray-900 dark:text-white text-xl sm:text-2xl tracking-tight uppercase">
-            {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
-          </h2>
-          <div className="flex items-center gap-0.5 ml-2">
-            <button
-              onClick={() => setCalendarMonth(new Date(year, month - 1, 1))}
-              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-teal-50 dark:hover:bg-white/10 transition-all text-gray-400 hover:text-teal-700 dark:hover:text-teal-400"
-            ><ChevronLeft size={18} /></button>
-            <button
-              onClick={() => setCalendarMonth(new Date(year, month + 1, 1))}
-              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-teal-50 dark:hover:bg-white/10 transition-all text-gray-400 hover:text-teal-700 dark:hover:text-teal-400"
-            ><ChevronRight size={18} /></button>
-          </div>
-          <button 
-            onClick={() => setCalendarMonth(new Date())}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 ml-2 px-2 py-1 rounded-md hover:bg-teal-50 dark:hover:bg-teal-900/30 transition-colors"
-          >
-            TODAY
-          </button>
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white mr-1">
+          {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
+        </h2>
+        <button onClick={() => setCalendarMonth(new Date(year, month - 1, 1))} aria-label="Previous month" className={`${TOOL} w-10`}><ChevronLeft size={18} /></button>
+        <button onClick={() => setCalendarMonth(new Date(year, month + 1, 1))} aria-label="Next month" className={`${TOOL} w-10`}><ChevronRight size={18} /></button>
+        <button onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} className={`${TOOL} px-3.5`}>Today</button>
+
+        <div className="flex gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60">
+          {([["calendar", "Calendar", CalendarIcon], ["list", "List", List]] as const).map(([mode, label, Icon]) => (
+            <button key={mode} onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode}
+              className={`min-h-[32px] px-3 flex items-center gap-1.5 rounded-xl text-[13px] font-bold transition-colors ${viewMode === mode ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+              <Icon size={14} /> {label}
+            </button>
+          ))}
         </div>
 
-        {/* RIGHT — Filter & Add Button */}
-        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
-          
-          <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-xl p-1 shrink-0">
-            <button
-              onClick={() => setViewMode("calendar")}
-              className={`p-1.5 rounded-lg flex items-center justify-center transition-all ${viewMode === "calendar" ? "bg-white dark:bg-gray-700 shadow-sm text-teal-600 dark:text-teal-400" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}
-              title="Calendar View"
-            >
-              <CalendarIcon size={16} />
-            </button>
-            <button
-              onClick={() => setViewMode("list")}
-              className={`p-1.5 rounded-lg flex items-center justify-center transition-all ${viewMode === "list" ? "bg-white dark:bg-gray-700 shadow-sm text-teal-600 dark:text-teal-400" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}
-              title="List View"
-            >
-              <List size={16} />
-            </button>
-          </div>
-
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
           {/* Custom Dropdown to force opening downwards */}
           <div className="relative flex-1 sm:w-48">
-            <button
-              onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-              className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm rounded-xl px-3 py-2 text-left text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-teal-500 flex items-center justify-between gap-2"
-            >
-              <span className="block truncate flex-1">
-                {selectedMemberFilter === "all" 
-                  ? "All Members" 
+            <button onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)} className={`${TOOL} w-full px-3.5 justify-between gap-2`}>
+              <span className="block truncate flex-1 text-left">
+                {selectedMemberFilter === "all"
+                  ? "All Members"
                   : allMembers.find(m => m.id === selectedMemberFilter)?.name || "Unknown"}
               </span>
               <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
             </button>
-            
+
             {isFilterDropdownOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setIsFilterDropdownOpen(false)} />
-                <div className="absolute top-full mt-2 left-0 right-0 z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto py-1 custom-scrollbar">
-                  <button
-                    onClick={() => { setSelectedMemberFilter("all"); setIsFilterDropdownOpen(false); }}
-                    className={`w-full text-left px-4 py-2 text-sm ${selectedMemberFilter === "all" ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 font-bold" : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}
-                  >
-                    All Members
-                  </button>
-                  {allMembers.map(m => (
+                <div className="absolute top-full mt-2 left-0 right-0 z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1 custom-scrollbar">
+                  {[{ id: "all", name: "All Members" }, ...allMembers].map(m => (
                     <button
                       key={m.id}
                       onClick={() => { setSelectedMemberFilter(m.id); setIsFilterDropdownOpen(false); }}
-                      className={`w-full text-left px-4 py-2 text-sm ${selectedMemberFilter === m.id ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 font-bold" : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-sm ${selectedMemberFilter === m.id ? "bg-indigo-600 text-white font-bold" : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
                     >
                       {m.name}
                     </button>
@@ -358,9 +330,9 @@ export default function LeaveCalendarView({
 
           <button
             onClick={() => handleOpenForm()}
-            className="flex items-center justify-center gap-1.5 h-9 px-4 bg-gradient-to-r from-teal-500 to-emerald-600 text-white rounded-xl hover:from-teal-400 hover:to-emerald-500 active:scale-[0.97] text-xs font-bold transition-all shadow-lg shadow-teal-500/30 shrink-0"
+            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
           >
-            <Plus size={14} />
+            <Plus size={15} />
             <span className="whitespace-nowrap">Request Leave</span>
           </button>
         </div>
@@ -368,83 +340,94 @@ export default function LeaveCalendarView({
 
       {/* ── Calendar Grid ───────────────────────────────────────────────────── */}
       {viewMode === "calendar" && (
-      <div className="flex-1 bg-white dark:bg-gray-900/90 rounded-2xl border border-gray-200 dark:border-white/8 overflow-hidden shadow-xl dark:shadow-black/40 flex flex-col">
-        {/* Day-of-week header */}
-        <div className="grid grid-cols-7 bg-teal-50/50 dark:bg-teal-900/10 border-b border-gray-100 dark:border-white/8 shrink-0">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-            <div key={d} className="py-3 text-center text-[10px] font-bold text-teal-600/70 dark:text-teal-500/70 uppercase tracking-widest">{d}</div>
-          ))}
-        </div>
-        
-        {/* Grid Cells */}
-        <div className="grid grid-cols-7 flex-1 auto-rows-fr">
-          {Array.from({ length: firstDow }).map((_, i) => (
-            <div key={`empty-${i}`} className="min-h-[100px] border-b border-r border-gray-100 dark:border-white/5 bg-gray-50/30 dark:bg-black/15" />
-          ))}
-          {Array.from({ length: daysInMonth }).map((_, i) => {
-            const day = i + 1;
-            const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-            const isToday = dateStr === todayStr;
-            const isCellPast = dateStr < todayStr;
-            const dayLeaves = leavesByDate[dateStr] || [];
-
-            return (
-              <div
-                key={dateStr}
-                onClick={() => {
-                  if (!isCellPast) {
-                    if (dayLeaves.length > 0) {
-                      setSelectedLeave(dayLeaves[0]);
-                    } else {
-                      handleOpenForm(dateStr);
-                    }
-                  }
-                }}
-                className={`group relative min-h-[100px] border-b border-r border-gray-100 dark:border-white/5 p-1.5 text-left transition-colors flex flex-col ${
-                  isCellPast ? "bg-gray-50/30 dark:bg-black/10 cursor-not-allowed" : "hover:bg-teal-50/40 dark:hover:bg-teal-900/10 cursor-pointer"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1 shrink-0">
-                  <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold transition-all ${
-                    isToday
-                      ? "bg-teal-600 text-white shadow-sm"
-                      : isCellPast
-                        ? "text-gray-300 dark:text-gray-600"
-                        : "text-gray-700 dark:text-gray-300 group-hover:text-teal-700 dark:group-hover:text-teal-300"
-                  }`}>{day}</span>
-                  {!isCellPast && (
-                    <span className="hidden sm:flex w-5 h-5 items-center justify-center rounded-full bg-teal-600 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                      +
-                    </span>
-                  )}
-                </div>
-
-                {/* Leaves for this day */}
-                <div className="flex-1 overflow-y-auto space-y-1 pr-1 custom-scrollbar w-full">
-                  {dayLeaves.map(leave => (
-                    <div 
-                      key={leave.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedLeave(leave);
-                      }}
-                      className={`w-full text-left truncate text-[10px] sm:text-xs font-semibold px-1.5 py-0.5 rounded border cursor-pointer ${
-                        leave.status === "approved" 
-                          ? getLeaveColor(leave.id)
-                          : leave.status === "rejected"
-                            ? "bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800 line-through opacity-50"
-                            : "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800 border-dashed"
-                      }`}
-                      title={`${leave.memberName} - ${leave.reason || 'No reason'}`}
-                    >
-                      {leave.status === "pending" && <span className="mr-1 text-[9px]">⏳</span>}
-                      {leave.memberName}
-                    </div>
-                  ))}
-                </div>
+      // The list sits beside the calendar when there is room, otherwise below it
+      <div className="grid gap-4 items-start grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
+          {/* Day-of-week header */}
+          <div className="grid grid-cols-7">
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
+              <div key={d} className="py-2 text-center text-xs font-bold text-gray-500 dark:text-gray-400">
+                <span className="sm:hidden">{d[0]}</span><span className="hidden sm:inline">{d}</span>
               </div>
-            );
-          })}
+            ))}
+          </div>
+
+          {/* Grid Cells */}
+          <div className="grid grid-cols-7 gap-1">
+            {Array.from({ length: firstDow }).map((_, i) => <div key={`empty-${i}`} />)}
+            {Array.from({ length: daysInMonth }).map((_, i) => {
+              const day = i + 1;
+              const dateStr = `${monthKey}-${String(day).padStart(2, "0")}`;
+              const isToday = dateStr === todayStr;
+              const isCellPast = dateStr < todayStr;
+              const dayLeaves = leavesByDate[dateStr] || [];
+              const openDay = () => {
+                if (isCellPast) return;
+                if (dayLeaves.length > 0) setSelectedLeave(dayLeaves[0]);
+                else handleOpenForm(dateStr);
+              };
+
+              return (
+                <div
+                  key={dateStr}
+                  data-day={dateStr}
+                  role="button"
+                  tabIndex={isCellPast ? -1 : 0}
+                  aria-label={dayLeaves.length ? `${day}: ${dayLeaves.map(l => l.memberName).join(", ")} on leave` : String(day)}
+                  onClick={openDay}
+                  onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDay(); } }}
+                  className={`min-h-[58px] sm:min-h-[78px] pt-1.5 pb-1 flex flex-col items-center gap-1 rounded-xl transition-colors ${
+                    isCellPast ? "cursor-default" : "cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                  }`}
+                >
+                  <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold ${
+                    isToday ? "bg-indigo-600 text-white" : isCellPast ? "text-gray-400 dark:text-gray-600" : "text-gray-800 dark:text-gray-200"
+                  }`}>{day}</span>
+                  <span className="flex flex-wrap items-center justify-center gap-0.5">
+                    {dayLeaves.map(leave => (
+                      <button
+                        key={leave.id}
+                        onClick={e => { e.stopPropagation(); setSelectedLeave(leave); }}
+                        aria-label={`${leave.memberName} on leave`}
+                        title={`${leave.memberName} - ${leave.reason || "No reason"}`}
+                        className={`w-[22px] h-[22px] rounded-full text-[11px] font-extrabold text-white flex items-center justify-center ${getLeaveColor(leave.id)} ${isCellPast ? "opacity-50" : ""}`}
+                      >
+                        {(leave.memberName || "?")[0].toUpperCase()}
+                      </button>
+                    ))}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Who is away */}
+        <div className="min-w-0" data-away>
+          <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Away this month</h3>
+          {awayThisMonth.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              {isLoading ? "Loading…" : "No one is on leave this month."}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {awayThisMonth.map(leave => {
+                const days = getDurationDays(leave.startDate, leave.endDate);
+                return (
+                  <button key={leave.id} onClick={() => setSelectedLeave(leave)}
+                    className="w-full flex items-center gap-3 p-3 text-left rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors">
+                    <span className={`w-10 h-10 shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(leave.id)}`}>
+                      {(leave.memberName || "?")[0].toUpperCase()}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
+                      <span className="block text-xs text-gray-500 dark:text-gray-400">{formatRange(leave.startDate, leave.endDate)}, {days} {days === 1 ? "day" : "days"}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
       )}
