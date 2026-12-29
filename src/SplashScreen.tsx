@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import SignInBackdrop from "./SignInBackdrop";
 
 export default function SplashScreen() {
     const [showText, setShowText] = useState(false);
@@ -9,24 +10,8 @@ export default function SplashScreen() {
     }, []);
 
     return (
-        <div
-            className="fixed inset-0 flex flex-col items-center justify-center z-[9999]"
-            style={{
-                background: "radial-gradient(ellipse at 50% 40%, #1e1b4b 0%, #0f0f1a 60%, #000000 100%)",
-            }}
-        >
-            {/* Ambient glow behind logo */}
-            <div
-                className="absolute rounded-full blur-3xl opacity-20 animate-pulse"
-                style={{
-                    width: "280px",
-                    height: "280px",
-                    background: "radial-gradient(circle, var(--wf-c1-hex) 0%, var(--wf-c2-hex) 50%, transparent 100%)",
-                    top: "50%",
-                    left: "50%",
-                    transform: "translate(-50%, -58%)",
-                }}
-            />
+        <div className="fixed inset-0 flex flex-col items-center justify-center z-[9999]">
+            <SignInBackdrop />
 
             {/* Main content */}
             <div className="relative flex flex-col items-center gap-6">
@@ -38,21 +23,8 @@ export default function SplashScreen() {
                         opacity: 0,
                     }}
                 >
-                    <div
-                        className="relative flex items-center justify-center rounded-3xl"
-                        style={{
-                            width: "96px",
-                            height: "96px",
-                            background: "linear-gradient(135deg, var(--wf-c1-hex) 0%, var(--wf-c2-hex) 50%, #a855f7 100%)",
-                            boxShadow: "0 0 0 1px rgba(99,102,241,0.3), 0 20px 60px rgba(99,102,241,0.4), 0 0 40px rgba(139,92,246,0.3)",
-                        }}
-                    >
-                        <img
-                            src="/icon-192x192.png"
-                            alt="WorshipFlow"
-                            style={{ width: "72px", height: "72px", borderRadius: "18px", objectFit: "cover" }}
-                        />
-                    </div>
+                    {/* The logo file already has its own rounded corners */}
+                    <img src="/icon-192x192.png" alt="WorshipFlow" style={{ width: "92px", height: "92px" }} />
                 </div>
 
                 {/* App name + tagline */}
@@ -82,7 +54,7 @@ export default function SplashScreen() {
                     <p
                         style={{
                             fontSize: "13px",
-                            color: "#6b7280",
+                            color: "#d1d5db",
                             letterSpacing: "0.04em",
                             fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
                         }}
@@ -92,24 +64,16 @@ export default function SplashScreen() {
                 </div>
             </div>
 
-            {/* Bottom: copyright only — no progress bar */}
-            <div
-                className="absolute bottom-8 left-1/2 -translate-x-1/2"
+            {/* Spinner while signing in */}
+            <div aria-label="Loading" role="status" className="relative mt-9 w-7 h-7 rounded-full border-[3px] border-white/15 border-t-indigo-400 animate-spin motion-reduce:animate-none" />
+
+            {/* Bottom: copyright */}
+            <p
+                className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+22px)] inset-x-0 text-center text-[11.5px] text-gray-400"
                 style={{ opacity: showText ? 1 : 0, transition: "opacity 0.6s ease" }}
             >
-                <p
-                    style={{
-                        fontSize: "10px",
-                        color: "rgba(255,255,255,0.18)",
-                        letterSpacing: "0.08em",
-                        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-                        textAlign: "center",
-                        whiteSpace: "nowrap",
-                    }}
-                >
-                    © 2026 WorshipFlow. All rights reserved.
-                </p>
-            </div>
+                ICLC Worship Team &copy; {new Date().getFullYear()}
+            </p>
 
             {/* Keyframe injection */}
             <style>{`

@@ -1,3 +1,4 @@
+import { pollWhileVisible } from "./pollWhileVisible";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X, Plus, Trash2, Info, Heart, Maximize2, Pencil, LayoutGrid } from "lucide-react";
@@ -710,8 +711,7 @@ export default function FreedomWallView({ isAdmin, currentUserId, onToast }: Fre
 
   useEffect(() => {
     fetchNotes();
-    const interval = setInterval(fetchNotes, 30_000);
-    return () => clearInterval(interval);
+    return pollWhileVisible(fetchNotes, 30_000);
   }, [fetchNotes]);
 
   // ── Center canvas on load (fallback for empty board) ─────────────────────

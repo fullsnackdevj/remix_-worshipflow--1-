@@ -1,6 +1,6 @@
 import { authFetch } from "./authFetch";
 import { useEffect, useState } from "react";
-import { X, Music, Heart } from "lucide-react";
+import { X, Heart } from "lucide-react";
 import { useAuth } from "./AuthContext";
 
 export default function WelcomeToast() {
@@ -59,33 +59,25 @@ export default function WelcomeToast() {
     const firstName = user.displayName?.split(" ")[0] || user.email?.split("@")[0] || "there";
 
     return (
-        /* ── Matches App.tsx toast stack position: fixed top-4 right-4 ── */
+        /* Same look and position as the app's other messages: a card under the top bar */
         <div
-            className={`fixed top-4 right-4 z-[300] pointer-events-auto flex items-start gap-3 min-w-[280px] max-w-[340px] bg-white/95 dark:bg-gray-900/95 backdrop-blur border border-gray-200 dark:border-white/10 rounded-xl shadow-2xl px-4 py-3 transition-all duration-400 ${exiting ? "opacity-0 translate-x-4" : "opacity-100 translate-x-0"}`}
+            role="status"
+            className={`fixed top-[calc(env(safe-area-inset-top,0px)+74px)] inset-x-3 sm:left-auto sm:right-4 sm:w-[360px] z-[300] flex items-center gap-2.5 p-2.5 rounded-[18px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-xl transition-all duration-400 ${exiting ? "opacity-0 translate-x-4" : "opacity-100 translate-x-0"}`}
             style={{ animation: exiting ? undefined : "slideInRight 0.25s ease-out" }}
         >
-            {/* Indigo accent dot — matches toast icon style */}
-            <span className="mt-0.5 flex-shrink-0 w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center">
-                <Heart size={10} className="text-white" />
+            <span className="shrink-0 w-8 h-8 rounded-[11px] flex items-center justify-center bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                <Heart size={18} strokeWidth={2.4} />
             </span>
-
-            {/* Message */}
             <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 leading-tight">
-                    Welcome, {firstName}! 👋
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
-                    You're now part of the WorshipFlow team. <Music size={11} className="inline-block ml-0.5 -mt-0.5 text-indigo-500 dark:text-indigo-400" />
-                </p>
+                <p className="text-[13px] font-extrabold leading-snug text-gray-900 dark:text-white break-words">Welcome, {firstName}!</p>
+                <p className="text-xs leading-snug text-gray-500 dark:text-gray-400">You're now part of the WorshipFlow team.</p>
             </div>
-
-            {/* Dismiss */}
             <button
                 onClick={dismiss}
-                className="flex-shrink-0 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors ml-1"
+                className="shrink-0 p-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                 aria-label="Dismiss"
             >
-                <X size={14} />
+                <X size={16} />
             </button>
         </div>
     );

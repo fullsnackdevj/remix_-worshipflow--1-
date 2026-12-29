@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
-import { ChevronLeft, ChevronRight, ChevronDown, X, CalendarDays } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, X, CalendarDays, Cake } from "lucide-react";
 
 interface DatePickerProps {
   value: string;
@@ -178,7 +178,7 @@ export default function DatePicker({
           ].join(" ")}
         >
           <span className="shrink-0 text-gray-400 dark:text-gray-500 text-base leading-none">
-            {icon ?? "🎂"}
+            {icon ?? <Cake size={16} />}
           </span>
           <span className={`flex-1 ${value ? "text-gray-900 dark:text-gray-100" : "text-gray-400 dark:text-gray-500"}`}>
             {formatDisplay(value) || placeholder}

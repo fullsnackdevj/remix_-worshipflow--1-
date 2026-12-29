@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { BookOpen, Copy, Check, Loader2 } from "lucide-react";
+import { Copy, Check, Loader2 } from "lucide-react";
 import { VERSES } from "./verseData";
 import { useTheme } from "./ThemeContext";
 
@@ -106,31 +106,18 @@ export default function VerseOfTheDay({ userId, compact = false }: Props) {
         <div className={`${CARD} overflow-hidden h-full flex flex-col`}>
 
             {/* ── Header — matches CardHeader style exactly ── */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100/80 dark:border-gray-700/60 shrink-0 gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                    {/* Icon chip: standardized w-8 h-8 rounded-xl, 16px icon */}
-                    <span className="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center shrink-0">
-                        <BookOpen size={16} className={isLuxury ? "text-blue-400" : "text-indigo-500"} />
-                    </span>
-                    <span className="font-semibold text-gray-900 dark:text-white text-sm tracking-tight whitespace-nowrap">
-                        Verse of the Day
-                    </span>
-                </div>
+            <div className="flex items-center justify-between gap-2 pl-5 pr-3 py-2 min-h-[61px] border-b border-gray-100 dark:border-gray-700/60 shrink-0">
+                <h2 className="min-w-0 text-base font-bold text-gray-900 dark:text-white">Verse of the Day</h2>
                 <div className="flex items-center gap-2 shrink-0">
                     {/* Short date on mobile, full date on sm+ */}
-                    <span className="text-xs sm:text-sm text-gray-400 dark:text-gray-500 font-medium whitespace-nowrap">
-                        <span className="sm:hidden">
-                            {phNow().toLocaleDateString("en", { month: "short", day: "numeric" })}
-                        </span>
-                        <span className="hidden sm:inline">
-                            {phNow().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}
-                        </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
+                        {phNow().toLocaleDateString("en", { month: "short", day: "numeric" })}
                     </span>
                     <button
                         onClick={copyVerse}
                         disabled={copyState === "loading"}
                         title={copyState === "done" ? "Copied!" : "Copy verse"}
-                        className={`flex items-center justify-center w-7 h-7 rounded-lg border transition-all disabled:opacity-60 shrink-0 ${
+                        className={`flex items-center justify-center w-11 h-11 rounded-xl border transition-all disabled:opacity-60 shrink-0 ${
                             copyState === "done"
                                 ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700/40 text-green-600 dark:text-green-400"
                                 : "bg-gray-50 dark:bg-gray-700/60 border-gray-200 dark:border-gray-600/60 text-gray-400 dark:text-gray-500 hover:text-indigo-500 dark:hover:text-indigo-400"
@@ -148,7 +135,7 @@ export default function VerseOfTheDay({ userId, compact = false }: Props) {
             <div className={`flex flex-1 min-h-0 ${compact ? "flex-col" : "flex-col lg:flex-row"}`}>
 
                 {/* VERSE — always full width in compact, left col otherwise */}
-                <div className={`flex flex-col justify-between px-6 pt-5 pb-5 flex-1 ${
+                <div className={`flex flex-col justify-between px-5 pt-5 pb-5 flex-1 ${
                     compact ? "pb-3" : "lg:border-r border-gray-100/80 dark:border-gray-700/60"
                 }`}>
                     <div>
@@ -168,9 +155,9 @@ export default function VerseOfTheDay({ userId, compact = false }: Props) {
                 {verse.insight && (
                     compact ? (
                         /* Compact: inline below verse, no background panel */
-                        <div className="px-6 pb-4 pt-0 border-t border-gray-100/80 dark:border-gray-700/60 flex flex-col gap-2">
-                            <h4 className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 pt-3">Insight</h4>
-                            <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400 line-clamp-3">
+                        <div className="px-5 pb-4 pt-0 border-t border-gray-100/80 dark:border-gray-700/60 flex flex-col gap-2">
+                            <h4 className="text-xs font-semibold text-gray-500 dark:text-gray-400 pt-3">Insight</h4>
+                            <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">
                                 {verse.insight}
                             </p>
                             {verse.cross.length > 0 && (
@@ -178,7 +165,7 @@ export default function VerseOfTheDay({ userId, compact = false }: Props) {
                                     {verse.cross.map(c => (
                                         <span
                                             key={c}
-                                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                            className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
                                                 isLuxury
                                                     ? "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-700/40"
                                                     : "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-700/40"
@@ -192,7 +179,7 @@ export default function VerseOfTheDay({ userId, compact = false }: Props) {
                         </div>
                     ) : (
                         /* Normal: right panel hidden on mobile, shown on lg+ */
-                        <div className="hidden lg:flex lg:w-[42%] px-6 pt-5 pb-5 flex-col gap-3 bg-gray-50/50 dark:bg-gray-900/30 border-l border-gray-100/80 dark:border-gray-700/60">
+                        <div className="hidden lg:flex lg:w-[42%] px-5 pt-5 pb-5 flex-col gap-3 bg-gray-50/50 dark:bg-gray-900/30 border-l border-gray-100/80 dark:border-gray-700/60">
                             <h4 className="text-sm font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 shrink-0">INSIGHT</h4>
                             <p className="text-base leading-relaxed text-gray-600 dark:text-gray-300 flex-1">
                                 {verse.insight}

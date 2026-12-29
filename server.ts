@@ -1,4 +1,5 @@
 import * as dotenv from "dotenv";
+import { releaseNotes } from "./releaseNotes";
 dotenv.config();
 
 import express from "express";
@@ -1363,8 +1364,8 @@ app.get("/api/broadcasts", async (req, res) => {
       .where("active", "==", true).get();
     const now = Date.now();
     const docs = snap.docs
-      .map(d => ({ id: d.id, ...d.data() } as any))
-      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
+      .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
     for (const data of docs) {
       // ── Schedule window check ──────────────────────────────────────
       if (data.scheduledStart && new Date(data.scheduledStart).getTime() > now) continue; // not yet started
@@ -1394,8 +1395,8 @@ app.get("/api/broadcasts/all", async (req, res) => {
     // No composite index — fetch all, sort in memory
     const snap = await firestore.collection("broadcasts").get();
     const sorted = snap.docs
-      .map(d => ({ id: d.id, ...d.data() } as any))
-      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
+      .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
     if (who.isAdmin) return res.json(sorted);
     // Members see only what is live and meant for them, without anyone's email
     const now = Date.now();
@@ -1412,117 +1413,8 @@ app.get("/api/broadcasts/all", async (req, res) => {
 // Falls back to clean commit parsing if Gemini quota is exceeded
 app.get("/api/release-notes", async (req, res) => {
   if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only. Please reload and sign in again." });
-  const REPO = "fullsnackdevj/remix_-worshipflow--1-";
-
-  // 1. Fetch the 10 most recent commits from GitHub
-  let recentCommits: string[] = [];
-  let githubStatus = 0;
-  try {
-    const ghRes = await fetch(
-      `https://api.github.com/repos/${REPO}/commits?per_page=20`,
-      { headers: { "Accept": "application/vnd.github.v3+json", "User-Agent": "WorshipFlow/1.0" } }
-    );
-    githubStatus = ghRes.status;
-    if (ghRes.ok) {
-      const commits: any[] = await ghRes.json();
-      const skipPatterns = /^(merge pull|merged|bump version)/i;
-      recentCommits = commits
-        .map((c: any) => c.commit.message.split("\n")[0].trim())
-        .filter((msg: string) => msg.length > 5 && !skipPatterns.test(msg))
-        .slice(0, 10);
-    } else {
-      console.error(`[release-notes] GitHub returned ${ghRes.status}`);
-    }
-  } catch (ghErr) {
-    console.error("[release-notes] GitHub fetch failed:", ghErr);
-  }
-
-  if (recentCommits.length === 0) {
-    return res.status(503).json({ error: `GitHub API unavailable (status ${githubStatus}). Please wait a moment and try again.` });
-  }
-
-  // Helper: clean a commit message into a readable bullet
-  const cleanCommit = (msg: string): string => {
-    return msg
-      .replace(/^(feat|fix|chore|refactor|style|docs|test|perf|ci|build|hotfix)(\([^)]+\))?:\s*/i, "")
-      .replace(/^checkpoint:\s*/i, "")
-      .replace(/ -- .+$/, "")
-      .trim()
-      .replace(/^(.)/, (c) => c.toUpperCase());
-  };
-
-  // 2. Try Gemini AI — use gemini-1.5-flash (separate quota from gemini-2.0-flash)
-  try {
-    const { GoogleGenAI } = await import("@google/genai");
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-    const prompt = `You are writing a "What's New" broadcast for WorshipFlow — a church worship team management web app used by worship team members.
-
-THESE ARE THE ONLY RECENT CHANGES. Write ONLY about these (listed newest first):
-${recentCommits.map((m, i) => `${i + 1}. ${m}`).join("\n")}
-
-Do NOT invent features. Do NOT write about anything not in this list.
-Translate these developer commit messages into plain language a non-technical church volunteer will understand.
-Skip any that are purely internal fixes, refactors, or typo corrections.
-
-Output ONLY in this exact format:
-TITLE: [Short exciting headline, 5-8 words, about the most significant update]
-MESSAGE: [One friendly sentence introducing what's new]
-BULLET: [What the user can now do — under 18 words, start with a verb]
-BULLET: [Next update — under 18 words]
-BULLET: [Next update — under 18 words]
-BULLET: [optional 4th — under 18 words]
-BULLET: [optional 5th — under 18 words]
-
-Rules:
-- Write 3 to 5 bullets ONLY from the commits listed above
-- Start each bullet with an action verb (Play, Tag, Filter, View, Use, Switch, Browse, Manage, etc.)
-- No emojis, no markdown, no asterisks
-- Write for a non-technical worship team member`;
-
-    const aiRes = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-    });
-
-    let raw = "";
-    try {
-      raw = aiRes.candidates?.[0]?.content?.parts
-        ?.filter((p: any) => typeof p.text === "string")
-        ?.map((p: any) => p.text as string)
-        ?.join("") ?? "";
-      if (!raw) raw = (aiRes as any).text ?? "";
-    } catch { raw = (aiRes as any).text ?? ""; }
-
-    const titleMatch   = raw.match(/^TITLE:\s*(.+)$/m);
-    const messageMatch = raw.match(/^MESSAGE:\s*(.+)$/m);
-    const bullets      = [...raw.matchAll(/^BULLET:\s*(.+)$/gm)].map((m: any) => m[1].trim());
-
-    if (bullets.length > 0) {
-      const today = new Date().toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
-      return res.json({
-        title:        titleMatch?.[1]?.trim()   ?? `What's New — ${today}`,
-        message:      messageMatch?.[1]?.trim() ?? "Here's what's been updated for your team:",
-        bulletPoints: bullets,
-      });
-    }
-    // AI returned empty/malformed — fall through to commit parsing
-  } catch (aiErr: any) {
-    console.warn("[release-notes] Gemini unavailable, falling back to commit parsing:", aiErr?.message);
-  }
-
-  // 3. Fallback: clean commit parsing — always use the 5 most recent regardless of prefix
-  const fallbackBullets = recentCommits
-    .slice(0, 5)
-    .map(cleanCommit)
-    .filter(b => b.length > 5);
-
-  const today = new Date().toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
-  return res.json({
-    title:        `What's New — ${today}`,
-    message:      "Here's what's been updated for your team:",
-    bulletPoints: fallbackBullets.length > 0 ? fallbackBullets : ["New updates and improvements have been applied."],
-  });
+  const notes = await releaseNotes(process.env.GEMINI_API_KEY);
+  return res.status(notes.status).json(notes.body);
 });
 
 

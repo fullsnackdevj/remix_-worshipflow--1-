@@ -50,7 +50,7 @@ export default function BirthdayBanner({ celebrants }: Props) {
       <div
         role="status"
         aria-live="polite"
-        className="bd-banner-pop bd-banner-shimmer relative flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg select-none mb-4"
+        className="bd-banner-pop bd-banner-shimmer relative flex items-center gap-3 px-4 py-3 rounded-2xl select-none"
       >
         {/* Bell icon */}
         <span className="bd-bell text-xl shrink-0">🎂</span>

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { ChevronLeft, ChevronRight, ChevronDown, Plus, CalendarOff, Trash2, X, Loader2, CheckCircle2, AlertCircle, List, Calendar as CalendarIcon, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, Plus, Trash2, X, Loader2, List, Calendar as CalendarIcon, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { Member } from "./types";
-import DatePicker from "./DatePicker";
 
 export interface LeaveRequest {
   id: string;
@@ -25,6 +24,8 @@ export interface LeaveCalendarViewProps {
   closeConfirm: () => void;
 }
 
+const TOOL = "min-h-[40px] flex items-center justify-center rounded-xl text-sm font-bold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700";
+
 export default function LeaveCalendarView({
   allMembers,
   isAdmin,
@@ -45,6 +46,7 @@ export default function LeaveCalendarView({
   // Filter & View state
   const [selectedMemberFilter, setSelectedMemberFilter] = useState<string>("all");
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState<"calendar" | "list">(isAdmin ? "list" : "calendar");
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected">(isAdmin ? "pending" : "all");
 
@@ -56,6 +58,10 @@ export default function LeaveCalendarView({
   const [formReason, setFormReason] = useState("");
   const [formMemberId, setFormMemberId] = useState(""); // For admins to submit on behalf of others
 
+  // Month shown in the form's calendar, and whether the next tap picks the last day
+  const [formMonth, setFormMonth] = useState(() => new Date());
+  const [pickingEnd, setPickingEnd] = useState(false);
+
   const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
 
   // Only admin can approve/reject/delete
@@ -63,15 +69,7 @@ export default function LeaveCalendarView({
 
   // ── Fetch Leaves ─────────────────────────────────────────────────────────────
   const getLeaveColor = (leaveId: string) => {
-    const colors = [
-      "bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800",
-      "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200 border-purple-200 dark:border-purple-800",
-      "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800",
-      "bg-pink-100 dark:bg-pink-900/40 text-pink-800 dark:text-pink-200 border-pink-200 dark:border-pink-800",
-      "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800",
-      "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800",
-      "bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200 border-orange-200 dark:border-orange-800",
-    ];
+    const colors = ["bg-teal-600", "bg-purple-600", "bg-blue-600", "bg-pink-600", "bg-indigo-600", "bg-emerald-600", "bg-orange-600"];
     let hash = 0;
     for (let i = 0; i < leaveId.length; i++) hash = leaveId.charCodeAt(i) + ((hash << 5) - hash);
     return colors[Math.abs(hash) % colors.length];
@@ -102,6 +100,9 @@ export default function LeaveCalendarView({
     setFormEndDate(date || "");
     setFormReason("");
     setFormMemberId(myMemberProfile?.id || "");
+    const shown = date ? new Date(date + "T00:00:00") : new Date();
+    setFormMonth(new Date(shown.getFullYear(), shown.getMonth(), 1));
+    setPickingEnd(!!date);
     setShowRequestForm(true);
   };
 
@@ -264,6 +265,20 @@ export default function LeaveCalendarView({
     return list;
   }, [leaves, selectedMemberFilter, statusFilter]);
 
+  // Approved leaves that touch the month on screen
+  const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const awayThisMonth = leaves
+    .filter(l => l.status === "approved"
+      && (selectedMemberFilter === "all" || l.memberId === selectedMemberFilter)
+      && l.startDate <= `${monthKey}-31` && l.endDate >= `${monthKey}-01`)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  const formatRange = (start: string, end: string) => {
+    const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en", { month: "short", day: "numeric" });
+    if (start === end) return fmt(start);
+    return `${fmt(start)} to ${start.slice(0, 7) === end.slice(0, 7) ? Number(end.slice(8)) : fmt(end)}`;
+  };
+
   const getDurationDays = (start: string, end: string) => {
     const s = new Date(start + "T00:00:00");
     const e = new Date(end + "T00:00:00");
@@ -271,438 +286,479 @@ export default function LeaveCalendarView({
   };
 
   return (
-    <div className="max-w-7xl mx-auto h-full flex flex-col pb-20 sm:pb-8">
+    <div className="max-w-7xl mx-auto h-full flex flex-col pb-24">
       {/* ── Toolbar ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-5">
-        
-        {/* LEFT — Month title + nav arrows */}
-        <div className="flex items-center gap-2">
-          <h2 className="font-black text-gray-900 dark:text-white text-xl sm:text-2xl tracking-tight uppercase">
-            {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
-          </h2>
-          <div className="flex items-center gap-0.5 ml-2">
-            <button
-              onClick={() => setCalendarMonth(new Date(year, month - 1, 1))}
-              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-teal-50 dark:hover:bg-white/10 transition-all text-gray-400 hover:text-teal-700 dark:hover:text-teal-400"
-            ><ChevronLeft size={18} /></button>
-            <button
-              onClick={() => setCalendarMonth(new Date(year, month + 1, 1))}
-              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-teal-50 dark:hover:bg-white/10 transition-all text-gray-400 hover:text-teal-700 dark:hover:text-teal-400"
-            ><ChevronRight size={18} /></button>
-          </div>
-          <button 
-            onClick={() => setCalendarMonth(new Date())}
-            className="text-xs font-bold text-teal-600 dark:text-teal-400 ml-2 px-2 py-1 rounded-md hover:bg-teal-50 dark:hover:bg-teal-900/30 transition-colors"
-          >
-            TODAY
-          </button>
-        </div>
-
-        {/* RIGHT — Filter & Add Button */}
-        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
-          
-          <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-xl p-1 shrink-0">
-            <button
-              onClick={() => setViewMode("calendar")}
-              className={`p-1.5 rounded-lg flex items-center justify-center transition-all ${viewMode === "calendar" ? "bg-white dark:bg-gray-700 shadow-sm text-teal-600 dark:text-teal-400" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}
-              title="Calendar View"
-            >
-              <CalendarIcon size={16} />
-            </button>
-            <button
-              onClick={() => setViewMode("list")}
-              className={`p-1.5 rounded-lg flex items-center justify-center transition-all ${viewMode === "list" ? "bg-white dark:bg-gray-700 shadow-sm text-teal-600 dark:text-teal-400" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}
-              title="List View"
-            >
-              <List size={16} />
-            </button>
-          </div>
-
-          {/* Custom Dropdown to force opening downwards */}
-          <div className="relative flex-1 sm:w-48">
-            <button
-              onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-              className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm rounded-xl px-3 py-2 text-left text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-teal-500 flex items-center justify-between gap-2"
-            >
-              <span className="block truncate flex-1">
-                {selectedMemberFilter === "all" 
-                  ? "All Members" 
-                  : allMembers.find(m => m.id === selectedMemberFilter)?.name || "Unknown"}
-              </span>
-              <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
-            </button>
-            
-            {isFilterDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsFilterDropdownOpen(false)} />
-                <div className="absolute top-full mt-2 left-0 right-0 z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl max-h-60 overflow-y-auto py-1 custom-scrollbar">
-                  <button
-                    onClick={() => { setSelectedMemberFilter("all"); setIsFilterDropdownOpen(false); }}
-                    className={`w-full text-left px-4 py-2 text-sm ${selectedMemberFilter === "all" ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 font-bold" : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}
-                  >
-                    All Members
+      {(() => {
+        const activeFilters = (selectedMemberFilter !== "all" ? 1 : 0) + (viewMode === "list" && statusFilter !== "all" ? 1 : 0);
+        return (
+          <div className={`w-full mb-3 ${viewMode === "list" ? "max-w-3xl mx-auto" : ""}`}>
+            <div className="flex items-stretch gap-2">
+              <div className="flex-1 sm:max-w-xs grid grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60">
+                {([["calendar", "Calendar", CalendarIcon], ["list", "List", List]] as const).map(([mode, label, Icon]) => (
+                  <button key={mode} onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode}
+                    className={`min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl text-sm font-bold transition-colors ${viewMode === mode ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+                    <Icon size={14} /> {label}
                   </button>
-                  {allMembers.map(m => (
-                    <button
-                      key={m.id}
-                      onClick={() => { setSelectedMemberFilter(m.id); setIsFilterDropdownOpen(false); }}
-                      className={`w-full text-left px-4 py-2 text-sm ${selectedMemberFilter === m.id ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 font-bold" : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}
-                    >
-                      {m.name}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+                ))}
+              </div>
+              <button onClick={() => { setShowFilters(v => !v); setIsFilterDropdownOpen(false); }} aria-expanded={showFilters}
+                className={`${TOOL} shrink-0 gap-1.5 px-4 rounded-2xl sm:ml-auto`}>
+                <SlidersHorizontal size={15} /> Filter
+                {activeFilters > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center">{activeFilters}</span>}
+              </button>
+            </div>
 
-          <button
-            onClick={() => handleOpenForm()}
-            className="flex items-center justify-center gap-1.5 h-9 px-4 bg-gradient-to-r from-teal-500 to-emerald-600 text-white rounded-xl hover:from-teal-400 hover:to-emerald-500 active:scale-[0.97] text-xs font-bold transition-all shadow-lg shadow-teal-500/30 shrink-0"
-          >
-            <Plus size={14} />
-            <span className="whitespace-nowrap">Request Leave</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ── Calendar Grid ───────────────────────────────────────────────────── */}
-      {viewMode === "calendar" && (
-      <div className="flex-1 bg-white dark:bg-gray-900/90 rounded-2xl border border-gray-200 dark:border-white/8 overflow-hidden shadow-xl dark:shadow-black/40 flex flex-col">
-        {/* Day-of-week header */}
-        <div className="grid grid-cols-7 bg-teal-50/50 dark:bg-teal-900/10 border-b border-gray-100 dark:border-white/8 shrink-0">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-            <div key={d} className="py-3 text-center text-[10px] font-bold text-teal-600/70 dark:text-teal-500/70 uppercase tracking-widest">{d}</div>
-          ))}
-        </div>
-        
-        {/* Grid Cells */}
-        <div className="grid grid-cols-7 flex-1 auto-rows-fr">
-          {Array.from({ length: firstDow }).map((_, i) => (
-            <div key={`empty-${i}`} className="min-h-[100px] border-b border-r border-gray-100 dark:border-white/5 bg-gray-50/30 dark:bg-black/15" />
-          ))}
-          {Array.from({ length: daysInMonth }).map((_, i) => {
-            const day = i + 1;
-            const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-            const isToday = dateStr === todayStr;
-            const isCellPast = dateStr < todayStr;
-            const dayLeaves = leavesByDate[dateStr] || [];
-
-            return (
-              <div
-                key={dateStr}
-                onClick={() => {
-                  if (!isCellPast) {
-                    if (dayLeaves.length > 0) {
-                      setSelectedLeave(dayLeaves[0]);
-                    } else {
-                      handleOpenForm(dateStr);
-                    }
-                  }
-                }}
-                className={`group relative min-h-[100px] border-b border-r border-gray-100 dark:border-white/5 p-1.5 text-left transition-colors flex flex-col ${
-                  isCellPast ? "bg-gray-50/30 dark:bg-black/10 cursor-not-allowed" : "hover:bg-teal-50/40 dark:hover:bg-teal-900/10 cursor-pointer"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1 shrink-0">
-                  <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold transition-all ${
-                    isToday
-                      ? "bg-teal-600 text-white shadow-sm"
-                      : isCellPast
-                        ? "text-gray-300 dark:text-gray-600"
-                        : "text-gray-700 dark:text-gray-300 group-hover:text-teal-700 dark:group-hover:text-teal-300"
-                  }`}>{day}</span>
-                  {!isCellPast && (
-                    <span className="hidden sm:flex w-5 h-5 items-center justify-center rounded-full bg-teal-600 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                      +
+            {showFilters && (
+              <div className="mt-2 p-3 rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700">
+                <p className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">Member</p>
+                {/* Custom Dropdown to force opening downwards */}
+                <div className="relative sm:max-w-xs">
+                  <button onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)} className={`${TOOL} w-full px-3.5 justify-between gap-2`}>
+                    <span className="block truncate flex-1 text-left">
+                      {selectedMemberFilter === "all"
+                        ? "All Members"
+                        : allMembers.find(m => m.id === selectedMemberFilter)?.name || "Unknown"}
                     </span>
+                    <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+                  </button>
+
+                  {isFilterDropdownOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setIsFilterDropdownOpen(false)} />
+                      <div className="absolute top-full mt-2 left-0 right-0 z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1 custom-scrollbar">
+                        {[{ id: "all", name: "All Members" }, ...allMembers].map(m => (
+                          <button
+                            key={m.id}
+                            onClick={() => { setSelectedMemberFilter(m.id); setIsFilterDropdownOpen(false); }}
+                            className={`w-full text-left px-3 py-2 rounded-xl text-sm ${selectedMemberFilter === m.id ? "bg-indigo-600 text-white font-bold" : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
+                          >
+                            {m.name}
+                          </button>
+                        ))}
+                      </div>
+                    </>
                   )}
                 </div>
 
-                {/* Leaves for this day */}
-                <div className="flex-1 overflow-y-auto space-y-1 pr-1 custom-scrollbar w-full">
-                  {dayLeaves.map(leave => (
-                    <div 
-                      key={leave.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedLeave(leave);
-                      }}
-                      className={`w-full text-left truncate text-[10px] sm:text-xs font-semibold px-1.5 py-0.5 rounded border cursor-pointer ${
-                        leave.status === "approved" 
-                          ? getLeaveColor(leave.id)
-                          : leave.status === "rejected"
-                            ? "bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800 line-through opacity-50"
-                            : "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800 border-dashed"
-                      }`}
-                      title={`${leave.memberName} - ${leave.reason || 'No reason'}`}
-                    >
-                      {leave.status === "pending" && <span className="mr-1 text-[9px]">⏳</span>}
-                      {leave.memberName}
+                {viewMode === "list" && (
+                  <>
+                    <p className="text-xs font-bold text-gray-500 dark:text-gray-400 mt-3 mb-1.5">Status</p>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+                      {([["all", "All"], ["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"]] as const).map(([value, label]) => (
+                        <button key={value} onClick={() => setStatusFilter(value)} aria-pressed={statusFilter === value}
+                          className={`min-h-[36px] px-3.5 rounded-full text-[13px] font-bold ${statusFilter === value ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"}`}>
+                          {label}
+                        </button>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                    <button onClick={() => fetchLeaves()} className={`${TOOL} gap-1.5 px-3.5 mt-3`}>
+                      <RefreshCw size={15} className={isLoading ? "animate-spin" : ""} /> Refresh
+                    </button>
+                  </>
+                )}
               </div>
-            );
-          })}
+            )}
+
+            {/* Month arrows only matter on the calendar */}
+            {viewMode === "calendar" && (
+              <div className="mt-3 flex items-center justify-between sm:max-w-xs p-0.5 rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700">
+                <button onClick={() => setCalendarMonth(new Date(year, month - 1, 1))} aria-label="Previous month" className="w-10 h-10 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><ChevronLeft size={18} /></button>
+                <button onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} title="Back to this month" className="min-h-[40px] px-3 rounded-xl text-[15px] font-extrabold text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700">
+                  {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
+                </button>
+                <button onClick={() => setCalendarMonth(new Date(year, month + 1, 1))} aria-label="Next month" className="w-10 h-10 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><ChevronRight size={18} /></button>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* Request Leave floats within thumb reach */}
+      <button
+        onClick={() => handleOpenForm()}
+        className="fixed right-4 sm:right-6 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-1.5 min-h-[50px] px-5 rounded-full text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-black/30"
+      >
+        <Plus size={16} /> Request Leave
+      </button>
+
+      {/* ── Calendar Grid ───────────────────────────────────────────────────── */}
+      {viewMode === "calendar" && (
+      // The list sits beside the calendar when there is room, otherwise below it
+      <div className="grid gap-4 items-start grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
+          {/* Day-of-week header */}
+          <div className="grid grid-cols-7">
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
+              <div key={d} className="py-2 text-center text-xs font-bold text-gray-500 dark:text-gray-400">
+                <span className="sm:hidden">{d[0]}</span><span className="hidden sm:inline">{d}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Grid Cells */}
+          <div className="grid grid-cols-7 gap-1">
+            {Array.from({ length: firstDow }).map((_, i) => <div key={`empty-${i}`} />)}
+            {Array.from({ length: daysInMonth }).map((_, i) => {
+              const day = i + 1;
+              const dateStr = `${monthKey}-${String(day).padStart(2, "0")}`;
+              const isToday = dateStr === todayStr;
+              const isCellPast = dateStr < todayStr;
+              const dayLeaves = leavesByDate[dateStr] || [];
+              const openDay = () => {
+                if (isCellPast) return;
+                if (dayLeaves.length > 0) setSelectedLeave(dayLeaves[0]);
+                else handleOpenForm(dateStr);
+              };
+
+              return (
+                <div
+                  key={dateStr}
+                  data-day={dateStr}
+                  role="button"
+                  tabIndex={isCellPast ? -1 : 0}
+                  aria-label={dayLeaves.length ? `${day}: ${dayLeaves.map(l => l.memberName).join(", ")} on leave` : String(day)}
+                  onClick={openDay}
+                  onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDay(); } }}
+                  className={`min-h-[58px] sm:min-h-[78px] pt-1.5 pb-1 flex flex-col items-center gap-1 rounded-xl transition-colors ${
+                    isCellPast ? "cursor-default" : "cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                  }`}
+                >
+                  <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold ${
+                    isToday ? "bg-indigo-600 text-white" : isCellPast ? "text-gray-400 dark:text-gray-600" : "text-gray-800 dark:text-gray-200"
+                  }`}>{day}</span>
+                  <span className="flex flex-wrap items-center justify-center gap-0.5">
+                    {dayLeaves.map(leave => (
+                      <button
+                        key={leave.id}
+                        onClick={e => { e.stopPropagation(); setSelectedLeave(leave); }}
+                        aria-label={`${leave.memberName} on leave`}
+                        title={`${leave.memberName} - ${leave.reason || "No reason"}`}
+                        className={`w-[22px] h-[22px] rounded-full text-[11px] font-extrabold text-white flex items-center justify-center ${getLeaveColor(leave.id)} ${isCellPast ? "opacity-50" : ""}`}
+                      >
+                        {(leave.memberName || "?")[0].toUpperCase()}
+                      </button>
+                    ))}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Who is away */}
+        <div className="min-w-0" data-away>
+          <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Away this month</h3>
+          {awayThisMonth.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              {isLoading ? "Loading…" : "No one is on leave this month."}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {awayThisMonth.map(leave => {
+                const days = getDurationDays(leave.startDate, leave.endDate);
+                return (
+                  <button key={leave.id} onClick={() => setSelectedLeave(leave)}
+                    className="w-full flex items-center gap-3 p-3 text-left rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors">
+                    <span className={`w-10 h-10 shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(leave.id)}`}>
+                      {(leave.memberName || "?")[0].toUpperCase()}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
+                      <span className="block text-xs text-gray-500 dark:text-gray-400">{formatRange(leave.startDate, leave.endDate)}, {days} {days === 1 ? "day" : "days"}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
       )}
 
       {/* ── List View ──────────────────────────────────────────────────────── */}
-      {viewMode === "list" && (
-        <div className="flex-1 flex flex-col bg-white dark:bg-gray-900/90 rounded-2xl border border-gray-200 dark:border-white/8 overflow-hidden shadow-xl dark:shadow-black/40">
-          <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/30">
-            <h3 className="font-bold text-gray-700 dark:text-gray-300">All Leave Requests</h3>
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as any)}
-                  className="appearance-none bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm px-3 py-1.5 pr-8 focus:outline-none focus:ring-2 focus:ring-teal-500 font-medium text-gray-700 dark:text-gray-200 cursor-pointer"
-                >
-                  <option value="all">All Statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="approved">Approved</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 dark:text-gray-400 pointer-events-none" />
-              </div>
-              <button
-                onClick={(e) => { e.stopPropagation(); fetchLeaves(); }}
-                className="p-1.5 rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                title="Refresh leaves"
-              >
-                <RefreshCw size={16} />
-              </button>
-            </div>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+      {viewMode === "list" && (() => {
+        const waiting = listViewLeaves.filter(l => l.status === "pending");
+        const decided = listViewLeaves.filter(l => l.status !== "pending");
+        const when = (l: LeaveRequest) => {
+          const days = getDurationDays(l.startDate, l.endDate);
+          const thisYear = String(new Date().getFullYear());
+          const year = l.startDate.startsWith(thisYear) && l.endDate.startsWith(thisYear) ? "" : ` ${l.endDate.slice(0, 4)}`;
+          return `${formatRange(l.startDate, l.endDate)}${year}, ${days} ${days === 1 ? "day" : "days"}`;
+        };
+        const avatar = (l: LeaveRequest) => (
+          <span className={`w-10 h-10 shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(l.id)}`}>
+            {(l.memberName || "?")[0].toUpperCase()}
+          </span>
+        );
+        const pill = (l: LeaveRequest) => (
+          <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${
+            l.status === "approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+            : l.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200"
+            : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+          }`}>{l.status[0].toUpperCase() + l.status.slice(1)}</span>
+        );
+        const openOnKey = (l: LeaveRequest) => (e: React.KeyboardEvent) => {
+          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSelectedLeave(l); }
+        };
+
+        return (
+          <div className="w-full max-w-3xl mx-auto">
             {listViewLeaves.length === 0 ? (
-              <div className="text-center text-gray-500 py-10 font-medium">No leave requests found.</div>
+              <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+                {isLoading ? "Loading…" : "No leave requests found."}
+              </p>
             ) : (
-              listViewLeaves.map((leave) => (
-                <div key={leave.id} onClick={() => setSelectedLeave(leave)} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800/50 hover:border-teal-300 dark:hover:border-teal-700 cursor-pointer transition-colors">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded uppercase tracking-wider ${
-                        leave.status === "approved" ? "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200"
-                        : leave.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200"
-                        : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
-                      }`}>
-                        {leave.status}
-                      </span>
-                      <span className="font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
+              <>
+                {waiting.length > 0 && (
+                  <section className="mb-5" data-waiting>
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Waiting for approval ({waiting.length})</h3>
+                    <div className="space-y-2.5">
+                      {waiting.map(leave => (
+                        <div key={leave.id} role="button" tabIndex={0} onClick={() => setSelectedLeave(leave)} onKeyDown={openOnKey(leave)}
+                          className="p-3.5 rounded-2xl cursor-pointer bg-white dark:bg-gray-800/90 border border-amber-400 dark:border-amber-500/80 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                          <div className="flex items-center gap-3">
+                            {avatar(leave)}
+                            <span className="flex-1 min-w-0">
+                              <span className="block break-words text-[15px] font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
+                              <span className="block text-[13px] text-gray-500 dark:text-gray-400">{when(leave)}</span>
+                            </span>
+                            {pill(leave)}
+                          </div>
+                          {leave.reason && (
+                            <p className="mt-2.5 px-3 py-2 rounded-xl text-[13px] break-words line-clamp-3 bg-gray-100 dark:bg-gray-700/50 text-gray-700 dark:text-gray-200">{leave.reason}</p>
+                          )}
+                          {canApprove && (
+                            <div className="flex gap-2 mt-2.5">
+                              <button onClick={e => { e.stopPropagation(); handleUpdateStatus(leave.id, "rejected"); }}
+                                className="flex-1 min-h-[42px] rounded-xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30">Reject</button>
+                              <button onClick={e => { e.stopPropagation(); handleUpdateStatus(leave.id, "approved"); }}
+                                className="flex-1 min-h-[42px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">Approve</button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                    <div className="text-sm text-gray-500 dark:text-gray-400">
-                      <span className="font-semibold text-gray-700 dark:text-gray-300">{leave.startDate}</span> to <span className="font-semibold text-gray-700 dark:text-gray-300">{leave.endDate}</span>
-                      <span className="ml-2 text-xs opacity-70">({getDurationDays(leave.startDate, leave.endDate)} days)</span>
+                  </section>
+                )}
+
+                {decided.length > 0 && (
+                  <section data-decided>
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Already decided</h3>
+                    <div className="rounded-2xl overflow-hidden bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 divide-y divide-gray-200 dark:divide-gray-700/60">
+                      {decided.map(leave => (
+                        <button key={leave.id} onClick={() => setSelectedLeave(leave)}
+                          className="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                          {avatar(leave)}
+                          <span className="flex-1 min-w-0">
+                            <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
+                            <span className="block text-xs text-gray-500 dark:text-gray-400">{when(leave)}</span>
+                            {leave.reason && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{leave.reason}</span>}
+                          </span>
+                          {pill(leave)}
+                        </button>
+                      ))}
                     </div>
-                    {leave.reason && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400 italic mt-1 line-clamp-1">"{leave.reason}"</p>
-                    )}
-                  </div>
-                  
-                  {/* Quick Actions (Admin) */}
-                  {canApprove && leave.status === "pending" && (
-                    <div className="flex gap-2 shrink-0">
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); handleUpdateStatus(leave.id, "approved"); }}
-                        className="px-4 py-1.5 text-sm font-bold bg-teal-500 hover:bg-teal-600 text-white rounded-lg transition-colors"
-                      >Approve</button>
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); handleUpdateStatus(leave.id, "rejected"); }}
-                        className="px-4 py-1.5 text-sm font-bold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors"
-                      >Reject</button>
-                    </div>
-                  )}
-                </div>
-              ))
+                  </section>
+                )}
+              </>
             )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
-      {/* ── Request Form Modal ──────────────────────────────────────────────── */}
-      {showRequestForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col border border-gray-200 dark:border-gray-800">
-            {/* Header */}
-            <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gray-50 dark:bg-gray-900/50">
-              <div className="flex items-center gap-2 text-teal-600 dark:text-teal-400">
-                <CalendarOff size={18} />
-                <h3 className="font-bold">Request Leave</h3>
-              </div>
-              <button 
-                onClick={() => setShowRequestForm(false)}
-                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-400 transition-colors"
-              >
-                <X size={16} />
-              </button>
-            </div>
+      {/* ── Request Form ────────────────────────────────────────────────────── */}
+      {showRequestForm && (() => {
+        const year = formMonth.getFullYear();
+        const month = formMonth.getMonth();
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const isoOf = (day: number) => `${year}-${pad(month + 1)}-${pad(day)}`;
+        const short = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        const dayCount = formStartDate && formEndDate
+          ? Math.round((Date.parse(formEndDate) - Date.parse(formStartDate)) / 86400000) + 1 : 0;
+        const pickDay = (iso: string) => {
+          if (pickingEnd && iso >= formStartDate) { setFormEndDate(iso); setPickingEnd(false); }
+          else { setFormStartDate(iso); setFormEndDate(iso); setPickingEnd(true); }
+        };
+        const step = (by: number) => setFormMonth(new Date(year, month + by, 1));
+        const label = "block text-[13px] font-bold text-gray-900 dark:text-white";
+        const field = "mt-1.5 w-full min-h-[44px] rounded-xl px-3 text-sm font-normal bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500";
+        const navBtn = "w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 disabled:opacity-30";
+        return (
+          <div className="fixed inset-0 z-[700] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4" onClick={() => !isSubmitting && setShowRequestForm(false)}>
+            <div role="dialog" aria-label="Request leave" onClick={e => e.stopPropagation()}
+              className="w-full sm:max-w-md max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+              <h3 className="shrink-0 px-5 pt-5 pb-3 text-xl font-extrabold text-gray-900 dark:text-white">Request leave</h3>
 
-            {/* Body */}
-            <div className="p-5 space-y-4">
-              
-              {isAdmin && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                    Member (Admin override)
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-3 space-y-3">
+                {isAdmin && (
+                  <label className={label}>Member
+                    <select value={formMemberId} onChange={(e) => setFormMemberId(e.target.value)} className={field}>
+                      <option value="" disabled>Select member...</option>
+                      {allMembers.map(m => (
+                        <option key={m.id} value={m.id}>{m.name}</option>
+                      ))}
+                    </select>
                   </label>
-                  <select
-                    value={formMemberId}
-                    onChange={(e) => setFormMemberId(e.target.value)}
-                    className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500 outline-none"
-                  >
-                    <option value="" disabled>Select member...</option>
-                    {allMembers.map(m => (
-                      <option key={m.id} value={m.id}>{m.name}</option>
+                )}
+
+                <div className="rounded-2xl p-2.5 border border-gray-200 dark:border-gray-700">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <button type="button" onClick={() => step(-1)} disabled={isoOf(1).slice(0, 7) <= todayStr.slice(0, 7)} aria-label="Previous month" className={navBtn}><ChevronLeft size={16} /></button>
+                    <span className="text-sm font-bold text-gray-900 dark:text-white">{formMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>
+                    <button type="button" onClick={() => step(1)} aria-label="Next month" className={navBtn}><ChevronRight size={16} /></button>
+                  </div>
+                  <div className="grid grid-cols-7 gap-y-0.5 text-center">
+                    {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                      <span key={i} className="text-[11px] font-bold text-gray-400">{d}</span>
                     ))}
-                  </select>
+                    {Array.from({ length: new Date(year, month, 1).getDay() }, (_, i) => <span key={`blank${i}`} />)}
+                    {Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => {
+                      const iso = isoOf(i + 1);
+                      const isEdge = iso === formStartDate || iso === formEndDate;
+                      const isBetween = iso > formStartDate && iso < formEndDate && !!formStartDate;
+                      return (
+                        <button key={iso} type="button" onClick={() => pickDay(iso)} disabled={iso < todayStr}
+                          aria-label={short(iso)} aria-pressed={isEdge || isBetween}
+                          className={`min-h-[40px] text-[13px] font-bold disabled:opacity-30 ${
+                            isEdge ? "rounded-xl bg-indigo-600 text-white"
+                              : isBetween ? "bg-indigo-100 dark:bg-indigo-900/50 text-indigo-900 dark:text-indigo-100"
+                              : "rounded-xl text-gray-900 dark:text-white enabled:hover:bg-gray-100 dark:enabled:hover:bg-gray-700"
+                          }`}>
+                          {i + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                    Start Date
-                  </label>
-                  <DatePicker 
-                    value={formStartDate} 
-                    onChange={setFormStartDate}
-                    className="w-full"
-                    min={todayStr}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                    End Date
-                  </label>
-                  <DatePicker 
-                    value={formEndDate} 
-                    onChange={setFormEndDate}
-                    className="w-full"
-                    min={formStartDate || todayStr}
-                  />
-                </div>
-              </div>
+                <p className="text-sm font-bold text-gray-900 dark:text-white" aria-live="polite">
+                  {!dayCount ? "Tap the first day"
+                    : `${dayCount === 1 ? short(formStartDate) : `${short(formStartDate)} to ${short(formEndDate)}`} · ${dayCount} day${dayCount > 1 ? "s" : ""}`}
+                  {pickingEnd && dayCount > 0 && <span className="block text-xs font-normal text-gray-500 dark:text-gray-400">Tap a later day if you need more than one.</span>}
+                </p>
 
-              <div>
-                <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                  Reason (Required)
+                <label className={label}>Reason
+                  <textarea
+                    value={formReason}
+                    onChange={(e) => setFormReason(e.target.value)}
+                    placeholder="Vacation, sick, personal…"
+                    className={`${field} min-h-[72px] py-2.5 resize-y`}
+                  />
                 </label>
-                <textarea
-                  value={formReason}
-                  onChange={(e) => setFormReason(e.target.value)}
-                  placeholder="e.g. Vacation, Sick, Personal..."
-                  className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-teal-500 outline-none min-h-[80px] resize-y"
-                />
-              </div>
 
-              {/* Notice */}
-              <div className="flex gap-3 items-start bg-teal-50 dark:bg-teal-900/20 text-teal-800 dark:text-teal-300 p-3 rounded-xl text-xs">
-                <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                <p>
-                  All leave requests must be approved by an admin or leader. If your approved leave falls on a Mid-Week or Sunday service date, you won't be added to the schedule lineup.
+                <p className="rounded-xl px-3 py-2.5 text-xs bg-indigo-50 dark:bg-indigo-900/30 text-indigo-900 dark:text-indigo-100">
+                  An admin approves each request. Once approved, you won't be added to the lineup for Midweek or Sunday services on those dates.
                 </p>
               </div>
 
-            </div>
-
-            {/* Footer */}
-            <div className="p-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 flex justify-end gap-2">
-              <button
-                onClick={() => setShowRequestForm(false)}
-                className="px-4 py-2 text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800 rounded-xl transition-colors"
-                disabled={isSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSubmitLeave}
-                disabled={isSubmitting || !formStartDate || !formEndDate || !formMemberId || !formReason.trim()}
-                className="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all shadow-md shadow-teal-500/20"
-              >
-                {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                Submit Request
-              </button>
+              <div className="shrink-0 flex gap-2 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <button onClick={() => setShowRequestForm(false)} disabled={isSubmitting}
+                  className="min-h-[46px] px-5 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSubmitLeave}
+                  disabled={isSubmitting || !formStartDate || !formEndDate || !formMemberId || !formReason.trim()}
+                  className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+                  Send request
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
-      {/* Leave Details Modal */}
-      {selectedLeave && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-0">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setSelectedLeave(null)} />
-          <div className="relative w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
-              <h3 className="font-bold text-gray-900 dark:text-white">Leave Details</h3>
-              <button 
-                onClick={() => setSelectedLeave(null)}
-                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-400 transition-colors"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            
-            <div className="p-5 space-y-4">
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">Member</p>
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">{selectedLeave.memberName}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">From</p>
-                  <p className="text-sm text-gray-900 dark:text-white">{selectedLeave.startDate}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">To</p>
-                  <p className="text-sm text-gray-900 dark:text-white">{selectedLeave.endDate}</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">Status</p>
-                <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded ${
-                  selectedLeave.status === "approved" ? "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200"
-                  : selectedLeave.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200"
-                  : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
-                }`}>
-                  {selectedLeave.status.toUpperCase()}
+      {/* ── Leave Details ──────────────────────────────────────────────────── */}
+      {selectedLeave && (() => {
+        const leave = selectedLeave;
+        const at = (iso: string) => new Date(iso + "T00:00:00");
+        const start = at(leave.startDate);
+        const end = at(leave.endDate < leave.startDate ? leave.startDate : leave.endDate);
+        // Whole weeks (Sunday to Saturday) covering the leave
+        const weeks: Date[][] = [];
+        const cursor = new Date(start);
+        cursor.setDate(cursor.getDate() - cursor.getDay());
+        while (cursor <= end && weeks.length < 60) {
+          weeks.push(Array.from({ length: 7 }, (_, i) => new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + i)));
+          cursor.setDate(cursor.getDate() + 7);
+        }
+        const shownWeeks = weeks.slice(0, 5);
+        const dayCount = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+        const sundays = weeks.flat().filter(d => d.getDay() === 0 && d >= start && d <= end);
+        const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
+        const range = dayCount === 1 ? fmt(start) : `${fmt(start)} to ${fmt(end)}`;
+        const close = () => setSelectedLeave(null);
+        return (
+          <div className="fixed inset-0 z-[700] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4" onClick={close}>
+            <div role="dialog" aria-label="Leave details" onClick={e => e.stopPropagation()}
+              className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+              <div className="flex items-center gap-3">
+                <span className={`w-11 h-11 shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(leave.id)}`}>
+                  {(leave.memberName || "?")[0].toUpperCase()}
                 </span>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-lg font-bold break-words text-gray-900 dark:text-white">{leave.memberName}</h3>
+                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                    leave.status === "approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+                    : leave.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200"
+                    : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+                  }`}>{leave.status === "pending" ? "Waiting for approval" : leave.status === "approved" ? "Approved" : "Rejected"}</span>
+                </div>
+                <button onClick={close} aria-label="Close" className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+                  <X size={16} />
+                </button>
               </div>
-              {selectedLeave.reason && (
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">Reason</p>
-                  <p className="text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-800 p-3 rounded-xl">{selectedLeave.reason}</p>
+
+              <div className="space-y-1">
+                {shownWeeks.map(week => (
+                  <div key={week[0].getTime()} className="grid grid-cols-7 gap-1 text-center">
+                    {week.map(d => {
+                      const off = d >= start && d <= end;
+                      return (
+                        <span key={d.getTime()} data-off={off || undefined}
+                          className={`rounded-xl py-1.5 border ${off ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white"}`}>
+                          <span className={`block text-[11px] font-bold ${off ? "text-white" : "text-gray-400"}`}>{d.toLocaleDateString("en-US", { weekday: "short" })}</span>
+                          <span className="block text-[15px] font-extrabold">{d.getDate()}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ))}
+                {weeks.length > shownWeeks.length && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">And {weeks.length - shownWeeks.length} more week{weeks.length - shownWeeks.length > 1 ? "s" : ""}.</p>
+                )}
+              </div>
+
+              <p className="text-[13px] font-bold text-gray-900 dark:text-white">
+                {range} · {dayCount} day{dayCount > 1 ? "s" : ""}
+                {sundays.length === 1 ? ` · includes Sunday, ${fmt(sundays[0])}` : sundays.length > 1 ? ` · includes ${sundays.length} Sundays` : ""}
+              </p>
+
+              {leave.reason && (
+                <div className="rounded-xl px-3 py-2.5 bg-gray-100 dark:bg-gray-700/40">
+                  <p className="text-xs font-bold text-gray-500 dark:text-gray-400">Reason</p>
+                  <p className="text-sm whitespace-pre-wrap break-words text-gray-800 dark:text-gray-200">{leave.reason}</p>
                 </div>
               )}
-            </div>
 
-            {/* Actions for Admin / Owner */}
-            <div className="p-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 flex flex-col gap-2">
-              {canApprove && selectedLeave.status === "pending" && (
-                <div className="flex gap-2 w-full">
-                  <button 
-                    onClick={() => { handleUpdateStatus(selectedLeave.id, "approved"); setSelectedLeave(null); }}
-                    className="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl transition-colors"
-                  >Approve</button>
-                  <button 
-                    onClick={() => { handleUpdateStatus(selectedLeave.id, "rejected"); setSelectedLeave(null); }}
-                    className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl transition-colors"
-                  >Reject</button>
+              {canApprove && leave.status === "pending" && (
+                <div className="flex gap-2">
+                  <button onClick={() => { handleUpdateStatus(leave.id, "rejected"); close(); }}
+                    className="flex-1 min-h-[48px] rounded-2xl text-sm font-bold text-white bg-red-600 hover:bg-red-700">Reject</button>
+                  <button onClick={() => { handleUpdateStatus(leave.id, "approved"); close(); }}
+                    className="flex-1 min-h-[48px] rounded-2xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700">Approve</button>
                 </div>
               )}
               {isAdmin && (
-                <button 
-                  onClick={() => { handleDeleteLeave(selectedLeave.id); setSelectedLeave(null); }}
-                  className="w-full bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 font-bold py-2.5 rounded-xl transition-colors"
-                >Delete Request</button>
+                <button onClick={() => { handleDeleteLeave(leave.id); close(); }}
+                  className="w-full min-h-[40px] text-[13px] font-bold text-red-600 dark:text-red-400">Delete request</button>
               )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
     </div>
   );

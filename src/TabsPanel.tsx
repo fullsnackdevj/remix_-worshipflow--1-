@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Check, Copy, Guitar, Piano, Grid3x3, FileText, AlertTriangle, Minus, Music, X } from "lucide-react";
+import { Plus, Trash2, Check, Copy, Guitar, Piano, Grid3x3, FileText, AlertTriangle, Minus, Music, X, ChevronDown } from "lucide-react";
 import type { SongTab, TabInstrument } from "./types";
 import TabGridEditor from "./TabGridEditor";
 import PianoVoicingEditor from "./PianoVoicingEditor";
@@ -24,13 +24,6 @@ const copyText = async (text: string) => {
   }
 };
 
-const fieldStyle: React.CSSProperties = {
-  background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)",
-  color: "rgba(255,255,255,0.88)", borderRadius: 10, outline: "none",
-};
-const labelCls = "block text-[10px] font-bold uppercase tracking-widest mb-1";
-const labelStyle: React.CSSProperties = { color: "rgba(255,255,255,0.35)" };
-
 /** One-line summary e.g. "Guitar · Drop D · Capo 2" or "Piano / Keys · Voicings" */
 const tabSubtitle = (t: SongTab) => {
   if (t.instrument === "piano") {
@@ -50,6 +43,7 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
   const [activeId, setActiveId] = useState<string | null>(tabs[0]?.id ?? null);
   const [mode, setMode] = useState<"grid" | "text">("grid");
   const [copied, setCopied] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [editingStringIdx, setEditingStringIdx] = useState<number | null>(null);
   const [editingStringVal, setEditingStringVal] = useState("");
 
@@ -172,7 +166,8 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
     }
   }, [mode, active?.id, parsedForGrid, isPiano]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const unreadable = !isPiano && mode === "grid" && !!active && active.content.trim() !== "" && !parsedForGrid;
+  // checks the current text, so notes typed into a new tab are not reported as unreadable
+  const unreadable = !isPiano && mode === "grid" && !!active && active.content.trim() !== "" && !parseTab(active.content);
 
   const insertTemplate = (t: SongTab) => {
     if (t.instrument === "piano") {
@@ -187,18 +182,16 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
   // ── Empty state ──
   if (!active) {
     return (
-      <div className="flex flex-col items-center text-center py-10 px-4 rounded-xl"
-        style={{ border: `1.5px dashed rgba(${ACCENT},0.3)`, background: `rgba(${ACCENT},0.04)` }}>
-        <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3" style={{ background: `rgba(${ACCENT},0.12)` }}>
-          <Music size={22} style={{ color: `rgb(${ACCENT})` }} />
+      <div className="flex flex-col items-center text-center py-10 px-4 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-700">
+        <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-500">
+          <Music size={22} />
         </div>
-        <p className="text-sm font-semibold text-white">No tabs or voicings yet</p>
-        <p className="text-xs mt-1 mb-4" style={{ color: "rgba(255,255,255,0.4)" }}>
+        <p className="text-sm font-semibold text-gray-900 dark:text-white">No tabs or voicings yet</p>
+        <p className="text-xs mt-1 mb-4 text-gray-500 dark:text-gray-400">
           Create a guitar/bass tab or piano chord voicing chart for this song.
         </p>
         <button type="button" onClick={addTab}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white active:scale-95 transition-all"
-          style={{ background: `linear-gradient(135deg, rgb(13,148,136), rgb(${ACCENT}))`, boxShadow: `0 4px 14px rgba(${ACCENT},0.3)` }}>
+          className="flex items-center gap-2 px-4 min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-semibold text-white">
           <Plus size={15} /> Create a tab
         </button>
       </div>
@@ -212,67 +205,77 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
   return (
     <div className="space-y-3">
       {/* Tab pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {tabs.map(t => {
           const Icon = t.instrument === "piano" ? Piano : Guitar;
           return (
-            <button key={t.id} type="button" onClick={() => setActiveId(t.id)}
-              className="shrink-0 flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-semibold transition-all"
-              style={t.id === active.id
-                ? { background: `rgba(${ACCENT},0.18)`, color: `rgb(${ACCENT})`, border: `1px solid rgba(${ACCENT},0.45)` }
-                : { background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.08)" }}>
-              <Icon size={12} className="opacity-75" />
+            <button key={t.id} type="button" onClick={() => setActiveId(t.id)} aria-pressed={t.id === active.id}
+              className={`shrink-0 flex items-center gap-1.5 px-4 h-10 rounded-full text-sm font-semibold border transition-colors ${t.id === active.id ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400"}`}>
+              <Icon size={14} />
               {t.label.trim() || "Untitled"}
             </button>
           );
         })}
         {tabs.length < MAX_TABS && (
           <button type="button" onClick={addTab}
-            className="shrink-0 flex items-center gap-1 px-3 h-8 rounded-full text-xs font-semibold transition-all active:scale-95"
-            style={{ background: "transparent", color: "rgba(255,255,255,0.45)", border: "1px dashed rgba(255,255,255,0.18)" }}>
-            <Plus size={12} /> Add tab
+            className="shrink-0 flex items-center gap-1 px-4 h-10 rounded-full text-sm font-semibold border border-dashed border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:text-indigo-600">
+            <Plus size={14} /> Add tab
           </button>
         )}
       </div>
 
+      {/* Settings and strings fold into one line */}
+      <div className="rounded-xl border border-gray-200 dark:border-gray-700">
+        <button type="button" onClick={() => setShowSettings(v => !v)} aria-expanded={showSettings}
+          className="w-full min-h-[48px] flex items-center justify-between gap-3 px-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">
+          <span className="min-w-0 py-1.5">
+            <span className="block truncate">{active.label.trim() || "Untitled"}</span>
+            <span className="block text-xs font-medium text-gray-500 dark:text-gray-400">{tabSubtitle(active)}</span>
+          </span>
+          <span className="shrink-0 flex items-center gap-1 text-indigo-600 dark:text-indigo-300">
+            Settings <ChevronDown size={16} className={`transition-transform ${showSettings ? "rotate-180" : ""}`} />
+          </span>
+        </button>
+        {showSettings && (
+          <div className="space-y-3 p-3 border-t border-gray-200 dark:border-gray-700">
       {/* Settings */}
       <div className={`grid ${isPiano ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2 sm:grid-cols-4"} gap-2.5`}>
         <div>
-          <label className={labelCls} style={labelStyle}>Label</label>
+          <label className="block text-xs font-semibold mb-1 text-gray-500 dark:text-gray-400">Label</label>
           <input value={active.label} maxLength={40} onChange={e => update(active.id, { label: e.target.value })}
-            placeholder={isPiano ? "Intro Piano Voicings" : "Intro Riff"} className="w-full px-3 h-9 text-sm" style={fieldStyle} />
+            placeholder={isPiano ? "Intro Piano Voicings" : "Intro Riff"} className="w-full h-11 px-3 rounded-xl border text-sm outline-none bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white focus:border-indigo-500" />
         </div>
         <div>
-          <label className={labelCls} style={labelStyle}>Instrument</label>
+          <label className="block text-xs font-semibold mb-1 text-gray-500 dark:text-gray-400">Instrument</label>
           <select value={active.instrument} onChange={e => onInstrument(active, e.target.value as TabInstrument)}
-            className="w-full px-2.5 h-9 text-sm" style={fieldStyle}>
+            className="w-full h-11 px-3 rounded-xl border text-sm outline-none bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white focus:border-indigo-500">
             {(Object.keys(INSTRUMENTS) as TabInstrument[]).map(k => (
-              <option key={k} value={k} style={{ background: "#13151f" }}>{INSTRUMENTS[k].label}</option>
+              <option key={k} value={k}>{INSTRUMENTS[k].label}</option>
             ))}
           </select>
         </div>
         {!isPiano && (
           <>
             <div>
-              <label className={labelCls} style={labelStyle}>Tuning</label>
+              <label className="block text-xs font-semibold mb-1 text-gray-500 dark:text-gray-400">Tuning</label>
               <select
                 value={isCustom ? "__custom" : currentTuningName}
                 onChange={e => {
                   const p = presets.find(x => x.name === e.target.value);
                   if (p) retune(active, active.instrument, [...p.tuning]);
                 }}
-                className="w-full px-2.5 h-9 text-sm" style={fieldStyle}>
-                {presets.map(p => <option key={p.name} value={p.name} style={{ background: "#13151f" }}>{p.name}</option>)}
-                {isCustom && <option value="__custom" style={{ background: "#13151f" }}>{currentTuningName}</option>}
+                className="w-full h-11 px-3 rounded-xl border text-sm outline-none bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white focus:border-indigo-500">
+                {presets.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+                {isCustom && <option value="__custom">{currentTuningName}</option>}
               </select>
             </div>
             <div>
-              <label className={labelCls} style={labelStyle}>Capo</label>
+              <label className="block text-xs font-semibold mb-1 text-gray-500 dark:text-gray-400">Capo</label>
               <select value={active.capo} onChange={e => update(active.id, { capo: Number(e.target.value) })}
-                className="w-full px-2.5 h-9 text-sm" style={fieldStyle}>
-                <option value={0} style={{ background: "#13151f" }}>No capo</option>
+                className="w-full h-11 px-3 rounded-xl border text-sm outline-none bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white focus:border-indigo-500">
+                <option value={0}>No capo</option>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map(n => (
-                  <option key={n} value={n} style={{ background: "#13151f" }}>Fret {n}</option>
+                  <option key={n} value={n}>Fret {n}</option>
                 ))}
               </select>
             </div>
@@ -282,61 +285,31 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
 
       {/* Extended range & Strings bar for guitar and bass */}
       {!isPiano && (
-        <div className="rounded-xl p-3 space-y-2.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
+        <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.45)" }}>
-                Strings ({active.tuning.length}):
-              </span>
+              <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Strings</span>
               {/* Stepper */}
-              <div className="flex items-center rounded-lg overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)" }}>
-                <button
-                  type="button"
-                  title="Remove bottom string"
-                  disabled={active.tuning.length <= 2}
-                  onClick={() => handleRemoveString(active, active.tuning.length - 1)}
-                  className="w-6 h-6 flex items-center justify-center transition-colors disabled:opacity-25"
-                  style={{ color: "rgba(255,255,255,0.7)" }}
-                >
-                  <Minus size={11} />
-                </button>
-                <span className="px-2 text-xs font-mono font-bold select-none" style={{ color: `rgb(${ACCENT})` }}>
-                  {active.tuning.length}
-                </span>
-                <button
-                  type="button"
-                  title="Add low string (bottom)"
-                  disabled={active.tuning.length >= 12}
-                  onClick={() => handleAddBottomString(active)}
-                  className="w-6 h-6 flex items-center justify-center transition-colors disabled:opacity-25"
-                  style={{ color: "rgba(255,255,255,0.7)" }}
-                >
-                  <Plus size={11} />
-                </button>
-              </div>
+              <button type="button" title="Remove bottom string" aria-label="Remove bottom string" disabled={active.tuning.length <= 2}
+                onClick={() => handleRemoveString(active, active.tuning.length - 1)}
+                className="w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 enabled:hover:bg-indigo-100 dark:enabled:hover:bg-indigo-900/40 disabled:opacity-30"><Minus size={14} /></button>
+              <span className="w-5 text-center text-sm font-mono font-bold text-gray-900 dark:text-white">{active.tuning.length}</span>
+              <button type="button" title="Add low string (bottom)" aria-label="Add low string (bottom)" disabled={active.tuning.length >= 12}
+                onClick={() => handleAddBottomString(active)}
+                className="w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 enabled:hover:bg-indigo-100 dark:enabled:hover:bg-indigo-900/40 disabled:opacity-30"><Plus size={14} /></button>
             </div>
 
             {/* Quick Add Buttons */}
             <div className="flex items-center gap-1.5 ml-auto">
-              <button
-                type="button"
-                disabled={active.tuning.length >= 12}
-                onClick={() => handleAddTopString(active)}
-                className="flex items-center gap-1 px-2.5 h-6 rounded-md text-[11px] font-semibold transition-colors disabled:opacity-30"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.8)" }}
-                title="Add higher-pitch string to top of staff (e.g. High C for 6-string bass, or high a for guitar)"
-              >
-                <Plus size={10} style={{ color: `rgb(${ACCENT})` }} /> + High String
+              <button type="button" disabled={active.tuning.length >= 12} onClick={() => handleAddTopString(active)}
+                className="flex items-center gap-1 px-3 h-10 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 enabled:hover:bg-indigo-100 dark:enabled:hover:bg-indigo-900/40 disabled:opacity-30"
+                title="Add higher-pitch string to top of staff (e.g. High C for 6-string bass, or high a for guitar)">
+                <Plus size={12} /> High String
               </button>
-              <button
-                type="button"
-                disabled={active.tuning.length >= 12}
-                onClick={() => handleAddBottomString(active)}
-                className="flex items-center gap-1 px-2.5 h-6 rounded-md text-[11px] font-semibold transition-colors disabled:opacity-30"
-                style={{ background: `rgba(${ACCENT},0.15)`, border: `1px solid rgba(${ACCENT},0.35)`, color: `rgb(${ACCENT})` }}
-                title="Add lower-pitch string to bottom of staff (e.g. 7th string B, 8th string F#, 5-string bass B)"
-              >
-                <Plus size={10} /> + Low String
+              <button type="button" disabled={active.tuning.length >= 12} onClick={() => handleAddBottomString(active)}
+                className="flex items-center gap-1 px-3 h-10 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 enabled:hover:bg-indigo-100 dark:enabled:hover:bg-indigo-900/40 disabled:opacity-30"
+                title="Add lower-pitch string to bottom of staff (e.g. 7th string B, 8th string F#, 5-string bass B)">
+                <Plus size={12} /> Low String
               </button>
             </div>
           </div>
@@ -348,11 +321,7 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
               return (
                 <div
                   key={idx}
-                  className="group relative flex items-center rounded-lg border transition-all shrink-0"
-                  style={{
-                    background: isEditing ? `rgba(${ACCENT},0.15)` : "rgba(255,255,255,0.04)",
-                    borderColor: isEditing ? `rgba(${ACCENT},0.5)` : "rgba(255,255,255,0.09)",
-                  }}
+                  className={`group relative flex items-center rounded-xl border shrink-0 ${isEditing ? "border-indigo-500" : "border-gray-200 dark:border-gray-700"}`}
                 >
                   {isEditing ? (
                     <input
@@ -375,8 +344,7 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
                           setEditingStringIdx(null);
                         }
                       }}
-                      className="w-12 h-7 px-1 text-center font-mono text-xs font-bold rounded outline-none"
-                      style={{ color: `rgb(${ACCENT})`, background: "#0e1018" }}
+                      className="w-12 h-10 px-1 text-center font-mono text-sm font-bold rounded-xl outline-none bg-transparent text-indigo-600 dark:text-indigo-300"
                     />
                   ) : (
                     <button
@@ -386,10 +354,9 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
                         setEditingStringVal(strLabel);
                       }}
                       title={`Click to edit tuning of string #${idx + 1} (${strLabel})`}
-                      className="flex items-center gap-1.5 px-2 h-7 text-xs font-mono font-bold transition-colors"
-                      style={{ color: "rgba(255,255,255,0.9)" }}
+                      className="flex items-center gap-1.5 px-2.5 h-10 text-sm font-mono font-bold text-gray-900 dark:text-white"
                     >
-                      <span className="text-[9px] font-sans font-normal opacity-40">#{idx + 1}</span>
+                      <span className="text-[10px] font-sans font-normal text-gray-400">#{idx + 1}</span>
                       <span>{strLabel}</span>
                     </button>
                   )}
@@ -399,8 +366,7 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
                       type="button"
                       title={`Remove string #${idx + 1} (${strLabel})`}
                       onClick={() => handleRemoveString(active, idx)}
-                      className="w-5 h-7 flex items-center justify-center opacity-40 hover:opacity-100 hover:text-red-400 transition-all pr-1"
-                      style={{ color: "rgba(255,255,255,0.5)" }}
+                      className="w-8 h-10 flex items-center justify-center text-gray-400 hover:text-red-500"
                     >
                       <X size={10} />
                     </button>
@@ -412,7 +378,7 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
 
           {/* Quick presets row */}
           <div className="flex items-center gap-1.5 overflow-x-auto pt-0.5">
-            <span className="text-[9px] uppercase tracking-wider shrink-0" style={{ color: "rgba(255,255,255,0.3)" }}>Presets:</span>
+            <span className="text-xs shrink-0 text-gray-500 dark:text-gray-400">Presets:</span>
             {presets.map(p => {
               const isCurrent = p.tuning.join(",") === active.tuning.join(",");
               return (
@@ -420,10 +386,7 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
                   key={p.name}
                   type="button"
                   onClick={() => retune(active, active.instrument, [...p.tuning])}
-                  className="shrink-0 px-2 py-0.5 rounded text-[10px] font-medium transition-all"
-                  style={isCurrent
-                    ? { background: `rgba(${ACCENT},0.2)`, color: `rgb(${ACCENT})`, border: `1px solid rgba(${ACCENT},0.45)` }
-                    : { background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.45)", border: "1px solid rgba(255,255,255,0.08)" }}
+                  className={`shrink-0 px-3 h-9 rounded-xl text-xs font-semibold border ${isCurrent ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400"}`}
                 >
                   {p.name.split(":")[0]} ({p.tuning.length}-Str)
                 </button>
@@ -433,21 +396,23 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
         </div>
       )}
 
+          </div>
+        )}
+      </div>
+
       {/* Mode toggle + delete */}
       <div className="flex items-center gap-2">
-        <div className="flex rounded-lg p-0.5" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
+        <div className="flex rounded-xl p-1 gap-1 bg-gray-100 dark:bg-gray-900/60">
           {([["grid", isPiano ? "Visual Keys" : "Grid", isPiano ? Piano : Grid3x3], ["text", "Text", FileText]] as const).map(([k, label, Icon]) => (
-            <button key={k} type="button" onClick={() => setMode(k)}
-              className="flex items-center gap-1.5 px-3 h-7 rounded-md text-xs font-semibold transition-all"
-              style={mode === k ? { background: `rgba(${ACCENT},0.2)`, color: `rgb(${ACCENT})` } : { color: "rgba(255,255,255,0.45)" }}>
-              <Icon size={12} /> {label}
+            <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={mode === k}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 h-10 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors ${mode === k ? "bg-indigo-600 text-white shadow-sm" : "text-gray-500 dark:text-gray-400"}`}>
+              <Icon size={14} /> {label}
             </button>
           ))}
         </div>
         <button type="button" onClick={() => deleteTab(active)}
-          className="ml-auto flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-semibold transition-all hover:bg-red-500/10"
-          style={{ color: "rgba(248,113,113,0.8)", border: "1px solid rgba(248,113,113,0.2)" }}>
-          <Trash2 size={13} /> Delete tab
+          className="ml-auto flex items-center gap-1.5 px-2.5 sm:px-3 h-11 whitespace-nowrap rounded-xl text-sm font-semibold text-red-500 border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-900/20">
+          <Trash2 size={14} /> Delete tab
         </button>
       </div>
 
@@ -463,21 +428,20 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => insertTemplate(active)}
-                className="flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-semibold"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.65)" }}>
+                className="flex items-center gap-1.5 px-3 h-10 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
                 <Plus size={13} /> Insert chord template
               </button>
-              <span className="ml-auto text-[10px]" style={{ color: "rgba(255,255,255,0.25)" }}>{active.content.length} chars</span>
+              <span className="ml-auto text-xs text-gray-500 dark:text-gray-400">{active.content.length} chars</span>
             </div>
             <textarea
               value={active.content}
               onChange={e => update(active.id, { content: e.target.value })}
               wrap="off" spellCheck={false} rows={12}
               placeholder={"[Chord 1: Cmaj7]\nLH: C2\nRH: E4 G4 B4\nPatch: Grand Piano\nNotes: Root in LH, arpeggiate\n\n[Chord 2: G/B]\nLH: B2\nRH: D4 G4 B4"}
-              className="w-full px-3 py-2.5 text-xs font-mono outline-none rounded-xl overflow-x-auto whitespace-pre"
-              style={{ background: "#0e1018", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.85)", caretColor: `rgb(${ACCENT})`, resize: "vertical" }}
+              className="w-full px-3 py-2.5 text-xs font-mono rounded-xl overflow-x-auto whitespace-pre outline-none border bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-500"
+              style={{ resize: "vertical" }}
             />
-            <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.28)" }}>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
               Specify chords with <span className="font-mono">[Chord: ...]</span>, <span className="font-mono">LH:</span> notes, and <span className="font-mono">RH:</span> notes. Switch back to <b>Visual Keys</b> to see and edit the interactive mini piano keyboard.
             </p>
           </div>
@@ -486,8 +450,7 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
         mode === "grid" ? (
           <>
             {unreadable && (
-              <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs"
-                style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.25)", color: "rgba(253,224,71,0.9)" }}>
+              <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs border bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200">
                 <AlertTriangle size={14} className="shrink-0 mt-0.5" />
                 <span>This text isn't in a format the grid can read, so it's shown blank. Your original is untouched until you edit the grid — switch to <b>Text</b> to fix it.</span>
               </div>
@@ -499,41 +462,30 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
               onChange={content => update(active.id, { content })}
               instrument={active.instrument}
             />
-            {/* Live ASCII preview */}
-            <div className="rounded-xl overflow-hidden" style={{ background: "#0e1018", border: "1px solid rgba(255,255,255,0.07)" }}>
-              <div className="flex items-center justify-between px-3 py-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>Live ASCII preview</span>
-                <button type="button" disabled={!active.content.trim()}
-                  onClick={async () => { await copyText(active.content); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-                  className="flex items-center gap-1 text-[11px] font-semibold disabled:opacity-30"
-                  style={{ color: copied ? "#34d399" : "rgba(255,255,255,0.5)" }}>
-                  {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? "Copied" : "Copy"}
-                </button>
-              </div>
-              <pre className="px-3 py-2.5 text-xs font-mono overflow-x-auto whitespace-pre" style={{ color: "rgba(255,255,255,0.7)", minHeight: 40 }}>
-                {active.content.trim() || <span style={{ color: "rgba(255,255,255,0.2)" }}>Notes you enter above appear here as text…</span>}
-              </pre>
-            </div>
           </>
         ) : (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => insertTemplate(active)}
-                className="flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-semibold"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.65)" }}>
+                className="flex items-center gap-1.5 px-3 h-10 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
                 <Plus size={13} /> Insert blank staff
               </button>
-              <span className="ml-auto text-[10px]" style={{ color: "rgba(255,255,255,0.25)" }}>{active.content.length} chars</span>
+              <button type="button" disabled={!active.content.trim()}
+                onClick={async () => { await copyText(active.content); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+                className="flex items-center gap-1.5 px-3 h-10 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 disabled:opacity-30">
+                {copied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
+              </button>
+              <span className="ml-auto text-xs text-gray-500 dark:text-gray-400">{active.content.length} chars</span>
             </div>
             <textarea
               value={active.content}
               onChange={e => update(active.id, { content: e.target.value })}
               wrap="off" spellCheck={false} rows={12}
               placeholder={"Paste an ASCII tab, e.g.\ne|-----0-----|\nB|---1---1---|\nG|-0-------0-|\nD|-----------|\nA|-----------|\nE|-----------|"}
-              className="w-full px-3 py-2.5 text-xs font-mono outline-none rounded-xl overflow-x-auto whitespace-pre"
-              style={{ background: "#0e1018", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.85)", caretColor: `rgb(${ACCENT})`, resize: "vertical" }}
+              className="w-full px-3 py-2.5 text-xs font-mono rounded-xl overflow-x-auto whitespace-pre outline-none border bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-500"
+              style={{ resize: "vertical" }}
             />
-            <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.28)" }}>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
               Use a monospace layout — string label, <span className="font-mono">|</span>, then dashes and fret numbers. Switch back to Grid to edit it visually.
             </p>
           </div>
@@ -556,30 +508,30 @@ export function TabsViewer({ tabs }: { tabs: SongTab[]; key?: React.Key }) {
   const isPiano = active?.instrument === "piano";
 
   return (
-    <div className="rounded-2xl overflow-hidden flex flex-col" style={{ background: "#13151f", border: "1px solid rgba(255,255,255,0.07)" }}>
+    <div className="rounded-2xl overflow-hidden flex flex-col bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+      <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-gray-100 dark:border-gray-700/60">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-2 h-2 rounded-full shrink-0" style={{ background: `rgb(${ACCENT})`, boxShadow: `0 0 6px rgba(${ACCENT},0.7)` }} />
-          <h3 className="font-bold tracking-widest text-[11px] uppercase" style={{ color: "rgba(255,255,255,0.6)" }}>
-            {isPiano ? "PIANO VOICINGS" : "TABS"}
+          <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+            {isPiano ? "Piano voicings" : "Tabs"}
           </h3>
-          {active && <span className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.3)" }}>{tabSubtitle(active)}</span>}
+          {active && <span className="text-xs truncate text-gray-500 dark:text-gray-400">{tabSubtitle(active)}</span>}
         </div>
         {active && !isPiano && (
           <div className="flex items-center gap-1 shrink-0">
             <button onClick={() => setFontSize(s => Math.max(10, s - 1))} title="Smaller text"
               className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ color: `rgba(${ACCENT},0.85)`, background: `rgba(${ACCENT},0.08)` }}><Minus size={13} /></button>
-            <span className="text-[11px] font-semibold w-8 text-center" style={{ color: "rgba(255,255,255,0.4)" }}>{fontSize}px</span>
+            <span className="text-[11px] font-semibold w-8 text-center text-gray-500 dark:text-gray-400">{fontSize}px</span>
             <button onClick={() => setFontSize(s => Math.min(24, s + 1))} title="Larger text"
               className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ color: `rgba(${ACCENT},0.85)`, background: `rgba(${ACCENT},0.08)` }}><Plus size={13} /></button>
-            <div className="w-px h-4 mx-1" style={{ background: "rgba(255,255,255,0.1)" }} />
+            <div className="w-px h-4 mx-1 bg-gray-200 dark:bg-gray-700" />
             <button title="Copy tab"
               onClick={async () => {
                 await copyText(`${active.label ? active.label + "\n" : ""}${tabSubtitle(active)}\n\n${active.content}`);
                 setCopied(true); setTimeout(() => setCopied(false), 1500);
               }}
-              className="p-1.5 rounded-lg transition-colors" style={{ color: copied ? "#34d399" : "rgba(255,255,255,0.3)" }}>
+              className={`p-1.5 rounded-lg transition-colors ${copied ? "text-emerald-500" : "text-gray-500 dark:text-gray-400"}`}>
               {copied ? <Check size={15} /> : <Copy size={15} />}
             </button>
           </div>
@@ -593,10 +545,7 @@ export function TabsViewer({ tabs }: { tabs: SongTab[]; key?: React.Key }) {
             const Icon = t.instrument === "piano" ? Piano : Guitar;
             return (
               <button key={t.id} onClick={() => setActiveId(t.id)}
-                className="shrink-0 flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-semibold transition-all"
-                style={t.id === active?.id
-                  ? { background: `rgba(${ACCENT},0.18)`, color: `rgb(${ACCENT})`, border: `1px solid rgba(${ACCENT},0.45)` }
-                  : { background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-full text-xs font-semibold border transition-colors ${t.id === active?.id ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400"}`}>
                 <Icon size={12} className="opacity-75" />
                 {t.label.trim() || "Untitled"}
               </button>
@@ -609,14 +558,14 @@ export function TabsViewer({ tabs }: { tabs: SongTab[]; key?: React.Key }) {
       <div className="p-4 sm:p-5 flex-1">
         {active ? (
           isPiano ? (
-            <PianoVoicingViewer content={active.content} label={active.label} />
+            <div className="rounded-xl p-2 bg-[#13151f]"><PianoVoicingViewer content={active.content} label={active.label} /></div>
           ) : (
             <>
               {active.label.trim() && (
-                <p className="text-sm font-bold mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>{active.label}</p>
+                <p className="text-sm font-bold mb-2 text-gray-800 dark:text-gray-100">{active.label}</p>
               )}
-              <div className="overflow-x-auto rounded-xl px-3 py-3" style={{ background: "#0e1018", border: "1px solid rgba(255,255,255,0.05)", WebkitOverflowScrolling: "touch" }}>
-                <pre className="font-mono whitespace-pre leading-snug" style={{ fontSize, color: "rgba(255,255,255,0.88)", margin: 0 }}>{active.content}</pre>
+              <div className="overflow-x-auto rounded-xl px-3 py-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60" style={{ WebkitOverflowScrolling: "touch" }}>
+                <pre className="font-mono whitespace-pre leading-snug text-gray-800 dark:text-gray-100" style={{ fontSize, margin: 0 }}>{active.content}</pre>
               </div>
             </>
           )
@@ -625,8 +574,8 @@ export function TabsViewer({ tabs }: { tabs: SongTab[]; key?: React.Key }) {
             <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3" style={{ background: `rgba(${ACCENT},0.1)` }}>
               <Music size={22} style={{ color: `rgba(${ACCENT},0.6)` }} />
             </div>
-            <p className="text-sm font-medium" style={{ color: "rgba(255,255,255,0.35)" }}>No tabs or voicings added</p>
-            <p className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.2)" }}>Edit the song and open the Tabs tab to create one</p>
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">No tabs or voicings added</p>
+            <p className="text-xs mt-1 text-gray-500 dark:text-gray-400">Edit the song and open the Tabs tab to create one</p>
           </div>
         )}
       </div>

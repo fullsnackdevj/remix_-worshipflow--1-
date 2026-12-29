@@ -1,10 +1,14 @@
 import { authFetch } from "./authFetch";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { pollWhileVisible } from "./pollWhileVisible";
 import { useAuth } from "./AuthContext";
 import { useTheme } from "./ThemeContext";
-import { UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Palette, CheckCircle2, Ticket } from "lucide-react";
+import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
+import { UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Palette, Ticket, Cake } from "lucide-react";
 import AutoTextarea from "./AutoTextarea";
 import DateTimePicker from "./DateTimePicker";
+import { broadcastStatus, scheduleTime } from "./broadcastSchedule";
 
 interface ApprovedUser {
     email: string;
@@ -49,49 +53,30 @@ function LastLoginRow({ u, loginDate, opt, viewInfo }: {
 }) {
     const [expanded, setExpanded] = useState(false);
     return (
-        <li
-            className="divide-y divide-gray-50 dark:divide-gray-700/50 cursor-pointer"
-            onClick={() => setExpanded(e => !e)}
-        >
-            {/* Main row */}
-            <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                <div className="relative shrink-0">
-                    {u.photo
-                        ? <img src={u.photo} alt={u.name} className="w-8 h-8 rounded-full object-cover" />
-                        : <div className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-xs">{(u.name || u.email || "?")[0].toUpperCase()}</div>
-                    }
-                    {/* Grey dot — always offline in this list */}
-                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-gray-800 bg-gray-300 dark:bg-gray-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
-                    <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold ${opt.color}`}>{opt.icon} {opt.label}</span>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                    <div className="text-right">
-                        <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                            {loginDate ? loginDate.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) : "—"}
-                        </p>
-                        {loginDate && (
-                            <p className="text-[10px] text-gray-400">{loginDate.toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}</p>
-                        )}
-                    </div>
-                    {/* Expand chevron */}
-                    <span className="text-gray-300 dark:text-gray-600 transition-transform" style={{ transform: expanded ? "rotate(180deg)" : "rotate(0deg)" }}>
-                        <ChevronDown size={14} />
+        <li className="cursor-pointer" onClick={() => setExpanded(e => !e)}>
+            <button type="button" aria-expanded={expanded} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left">
+                {u.photo
+                    ? <img src={u.photo} alt={u.name} className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                    : <span className="shrink-0 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">{(u.name || u.email || "?")[0].toUpperCase()}</span>
+                }
+                <span className="flex-1 min-w-0">
+                    <span className="block text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{u.name || u.email}</span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">{opt.label}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                    <span className="block text-xs font-bold text-gray-700 dark:text-gray-200">
+                        {loginDate ? loginDate.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) : "—"}
                     </span>
-                </div>
-            </div>
-
-            {/* Expanded: last action */}
+                    {loginDate && (
+                        <span className="block text-[11px] text-gray-500 dark:text-gray-400">{loginDate.toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}</span>
+                    )}
+                </span>
+                <ChevronDown size={14} className={`shrink-0 text-gray-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
+            </button>
             {expanded && (
-                <div className="px-4 py-2.5 bg-gray-50 dark:bg-gray-700/30 flex items-center gap-3">
-                    <span className="text-lg">{viewInfo.icon}</span>
-                    <div>
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Last active section</p>
-                        <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">{viewInfo.label}</p>
-                    </div>
-                </div>
+                <p className="pl-[60px] pr-3 pb-2.5 text-xs text-gray-500 dark:text-gray-400">
+                    Last active section: <span className="font-bold text-gray-800 dark:text-gray-200">{viewInfo.label}</span>
+                </p>
             )}
         </li>
     );
@@ -106,76 +91,95 @@ function fmtBirthdate(ymd: string): string {
 }
 
 function BirthdayTab({ members }: { members: any[] }) {
+    const [section, setSection] = useState<"submitted" | "waiting">("submitted");
     const withBday    = members.filter(m => m.birthdate);
     const withoutBday = members.filter(m => !m.birthdate);
+    const list = section === "submitted" ? withBday : withoutBday;
     return (
-        <div className="space-y-5">
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-3">
-                <div className="bg-pink-50 dark:bg-pink-900/20 border border-pink-200 dark:border-pink-800/40 rounded-2xl px-4 py-3 text-center">
-                    <p className="text-2xl font-bold text-pink-600 dark:text-pink-400">{withBday.length}</p>
-                    <p className="text-xs text-pink-500 dark:text-pink-400 mt-0.5">Submitted birthdays</p>
-                </div>
-                <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl px-4 py-3 text-center">
-                    <p className="text-2xl font-bold text-gray-500 dark:text-gray-400">{withoutBday.length}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Pending submission</p>
-                </div>
+        <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-800">
+                {(["submitted", "waiting"] as const).map(id => (
+                    <button key={id} type="button" onClick={() => setSection(id)} aria-pressed={section === id}
+                        className={`min-h-[36px] rounded-xl text-[13px] font-bold ${section === id ? "bg-indigo-600 text-white" : "text-gray-600 dark:text-gray-300"}`}>
+                        {id === "submitted" ? `Submitted (${withBday.length})` : `Waiting (${withoutBday.length})`}
+                    </button>
+                ))}
             </div>
 
-            {/* Submitted */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">🎂 Birthday Submissions</h3>
-                    <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full">{withBday.length}</span>
-                </div>
-                {withBday.length === 0 ? (
-                    <p className="text-center py-8 text-sm text-gray-400">No birthdays submitted yet.</p>
-                ) : (
-                    <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-                        {withBday.map(m => (
-                            <li key={m.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                                {m.photo
-                                    ? <img src={m.photo} alt={m.name} className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-pink-300 dark:ring-pink-700" />
-                                    : <div className="w-9 h-9 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-pink-600 dark:text-pink-400 font-bold text-sm shrink-0">{(m.name||"?")[0].toUpperCase()}</div>
-                                }
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{m.name}</p>
-                                    <p className="text-xs text-gray-400 truncate">{m.email}</p>
-                                </div>
+            {list.length === 0 ? (
+                <p className="text-center py-10 text-sm text-gray-400">
+                    {section === "submitted" ? "No birthdays submitted yet." : "No one is waiting. Everyone has submitted."}
+                </p>
+            ) : (
+                <ul className="rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
+                    {list.map(m => (
+                        <li key={m.id} className="flex items-center gap-2.5 px-3 py-2.5">
+                            {m.photo
+                                ? <img src={m.photo} alt={m.name} className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                                : <div className="shrink-0 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">{(m.name || "?")[0].toUpperCase()}</div>
+                            }
+                            <div className="flex-1 min-w-0">
+                                <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{m.name}</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{m.email}</p>
+                            </div>
+                            {section === "submitted" ? (
                                 <div className="text-right shrink-0">
-                                    <p className="text-sm font-semibold text-pink-600 dark:text-pink-400">{fmtBirthdate(m.birthdate)}</p>
-                                    {m.updated_at && <p className="text-[10px] text-gray-400">Saved {new Date(m.updated_at).toLocaleDateString("en", { month:"short", day:"numeric", year:"numeric" })}</p>}
+                                    <p className="text-[13px] font-bold text-indigo-600 dark:text-indigo-300">{fmtBirthdate(m.birthdate)}</p>
+                                    {m.updated_at && <p className="text-[11px] text-gray-500 dark:text-gray-400">Saved {new Date(m.updated_at).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}</p>}
                                 </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
-
-            {/* Pending */}
-            {withoutBday.length > 0 && (
-                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-                        <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400">⏳ Awaiting Birthday</h3>
-                    </div>
-                    <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-                        {withoutBday.map(m => (
-                            <li key={m.id} className="flex items-center gap-3 px-4 py-2.5">
-                                {m.photo
-                                    ? <img src={m.photo} alt={m.name} className="w-7 h-7 rounded-full object-cover shrink-0 opacity-60" />
-                                    : <div className="w-7 h-7 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-400 font-bold text-xs shrink-0">{(m.name||"?")[0].toUpperCase()}</div>
-                                }
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm text-gray-600 dark:text-gray-400 truncate">{m.name}</p>
-                                    <p className="text-xs text-gray-400 truncate">{m.email}</p>
-                                </div>
-                                <span className="text-[10px] text-amber-500 bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded-full font-semibold">Pending</span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
+                            ) : (
+                                <span className="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-amber-600 dark:text-amber-400">Pending</span>
+                            )}
+                        </li>
+                    ))}
+                </ul>
             )}
         </div>
+    );
+}
+
+// ── PokeSheet — the popup for Poke and Poke All. Closes only with ✕ or Cancel.
+function PokeSheet({ title, quick, message, setMessage, onSend, onClose, sending, sendLabel, inputRef }: {
+    title: string;
+    quick: string[];
+    message: string;
+    setMessage: (m: string) => void;
+    onSend: () => void;
+    onClose: () => void;
+    sending: boolean;
+    sendLabel: string;
+    inputRef: RefObject<HTMLInputElement | null>;
+}) {
+    return createPortal(
+        <div className="fixed inset-0 z-[700] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+            <div role="dialog" aria-label={title} onClick={e => e.stopPropagation()}
+                className="w-full sm:max-w-sm max-h-[94dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-2.5 rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+                <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[19px] font-extrabold text-gray-900 dark:text-white min-w-0 truncate">{title}</h3>
+                    <button onClick={onClose} aria-label="Close" className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"><X size={16} /></button>
+                </div>
+                <div className="space-y-1.5">
+                    {quick.map(q => (
+                        <button key={q} onClick={() => setMessage(q)} aria-pressed={message === q}
+                            className={`w-full min-h-[40px] px-3 rounded-xl text-[13px] font-bold ${message === q ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"}`}>
+                            {q}
+                        </button>
+                    ))}
+                </div>
+                <input ref={inputRef} value={message} onChange={e => setMessage(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") onSend(); }}
+                    aria-label="Message" placeholder="Or type your own message..." maxLength={120}
+                    className="w-full min-h-[42px] px-3 text-sm rounded-xl bg-gray-100 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <div className="flex gap-2 pt-1">
+                    <button onClick={onClose} className="flex-1 min-h-[46px] rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">Cancel</button>
+                    <button onClick={onSend} disabled={!message.trim() || sending}
+                        className="flex-[2] min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40">
+                        {sending ? <Loader2 size={14} className="animate-spin" /> : sendLabel}
+                    </button>
+                </div>
+            </div>
+        </div>,
+        document.body
     );
 }
 
@@ -189,7 +193,6 @@ function PokeButton({ targetUserId, targetName, senderId, senderName, senderPhot
 }) {
     const [state, setState] = useState<"idle" | "composing" | "sending" | "sent" | "error">("idle");
     const [message, setMessage] = useState("");
-    const popoverRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
     const QUICK_MSGS = [
@@ -249,77 +252,15 @@ function PokeButton({ targetUserId, targetName, senderId, senderName, senderPhot
             {/* Poke trigger button */}
             <button
                 onClick={openCompose}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-full border border-amber-300 dark:border-amber-600 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold hover:bg-amber-100 dark:hover:bg-amber-900/40 active:scale-95 transition-all"
+                className="min-h-[34px] px-3 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"
                 title={`Poke ${targetName}`}
             >
-                👉 Poke
+                Poke
             </button>
 
-            {/* Compose modal — fixed so it's never clipped by parent overflow */}
             {state === "composing" && (
-                <div className="fixed inset-0 z-[700] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4" ref={popoverRef}>
-                    <div
-                        className="w-full max-w-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-2xl shadow-2xl p-4 space-y-3"
-                        onClick={e => e.stopPropagation()}
-                    >
-                        {/* Header */}
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-bold text-gray-800 dark:text-white">
-                                👉 Poke <span className="text-amber-500">{targetName}</span>
-                            </p>
-                            <button
-                                onClick={() => setState("idle")}
-                                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors p-1"
-                            >
-                                <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                            </button>
-                        </div>
-
-                        {/* Quick-pick messages */}
-                        <div className="flex flex-wrap gap-1.5">
-                            {QUICK_MSGS.map(q => (
-                                <button
-                                    key={q}
-                                    onClick={() => setMessage(q)}
-                                    className={`text-[11px] px-2.5 py-1 rounded-full border transition-all ${message === q
-                                        ? "bg-amber-500 text-white border-amber-500"
-                                        : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:border-amber-400"
-                                    }`}
-                                >
-                                    {q}
-                                </button>
-                            ))}
-                        </div>
-
-                        {/* Custom message input */}
-                        <input
-                            ref={inputRef}
-                            value={message}
-                            onChange={e => setMessage(e.target.value)}
-                            onKeyDown={e => { if (e.key === "Enter") sendPoke(); }}
-                            placeholder="Or type your own message..."
-                            maxLength={120}
-                            className="w-full text-sm px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                        />
-
-                        {/* Actions */}
-                        <div className="flex gap-2">
-                            <button
-                                onClick={() => setState("idle")}
-                                className="flex-1 py-2 text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors rounded-xl border border-gray-200 dark:border-gray-600"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={sendPoke}
-                                disabled={!message.trim() || state === "sending"}
-                                className="flex-[2] py-2 text-sm font-bold rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-white hover:from-amber-500 hover:to-orange-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
-                            >
-                                {state === "sending" ? <Loader2 size={14} className="animate-spin" /> : "Send 👉"}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <PokeSheet title={`Poke ${targetName}`} quick={QUICK_MSGS} message={message} setMessage={setMessage}
+                    onSend={sendPoke} onClose={() => setState("idle")} sending={false} sendLabel="Send" inputRef={inputRef} />
             )}
         </div>
     );
@@ -379,46 +320,14 @@ function PokeAll({ onlineUsers, senderId, senderName, senderPhoto }: {
         <>
             <button
                 onClick={() => { setMessage("👉 Hey everyone, are you there?"); setState("composing"); }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white text-[11px] font-bold shadow hover:from-amber-500 hover:to-orange-600 active:scale-95 transition-all"
+                className="shrink-0 min-h-[36px] px-3 rounded-xl text-[13px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
             >
-                👉 Poke All ({targets.length})
+                Poke all ({targets.length})
             </button>
 
             {state === "composing" && (
-                <div className="fixed inset-0 z-[700] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4">
-                    <div className="w-full max-w-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-2xl shadow-2xl p-4 space-y-3" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-bold text-gray-800 dark:text-white">
-                                👉 Poke <span className="text-amber-500">everyone online</span>
-                                <span className="ml-1 text-xs font-normal text-gray-400">({targets.length} users)</span>
-                            </p>
-                            <button onClick={() => setState("idle")} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1">
-                                <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                            </button>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                            {QUICK_MSGS.map(q => (
-                                <button key={q} onClick={() => setMessage(q)}
-                                    className={`text-[11px] px-2.5 py-1 rounded-full border transition-all ${
-                                        message === q ? "bg-amber-500 text-white border-amber-500" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:border-amber-400"
-                                    }`}>{q}</button>
-                            ))}
-                        </div>
-                        <input ref={inputRef} value={message} onChange={e => setMessage(e.target.value)}
-                            onKeyDown={e => { if (e.key === "Enter") sendAll(); }}
-                            placeholder="Or type your own message..."
-                            maxLength={120}
-                            className="w-full text-sm px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                        />
-                        <div className="flex gap-2">
-                            <button onClick={() => setState("idle")} className="flex-1 py-2 text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-xl border border-gray-200 dark:border-gray-600">Cancel</button>
-                            <button onClick={sendAll} disabled={!message.trim() || state === "sending"}
-                                className="flex-[2] py-2 text-sm font-bold rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-white hover:from-amber-500 hover:to-orange-600 active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-1.5">
-                                {state === "sending" ? <Loader2 size={14} className="animate-spin" /> : `Send to all ${targets.length} 👉`}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <PokeSheet title={`Poke everyone online (${targets.length})`} quick={QUICK_MSGS} message={message} setMessage={setMessage}
+                    onSend={sendAll} onClose={() => setState("idle")} sending={false} sendLabel={`Send to all ${targets.length}`} inputRef={inputRef} />
             )}
         </>
     );
@@ -567,11 +476,20 @@ export default function AdminPanel({
         else doDelete();
     };
 
+    // Also run on Cancel, so the next broadcast never inherits an old schedule or audience
+    const resetBroadcastForm = () => {
+        setBType("whats_new"); setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); setBTargetAll(true); setBSelected([]);
+        setBScheduleStart(""); setBScheduleEnd(""); setEditingBroadcastId(null);
+    };
+
     const createBroadcast = async () => {
         if (!bTitle.trim()) return;
-        setBCreating(true);
         const targetEmails = bTargetAll ? ["__all__"] : bSelected;
-        if (!bTargetAll && targetEmails.length === 0) { setBCreating(false); return; }
+        if (!bTargetAll && targetEmails.length === 0) { onToast?.("error", "Pick at least one member."); return; }
+        const endsAt = bScheduleEnd ? new Date(bScheduleEnd).getTime() : null;
+        if (endsAt !== null && bScheduleStart && endsAt <= new Date(bScheduleStart).getTime()) { onToast?.("error", "End time must be after the start time."); return; }
+        if (endsAt !== null && endsAt <= Date.now()) { onToast?.("error", "That end time has already passed."); return; }
+        setBCreating(true);
         const bulletPoints = bBullets.filter(b => b.trim());
         const schedulePayload: Record<string, string> = {};
         if (bScheduleStart) schedulePayload.scheduledStart = new Date(bScheduleStart).toISOString();
@@ -590,12 +508,14 @@ export default function AdminPanel({
                     body: JSON.stringify({ type: bType, title: bTitle, message: bMessage, bulletPoints, targetEmails, ...schedulePayload }),
                 });
                 if (!res.ok) throw new Error();
-                onToast?.("success", "Broadcast created!");
+                onToast?.("success", bScheduleStart && new Date(bScheduleStart).getTime() > Date.now() ? "Broadcast scheduled!" : "Broadcast created!");
             }
-        } catch { onToast?.("error", "Failed to save broadcast."); }
-        setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); setBTargetAll(true); setBSelected([]);
-        setBScheduleStart(""); setBScheduleEnd("");
-        setShowForm(false); setBCreating(false); setEditingBroadcastId(null);
+        } catch {
+            // Keep the form open so nothing typed is lost
+            onToast?.("error", "Failed to save broadcast."); setBCreating(false); return;
+        }
+        resetBroadcastForm();
+        setShowForm(false); setBCreating(false);
         fetchBroadcasts();
     };
 
@@ -650,8 +570,7 @@ export default function AdminPanel({
 
     useEffect(() => {
         if (activeTab !== "team") return;
-        const id = setInterval(refreshPending, 30_000);
-        return () => clearInterval(id);
+        return pollWhileVisible(refreshPending, 30_000);
     }, [activeTab]);
 
     const fetchPlannerMembers = async () => {
@@ -731,8 +650,9 @@ export default function AdminPanel({
 
     useEffect(() => { fetchAll(); fetchBroadcasts(); }, []);
     useEffect(() => {
-        if (activeTab === "birthdays" && members.length === 0) {
-            fetch("/api/members").then(r => r.json()).then(setMembers).catch(() => {});
+        // Birthdays lists them; Team Access takes each approved email's photo and name from them
+        if ((activeTab === "birthdays" || activeTab === "team") && members.length === 0) {
+            fetch("/api/members").then(r => r.json()).then(d => { if (Array.isArray(d)) setMembers(d); }).catch(() => {});
         }
         if (activeTab === "planner" && plannerMembers.length === 0) {
             fetchPlannerMembers();
@@ -748,7 +668,6 @@ export default function AdminPanel({
     // ── Activity Monitor state ────────────────────────────────────────────────
     const [activityData, setActivityData] = useState<{ online: any[]; lastLogins: any[] }>({ online: [], lastLogins: [] });
     const [activityLoading, setActivityLoading] = useState(false);
-    const activityIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const fetchActivity = useCallback(async () => {
         try {
@@ -773,10 +692,7 @@ export default function AdminPanel({
     }, []);
 
     useEffect(() => {
-        if (activeTab !== "activity") {
-            if (activityIntervalRef.current) clearInterval(activityIntervalRef.current);
-            return;
-        }
+        if (activeTab !== "activity") return;
         setActivityLoading(true);
         // Load both in parallel on tab open
         Promise.all([
@@ -784,11 +700,10 @@ export default function AdminPanel({
             fetchPushStatus(),
         ]);
         // Auto-refresh both every 30 seconds
-        activityIntervalRef.current = setInterval(() => {
+        return pollWhileVisible(() => {
             fetchActivity();
             fetchPushStatus();
         }, 30_000);
-        return () => { if (activityIntervalRef.current) clearInterval(activityIntervalRef.current); };
     }, [activeTab, fetchActivity, fetchPushStatus]);
 
 
@@ -893,6 +808,13 @@ export default function AdminPanel({
         );
     }
 
+    const tabClass = (tab: string) => `shrink-0 min-h-[36px] px-3.5 rounded-full border text-[12.5px] font-bold transition-colors ${activeTab === tab
+        ? "bg-indigo-600 border-indigo-600 text-white"
+        : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-indigo-400"}`;
+    const FIELD = "min-h-[40px] min-w-0 px-3 text-[13px] rounded-xl bg-gray-100 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500";
+    const SQUARE = "shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 transition-colors";
+    const AVATAR = "shrink-0 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300";
+
     return (
         <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-6">
             {/* Header + Tab switcher */}
@@ -901,47 +823,53 @@ export default function AdminPanel({
                     <Shield size={20} className="text-indigo-500" /> Admin Panel
                 </h2>
                 <p className="text-sm text-gray-400 mt-1">Manage team access and app announcements.</p>
-                <div className="flex gap-1 mt-4 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit flex-wrap">
-                    <button onClick={() => setActiveTab("team")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "team" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
+                <div className="flex gap-1.5 mt-3 overflow-x-auto no-scrollbar">
+                    <button onClick={() => setActiveTab("team")} className={tabClass("team")}>
                         <span className="flex items-center gap-1.5"><Users size={14} /> Team Access</span>
                     </button>
-                    <button onClick={() => setActiveTab("planner")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "planner" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
-                        <span className="flex items-center gap-1.5">
-                            <SquareKanban size={14} /> Planner
-                            {plannerMembers.filter(m => m.plannerAccess).length > 0 && (
-                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-violet-500 text-white text-[9px] font-bold leading-none">
-                                    {plannerMembers.filter(m => m.plannerAccess).length}
-                                </span>
-                            )}
-                        </span>
-                    </button>
-                    <button onClick={() => setActiveTab("events")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "events" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
-                        <span className="flex items-center gap-1.5">
-                            <Ticket size={14} /> Events
-                            {eventsMembers.filter(m => m.eventsAccess).length > 0 && (
-                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold leading-none">
-                                    {eventsMembers.filter(m => m.eventsAccess).length}
-                                </span>
-                            )}
-                        </span>
-                    </button>
-                    <button onClick={() => setActiveTab("live-stage")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "live-stage" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
-                        <span className="flex items-center gap-1.5">
-                            <Wifi size={14} /> Live Stage
-                            {liveStageMembers.filter(m => m.liveStageAccess).length > 0 && (
-                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[9px] font-bold leading-none">
-                                    {liveStageMembers.filter(m => m.liveStageAccess).length}
-                                </span>
-                            )}
-                        </span>
-                    </button>
-                    <button onClick={() => setActiveTab("broadcasts")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "broadcasts" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
+                    {SHOW_MINISTRY_HUB && (
+                        <button onClick={() => setActiveTab("planner")} className={tabClass("planner")}>
+                            <span className="flex items-center gap-1.5">
+                                <SquareKanban size={14} /> Planner
+                                {plannerMembers.filter(m => m.plannerAccess).length > 0 && (
+                                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-violet-500 text-white text-[9px] font-bold leading-none">
+                                        {plannerMembers.filter(m => m.plannerAccess).length}
+                                    </span>
+                                )}
+                            </span>
+                        </button>
+                    )}
+                    {SHOW_EVENTS && (
+                        <button onClick={() => setActiveTab("events")} className={tabClass("events")}>
+                            <span className="flex items-center gap-1.5">
+                                <Ticket size={14} /> Events
+                                {eventsMembers.filter(m => m.eventsAccess).length > 0 && (
+                                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold leading-none">
+                                        {eventsMembers.filter(m => m.eventsAccess).length}
+                                    </span>
+                                )}
+                            </span>
+                        </button>
+                    )}
+                    {SHOW_LIVE_STAGE && (
+                        <button onClick={() => setActiveTab("live-stage")} className={tabClass("live-stage")}>
+                            <span className="flex items-center gap-1.5">
+                                <Wifi size={14} /> Live Stage
+                                {liveStageMembers.filter(m => m.liveStageAccess).length > 0 && (
+                                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[9px] font-bold leading-none">
+                                        {liveStageMembers.filter(m => m.liveStageAccess).length}
+                                    </span>
+                                )}
+                            </span>
+                        </button>
+                    )}
+                    <button onClick={() => setActiveTab("broadcasts")} className={tabClass("broadcasts")}>
                         <span className="flex items-center gap-1.5"><Megaphone size={14} /> Broadcasts {broadcasts.filter(b => b.active).length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />}</span>
                     </button>
-                    <button onClick={() => setActiveTab("birthdays")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "birthdays" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
-                        <span className="flex items-center gap-1.5">🎂 Birthdays</span>
+                    <button onClick={() => setActiveTab("birthdays")} className={tabClass("birthdays")}>
+                        <span className="flex items-center gap-1.5"><Cake size={14} /> Birthdays</span>
                     </button>
-                    <button onClick={() => setActiveTab("activity")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "activity" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
+                    <button onClick={() => setActiveTab("activity")} className={tabClass("activity")}>
                         <span className="flex items-center gap-1.5">
                             <Activity size={14} /> Activity
                             {activityData.online.length > 0 && (
@@ -949,7 +877,7 @@ export default function AdminPanel({
                             )}
                         </span>
                     </button>
-                    <button onClick={() => setActiveTab("appearance")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "appearance" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
+                    <button onClick={() => setActiveTab("appearance")} className={tabClass("appearance")}>
                         <span className="flex items-center gap-1.5"><Palette size={14} /> Appearance</span>
                     </button>
                 </div>
@@ -957,46 +885,42 @@ export default function AdminPanel({
 
             {/* ── BROADCASTS TAB ─────────────────────────────────────────── */}
             {activeTab === "broadcasts" && (
-                <div className="space-y-4">
-                    {/* Create button */}
-                    <div className="flex items-center justify-between">
-                        <p className="text-sm text-gray-500 dark:text-gray-400">{broadcasts.length === 0 ? "No broadcasts yet." : `${broadcasts.length} broadcast${broadcasts.length !== 1 ? "s" : ""}`}</p>
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">{broadcasts.length === 0 ? "No broadcasts yet." : `${broadcasts.length} broadcast${broadcasts.length !== 1 ? "s" : ""}`}</h3>
                         <button
-                            onClick={() => setShowForm(f => !f)}
+                            onClick={() => { resetBroadcastForm(); setShowForm(true); }}
                             disabled={showForm}
-                            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl transition-all"
+                            className="shrink-0 min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40"
                         >
-                            <Plus size={14} /> Create Broadcast
+                            <Plus size={15} /> Create
                         </button>
                     </div>
 
-                    {/* Create Form */}
-                    {showForm && (
-                        <div className="bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 space-y-4">
-                            <div className="flex items-center justify-between">
-                                <h3 className="text-sm font-bold text-gray-900 dark:text-white">Create Broadcast</h3>
+                    {/* Create / edit popup */}
+                    {showForm && createPortal(
+                        <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+                            <div role="dialog" aria-label={editingBroadcastId ? "Edit broadcast" : "Create broadcast"}
+                                className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto overflow-x-hidden no-scrollbar p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+                                <h3 className="text-[19px] font-extrabold text-gray-900 dark:text-white">{editingBroadcastId ? "Edit broadcast" : "Create broadcast"}</h3>
                                 <div className="flex items-center gap-2">
-                                    {/* 👁️ Preview — enabled only when there's content */}
-                                    <button
-                                        onClick={() => bTitle.trim() && setPreviewBroadcast({ type: bType, title: bTitle, message: bMessage, bulletPoints: bBullets })}
-                                        disabled={!bTitle.trim()}
-                                        title="Preview"
-                                        className="p-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-400 hover:text-indigo-500 hover:border-indigo-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                                    >
-                                        <Eye size={14} />
-                                    </button>
-                                    {/* ✨ Auto-generate — works for both types */}
                                     <button
                                         onClick={autoGenerate}
                                         disabled={bAutoGenerating}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-60 text-white transition-all active:scale-95"
+                                        className="min-h-[36px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
                                     >
                                         {bAutoGenerating
-                                            ? <><Loader2 size={12} className="animate-spin" /> Generating...</>
+                                            ? <><Loader2 size={13} className="animate-spin" /> Generating...</>
                                             : <>Auto-generate</>}
                                     </button>
+                                    <button
+                                        onClick={() => bTitle.trim() && setPreviewBroadcast({ type: bType, title: bTitle, message: bMessage, bulletPoints: bBullets })}
+                                        disabled={!bTitle.trim()}
+                                        className="min-h-[36px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 disabled:opacity-40"
+                                    >
+                                        <Eye size={14} /> Preview
+                                    </button>
                                 </div>
-                            </div>
 
                             {/* Type toggle */}
                             <div className="flex gap-2">
@@ -1004,16 +928,16 @@ export default function AdminPanel({
                                     <button key={t.v} onClick={() => { setBType(t.v as any); setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); }}
                                         className={`flex-1 px-3 py-2 rounded-xl border text-left transition-all ${bType === t.v ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20" : "border-gray-200 dark:border-gray-700 hover:border-gray-300"}`}>
                                         <p className="text-xs font-semibold text-gray-900 dark:text-white flex items-center gap-1.5"><t.Icon size={11} /> {t.label}</p>
-                                        <p className="text-[10px] text-gray-400 mt-0.5">{t.desc}</p>
+                                        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{t.desc}</p>
                                     </button>
                                 ))}
                             </div>
 
                             {/* Title */}
-                            <input value={bTitle} onChange={e => setBTitle(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder={bType === "maintenance" ? "e.g. App Under Maintenance" : "e.g. Future Line-Up, Song Library Player…"} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <input value={bTitle} onChange={e => setBTitle(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder={bType === "maintenance" ? "e.g. App Under Maintenance" : "e.g. Future Line-Up, Song Library Player…"} className={`${FIELD} w-full`} />
 
                             {/* Message */}
-                            <AutoTextarea value={bMessage} onChange={e => setBMessage(e.target.value)} placeholder={bType === "whats_new" ? "Optional: add context or extra notes. Auto-generate uses the title above as the topic." : "Optional context message..."} minRows={2} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <AutoTextarea value={bMessage} onChange={e => setBMessage(e.target.value)} placeholder={bType === "whats_new" ? "Optional: add context or extra notes. Auto-generate uses the title above as the topic." : "Optional context message..."} minRows={2} className={`${FIELD} w-full`} />
 
 
                             {/* Bullet points (What's New only) */}
@@ -1026,11 +950,13 @@ export default function AdminPanel({
                                                 value={b}
                                                 onChange={e => { const arr = [...bBullets]; arr[i] = e.target.value; setBBullets(arr); }}
                                                 placeholder={`• Feature ${i + 1}`}
-                                                className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                aria-label={`Feature ${i + 1}`}
+                                                className={`${FIELD} flex-1`}
                                             />
                                             <button
                                                 onClick={() => setBBullets(prev => prev.filter((_, idx) => idx !== i))}
-                                                className="shrink-0 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                                                aria-label="Remove this bullet"
+                                                className={`${SQUARE} text-gray-500 dark:text-gray-300 hover:text-red-500`}
                                                 title="Remove this bullet"
                                             >
                                                 <X size={14} />
@@ -1067,7 +993,7 @@ export default function AdminPanel({
                                     <Clock size={13} className="text-amber-500 shrink-0" />
                                     <p className="text-xs font-semibold text-gray-600 dark:text-gray-400">Scheduled Window <span className="font-normal text-gray-400">(optional)</span></p>
                                 </div>
-                                <div className="grid grid-cols-2 gap-2">
+                                <div className="grid grid-cols-1 gap-2">
                                     <DateTimePicker
                                         label="Start Time"
                                         value={bScheduleStart}
@@ -1090,45 +1016,60 @@ export default function AdminPanel({
                                 )}
                             </div>
 
-                            <div className="flex gap-2">
-                                <button onClick={createBroadcast} disabled={bCreating || !bTitle.trim()} className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-all flex items-center justify-center gap-2">
+                            <div className="flex gap-2 pt-1">
+                                <button onClick={createBroadcast} disabled={bCreating || !bTitle.trim()} className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
                                     {bCreating ? <Loader2 size={14} className="animate-spin" /> : <Megaphone size={14} />}
                                     {editingBroadcastId ? "Save Changes" : (bScheduleStart ? "Schedule Broadcast" : "Broadcast Now")}
                                 </button>
-                                <button onClick={() => { setShowForm(false); setEditingBroadcastId(null); setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); }} className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-xl transition-all">Cancel</button>
+                                <button onClick={() => { setShowForm(false); resetBroadcastForm(); }}
+                                    className="min-h-[46px] px-4 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                    Cancel
+                                </button>
                             </div>
-                        </div>
+                            </div>
+                        </div>,
+                        document.body
                     )}
 
                     {/* Broadcasts list */}
                     {bLoading ? <div className="flex justify-center py-8"><Loader2 className="animate-spin text-gray-400" size={20} /></div> : (
-                        <div className="space-y-3">
-                            {broadcasts.length === 0 && !showForm && <div className="text-center py-10 text-gray-400 text-sm">No broadcasts yet. Create one to push a message to your team.</div>}
-                            {broadcasts.map(b => (
-                                <div key={b.id} className={`rounded-2xl border p-4 ${b.active ? "border-green-500/30 bg-green-500/5" : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/30 opacity-60"}`}>
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                                {b.type === "maintenance" ? <Wrench size={14} className="shrink-0 text-amber-500" /> : <Sparkles size={14} className="shrink-0 text-indigo-400" />}
-                                                <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{b.title}</p>
-                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${b.active ? "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400" : "bg-gray-100 dark:bg-gray-700 text-gray-500"}`}>{b.active ? "LIVE" : "OFF"}</span>
-                                            </div>
-                                            {b.message && <p className="text-xs text-gray-400 mt-1 truncate">{b.message}</p>}
-                                            <p className="text-[10px] text-gray-400 mt-1">
-                                                {b.targetEmails?.includes("__all__") ? "→ All members" : `→ ${b.targetEmails?.length} selected`}
-                                                {b.type === "whats_new" && ` · ${b.dismissedBy?.length || 0} dismissed`}
-                                            </p>
-                                        </div>
-                                        <div className="flex items-center gap-1 shrink-0">
-                                            <button onClick={() => toggleBroadcast(b.id, !b.active)} title={b.active ? "Deactivate" : "Activate"} className={`p-1.5 rounded-lg transition-all ${b.active ? "text-green-500 hover:bg-green-50 dark:hover:bg-green-900/20" : "text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"}`}>
-                                                {b.active ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
-                                            </button>
-                                            <button onClick={() => openEditBroadcast(b)} title="Edit broadcast" className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-all"><Pencil size={14} /></button>
-                                            <button onClick={() => deleteBroadcast(b.id)} title="Delete" className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"><Trash2 size={14} /></button>
-                                        </div>
+                        <div className="space-y-2">
+                            {broadcasts.length === 0 && !showForm && <div className="text-center py-10 text-gray-400 text-sm">Create one to push a message to your team.</div>}
+                            {broadcasts.map(b => {
+                                const status = broadcastStatus(b);
+                                return (
+                                <div key={b.id} className={`rounded-[18px] border p-3 ${status === "live" ? "border-emerald-500/40 bg-emerald-500/5" : status === "scheduled" ? "border-amber-500/40 bg-amber-500/5" : "border-gray-200 dark:border-gray-700"}`}>
+                                    <div className="flex items-center gap-2">
+                                        {b.type === "maintenance" ? <Wrench size={15} className="shrink-0 text-amber-500" /> : <Sparkles size={15} className="shrink-0 text-indigo-400" />}
+                                        <p className="flex-1 min-w-0 text-sm font-bold text-gray-900 dark:text-white truncate">{b.title}</p>
+                                        <span className={`shrink-0 text-[11px] px-2.5 py-0.5 rounded-full font-bold ${status === "live" ? "bg-emerald-500 text-white" : status === "scheduled" ? "bg-amber-500 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"}`}>{{ live: "Active", scheduled: "Scheduled", ended: "Ended", off: "Off" }[status]}</span>
+                                    </div>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                        {b.type === "maintenance" ? "Maintenance" : "What's New"}
+                                        {b.targetEmails?.includes("__all__") ? " · All members" : ` · ${b.targetEmails?.length} selected`}
+                                        {b.type === "whats_new" && ` · ${b.dismissedBy?.length || 0} dismissed`}
+                                    </p>
+                                    {b.message && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">{b.message}</p>}
+                                    {(b.scheduledStart || b.scheduledEnd) && (
+                                        <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                            <Clock size={12} className="shrink-0" />
+                                            {[b.scheduledStart && `From ${scheduleTime(b.scheduledStart)}`, b.scheduledEnd && `Until ${scheduleTime(b.scheduledEnd)}`].filter(Boolean).join(" · ")}
+                                        </p>
+                                    )}
+                                    <div className="flex items-center gap-1.5 mt-2.5">
+                                        <button onClick={() => toggleBroadcast(b.id, !b.active)} className="min-h-[36px] px-3 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                            {b.active ? "Turn off" : "Turn on"}
+                                        </button>
+                                        <button onClick={() => openEditBroadcast(b)} className="min-h-[36px] px-3 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                            Edit
+                                        </button>
+                                        <button onClick={() => deleteBroadcast(b.id)} className="ml-auto min-h-[36px] px-3 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-700/60 text-red-500">
+                                            Delete
+                                        </button>
                                     </div>
                                 </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </div>
@@ -1136,8 +1077,6 @@ export default function AdminPanel({
 
             {/* ── TEAM ACCESS TAB ────────────────────────────────────────── */}
             {activeTab === "team" && <>
-
-
 
                 {/* ── Pending Access Requests ─────────────────────────────── */}
                 {pendingError && (
@@ -1147,49 +1086,40 @@ export default function AdminPanel({
                     </div>
                 )}
                 {(loading || pending.length > 0) && (
-                    <div className="bg-amber-500/5 border border-amber-500/20 rounded-2xl overflow-hidden">
-                        <div className="px-4 py-3 border-b border-amber-500/20 flex items-center justify-between">
-                            <h3 className="text-sm font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-2">
-                                <Clock size={15} /> Pending Access Requests
-                            </h3>
-                            {pending.length > 0 && (
-                                <span className="text-xs bg-amber-500 text-white px-2 py-0.5 rounded-full font-bold">
-                                    {pending.length}
-                                </span>
-                            )}
-                        </div>
-
+                    <section className="space-y-2">
+                        <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
+                            Pending requests{pending.length > 0 && ` (${pending.length})`}
+                        </h3>
                         {loading ? (
                             <div className="flex items-center justify-center py-8">
                                 <Loader2 size={18} className="animate-spin text-gray-400" />
                             </div>
                         ) : (
-                            <ul className="divide-y divide-amber-500/10">
+                            <ul className="space-y-2">
                                 {pending.map(u => (
-                                    <li key={u.email} className="px-4 py-3 space-y-3">
-                                        {/* Top row: avatar + info */}
-                                        <div className="flex items-center gap-3">
+                                    <li key={u.email} className="p-3 space-y-2.5 rounded-[18px] border border-amber-500/40 bg-amber-500/5">
+                                        <div className="flex items-center gap-2.5">
                                             {u.photo
-                                                ? <img src={u.photo} alt={u.name} className="w-10 h-10 rounded-full flex-shrink-0 ring-2 ring-amber-500/30" />
-                                                : <div className="w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-600 font-bold flex-shrink-0">{u.email[0].toUpperCase()}</div>
+                                                ? <img src={u.photo} alt={u.name} className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                                                : <div className={AVATAR}>{u.email[0].toUpperCase()}</div>
                                             }
                                             <div className="min-w-0">
-                                                {u.name && <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{u.name}</p>}
-                                                <p className="text-xs text-gray-400 truncate">{u.email}</p>
-                                                <p className="text-[10px] text-gray-500 mt-0.5">
+                                                {u.name && <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{u.name}</p>}
+                                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{u.email}</p>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">
                                                     Requested {new Date(u.requestedAt).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}
                                                 </p>
                                             </div>
                                         </div>
-                                        {/* Bottom row: role + approve + dismiss */}
                                         <div className="flex items-center gap-2">
                                             <select
                                                 id={`role-${u.email}`}
+                                                aria-label={`Role for ${u.email}`}
                                                 defaultValue="member"
-                                                className="flex-1 text-sm px-3 py-2 rounded-xl bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 focus:outline-none"
+                                                className={`${FIELD} flex-1`}
                                             >
                                                 {ROLE_OPTIONS.map(r => (
-                                                    <option key={r.value} value={r.value}>{r.icon} {r.label}</option>
+                                                    <option key={r.value} value={r.value}>{r.label}</option>
                                                 ))}
                                             </select>
                                             <button
@@ -1198,15 +1128,16 @@ export default function AdminPanel({
                                                     approve(u.email, sel?.value ?? "member", true);
                                                 }}
                                                 disabled={approvingEmail === u.email}
-                                                className="flex items-center gap-1.5 px-4 py-2 bg-green-500 text-white text-sm font-semibold rounded-xl hover:bg-green-600 disabled:opacity-50 transition-colors flex-shrink-0"
+                                                className="shrink-0 min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50"
                                             >
                                                 {approvingEmail === u.email ? <Loader2 size={14} className="animate-spin" /> : <UserCheck size={14} />}
                                                 Approve
                                             </button>
                                             <button
                                                 onClick={() => dismissPending(u.email)}
-                                                className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors flex-shrink-0"
+                                                className={`${SQUARE} text-gray-500 dark:text-gray-300 hover:text-red-500`}
                                                 title="Dismiss"
+                                                aria-label="Dismiss"
                                             >
                                                 <X size={16} />
                                             </button>
@@ -1215,66 +1146,59 @@ export default function AdminPanel({
                                 ))}
                             </ul>
                         )}
-                    </div>
+                    </section>
                 )}
 
                 {/* ── Manual Add ─────────────────────────────────────────── */}
-                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4 space-y-3">
-                    <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                        <UserPlus size={15} /> Add Member Manually
-                    </h3>
-                    <div className="flex flex-col sm:flex-row gap-2">
+                <section className="space-y-2">
+                    <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">Add member</h3>
+                    <div className="flex flex-col sm:flex-row gap-2 p-3 rounded-[18px] border border-gray-200 dark:border-gray-700">
                         <input
                             type="email"
+                            aria-label="Email"
                             value={newEmail}
                             onChange={e => setNewEmail(e.target.value)}
                             onKeyDown={e => e.key === "Enter" && approve(newEmail.trim().toLowerCase(), newRole)}
                             placeholder="member@gmail.com"
-                            className="flex-1 px-3 py-2.5 text-sm rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className={`${FIELD} sm:flex-1`}
                         />
                         <select
+                            aria-label="Role"
                             value={newRole}
                             onChange={e => setNewRole(e.target.value)}
-                            className="px-3 py-2.5 text-sm rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className={FIELD}
                         >
                             {ROLE_OPTIONS.map(r => (
-                                <option key={r.value} value={r.value}>{r.icon} {r.label}</option>
+                                <option key={r.value} value={r.value}>{r.label}</option>
                             ))}
                         </select>
                         <button
                             onClick={() => approve(newEmail.trim().toLowerCase(), newRole)}
                             disabled={adding || !newEmail.trim()}
-                            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                            className="min-h-[40px] flex items-center justify-center gap-1.5 px-4 rounded-xl text-[13px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
                         >
                             {adding ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                             Approve
                         </button>
                     </div>
-                </div>
+                </section>
 
                 {/* ── Approved Members ───────────────────────────────────── */}
-                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-                        <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                            <Users size={15} /> Approved Members
-                        </h3>
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full">
-                                {users.length} member{users.length !== 1 ? "s" : ""}
-                            </span>
-                            <button
-                                onClick={() => onConfirm
-                                    ? onConfirm("Send welcome email to ALL approved members?", handleWelcomeBlast)
-                                    : handleWelcomeBlast()}
-                                disabled={isSendingBlast || users.length === 0}
-                                title="Send welcome email to all members"
-                                className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-all"
-                            >
-                                {isSendingBlast
-                                    ? <><Loader2 size={12} className="animate-spin" />Sending…</>
-                                    : <><Mail size={12} />Welcome All</>}
-                            </button>
-                        </div>
+                <section className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">Approved members ({users.length})</h3>
+                        <button
+                            onClick={() => onConfirm
+                                ? onConfirm("Send welcome email to ALL approved members?", handleWelcomeBlast)
+                                : handleWelcomeBlast()}
+                            disabled={isSendingBlast || users.length === 0}
+                            title="Send welcome email to all members"
+                            className="shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 disabled:opacity-40"
+                        >
+                            {isSendingBlast
+                                ? <><Loader2 size={14} className="animate-spin" />Sending…</>
+                                : <><Mail size={14} />Welcome all</>}
+                        </button>
                     </div>
 
                     {loading ? (
@@ -1284,80 +1208,72 @@ export default function AdminPanel({
                     ) : users.length === 0 ? (
                         <div className="text-center py-10 text-gray-400 text-sm">No approved members yet.</div>
                     ) : (
-                        <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-                            {users.map(u => (
-                                <li key={u.email} className="px-4 py-3 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                                    {editingRoleFor === u.email ? (
-                                        /* ── Inline role-edit row ── */
-                                        <div className="flex flex-col gap-2">
-                                            <div className="flex items-center gap-2 min-w-0">
-                                                <ShieldAlert size={15} className="text-amber-500 shrink-0" />
-                                                <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{u.email}</p>
-                                            </div>
-                                            <div className="flex items-center gap-2">
-                                                <select
-                                                    value={pendingRole}
-                                                    onChange={e => setPendingRole(e.target.value)}
-                                                    className="flex-1 text-sm px-3 py-2 rounded-xl bg-gray-100 dark:bg-gray-700 border border-indigo-300 dark:border-indigo-600 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                                                >
-                                                    {ROLE_OPTIONS.map(r => (
-                                                        <option key={r.value} value={r.value}>{r.icon} {r.label}</option>
-                                                    ))}
-                                                </select>
-                                                <button
-                                                    onClick={() => saveRole(u.email)}
-                                                    disabled={savingRole || pendingRole === u.role}
-                                                    className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 disabled:opacity-40 transition-colors shrink-0"
-                                                >
-                                                    {savingRole ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}
-                                                    Save
-                                                </button>
-                                                <button
-                                                    onClick={cancelEditRole}
-                                                    className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-xl border border-gray-200 dark:border-gray-600 transition-colors shrink-0"
-                                                    title="Cancel"
-                                                >
-                                                    <X size={15} />
-                                                </button>
+                        <ul className="rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
+                            {users.map(u => {
+                                const profile = members.find(m => m.email?.trim().toLowerCase() === u.email.toLowerCase());
+                                return (
+                                <li key={u.email} className="px-3 py-2.5">
+                                    <div className="flex items-center gap-2.5">
+                                        {profile?.photo
+                                            ? <img src={profile.photo} alt="" className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                                            : <div className={AVATAR}>{(profile?.name || u.email)[0].toUpperCase()}</div>}
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{profile?.name || u.email}</p>
+                                            {profile?.name && <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{u.email}</p>}
+                                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                                <RoleBadge role={u.role} />
+                                                {u.approvedAt && (
+                                                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                                        Added {new Date(u.approvedAt).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
-                                    ) : (
-                                        /* ── Normal display row ── */
-                                        <div className="flex items-center justify-between gap-3">
-                                            <div className="min-w-0">
-                                                <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{u.email}</p>
-                                                <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                                    <RoleBadge role={u.role} />
-                                                    {u.approvedAt && (
-                                                        <span className="text-[10px] text-gray-400">
-                                                            Added {new Date(u.approvedAt).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center gap-1 shrink-0">
-                                                <button
-                                                    onClick={() => startEditRole(u)}
-                                                    title="Change role"
-                                                    className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-colors"
-                                                >
-                                                    <Pencil size={14} />
+                                        {editingRoleFor !== u.email && (
+                                            <>
+                                                <button onClick={() => startEditRole(u)} title="Change role" aria-label="Change role"
+                                                    className={`${SQUARE} text-gray-600 dark:text-gray-300 hover:text-indigo-500`}>
+                                                    <Pencil size={15} />
                                                 </button>
-                                                <button
-                                                    onClick={() => revokeUser(u.email)}
-                                                    title="Remove access"
-                                                    className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
-                                                >
-                                                    <Trash2 size={14} />
+                                                <button onClick={() => revokeUser(u.email)} title="Remove access" aria-label="Remove access"
+                                                    className={`${SQUARE} text-red-500`}>
+                                                    <Trash2 size={15} />
                                                 </button>
-                                            </div>
+                                            </>
+                                        )}
+                                    </div>
+                                    {editingRoleFor === u.email && (
+                                        <div className="flex items-center gap-2 mt-2.5">
+                                            <select
+                                                aria-label={`Role for ${u.email}`}
+                                                value={pendingRole}
+                                                onChange={e => setPendingRole(e.target.value)}
+                                                className={`${FIELD} flex-1`}
+                                            >
+                                                {ROLE_OPTIONS.map(r => (
+                                                    <option key={r.value} value={r.value}>{r.label}</option>
+                                                ))}
+                                            </select>
+                                            <button
+                                                onClick={() => saveRole(u.email)}
+                                                disabled={savingRole || pendingRole === u.role}
+                                                className="shrink-0 min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40"
+                                            >
+                                                {savingRole ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}
+                                                Save
+                                            </button>
+                                            <button onClick={cancelEditRole} title="Cancel" aria-label="Cancel"
+                                                className={`${SQUARE} text-gray-500 dark:text-gray-300`}>
+                                                <X size={15} />
+                                            </button>
                                         </div>
                                     )}
                                 </li>
-                            ))}
+                                );
+                            })}
                         </ul>
                     )}
-                </div>
+                </section>
             </>}
 
             {/* ── PLANNER ACCESS TAB ──────────────────────────────────────── */}
@@ -1687,31 +1603,22 @@ export default function AdminPanel({
             {/* ── ACTIVITY MONITOR TAB ────────────────────────────────────── */}
             {activeTab === "activity" && (
                 <div className="space-y-5">
-                    {/* Header row */}
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                Live presence updates every <span className="font-semibold text-gray-700 dark:text-gray-300">30s</span>.
-                                Sessions expire after <span className="font-semibold text-gray-700 dark:text-gray-300">2 min</span> of inactivity.
-                            </p>
-                        </div>
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Updates every 30s. Sessions expire after 2 min of inactivity.</p>
                         <button
                             onClick={() => { setActivityLoading(true); fetchActivity().finally(() => setActivityLoading(false)); }}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 transition-all"
+                            className="shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"
                         >
-                            <RefreshCw size={13} className={activityLoading ? "animate-spin" : ""} /> Refresh
+                            <RefreshCw size={14} className={activityLoading ? "animate-spin" : ""} /> Refresh
                         </button>
                     </div>
 
-                    {/* 🟢 Live Now */}
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                        <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse inline-block" />
-                                Live Now
-                                <span className="text-xs bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">
-                                    {activityData.online.length} online
-                                </span>
+                    {/* Live Now */}
+                    <section className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                Live now ({activityData.online.length})
                             </h3>
                             {/* 👉 Poke All — blast everyone online (except self) */}
                             <PokeAll
@@ -1730,7 +1637,7 @@ export default function AdminPanel({
                                 <p className="text-sm">No one is online right now.</p>
                             </div>
                         ) : (
-                            <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                            <ul className="rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
                                 {[...activityData.online].sort((a: any, b: any) => {
                                     if (a.userId === user?.uid) return -1;
                                     if (b.userId === user?.uid) return 1;
@@ -1741,36 +1648,26 @@ export default function AdminPanel({
                                     const elapsedStr = elapsedMin < 1 ? "Just joined" : elapsedMin < 60 ? `${elapsedMin}m` : `${Math.floor(elapsedMin / 60)}h ${elapsedMin % 60}m`;
                                     const opt = ROLE_OPTIONS.find(r => r.value === u.role) ?? ROLE_OPTIONS[0];
                                     return (
-                                        <li key={u.userId} className="flex items-center gap-3 px-4 py-3">
-                                            <div className="relative shrink-0">
-                                                {u.photo
-                                                    ? <img src={u.photo} alt={u.name} className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-400 dark:ring-emerald-500" />
-                                                    : <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-sm">{(u.name || u.email || "?")[0].toUpperCase()}</div>
-                                                }
-                                                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-gray-800" />
-                                            </div>
+                                        <li key={u.userId} className="flex items-center gap-2.5 px-3 py-2.5">
+                                            {u.photo
+                                                ? <img src={u.photo} alt={u.name} className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                                                : <div className="shrink-0 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">{(u.name || u.email || "?")[0].toUpperCase()}</div>
+                                            }
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
-                                                <p className="text-xs text-gray-400 truncate">{u.email}</p>
+                                                <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{u.email}</p>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">{opt.label} · {elapsedStr}</p>
                                             </div>
-                                            {/* 👉 Poke button — hidden for self */}
+                                            {/* Poke button — hidden for self */}
                                             {u.userId !== user?.uid && (
                                                 <PokeButton targetUserId={u.userId} targetName={u.name || u.email} senderId={user?.uid ?? ""} senderName={user?.displayName ?? "Admin"} senderPhoto={user?.photoURL ?? ""} />
                                             )}
-                                            <div className="flex flex-col items-end gap-1 shrink-0">
-                                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${opt.bg} ${opt.color}`}>
-                                                    {opt.icon} {opt.label}
-                                                </span>
-                                                <span className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                                                    <Timer size={11} /> {elapsedStr}
-                                                </span>
-                                            </div>
                                         </li>
                                     );
                                 })}
                             </ul>
                         )}
-                    </div>
+                    </section>
 
                     {/* 👤 Last Login — OFFLINE users only (online users are in Live Now above) */}
                     {(() => {
@@ -1789,24 +1686,14 @@ export default function AdminPanel({
                             (u: any) => !activityData.online.some((o: any) => o.userId === u.userId)
                         );
                         return (
-                            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                                <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-                                    <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                                        <Clock size={14} className="text-indigo-400" /> Last Login
-                                    </h3>
-                                    <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full">
-                                        {offlineLogins.length} offline
-                                    </span>
-                                </div>
+                            <section className="space-y-2">
+                                <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">Last login ({offlineLogins.length} offline)</h3>
                                 {activityLoading && offlineLogins.length === 0 ? (
                                     <div className="flex justify-center py-8"><Loader2 size={18} className="animate-spin text-gray-400" /></div>
                                 ) : offlineLogins.length === 0 ? (
-                                    <div className="flex flex-col items-center py-10 gap-2 text-gray-400">
-                                        <Users size={24} className="opacity-40" />
-                                        <p className="text-sm">Everyone is currently online!</p>
-                                    </div>
+                                    <p className="text-center py-8 text-sm text-gray-400">Everyone is currently online!</p>
                                 ) : (
-                                    <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                                    <ul className="rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
                                         {offlineLogins.map((u: any) => {
                                             const loginTs = u.lastLogin || u.lastSeen;
                                             const loginDate = loginTs ? new Date(loginTs) : null;
@@ -1824,7 +1711,7 @@ export default function AdminPanel({
                                         })}
                                     </ul>
                                 )}
-                            </div>
+                            </section>
                         );
                     })()}
 
@@ -1833,54 +1720,45 @@ export default function AdminPanel({
                         const noCoverage = pushStatus.filter(u => u.deviceCount === 0);
                         const covered    = pushStatus.filter(u => u.deviceCount > 0);
                         return (
-                            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                                {/* Header */}
-                                <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-                                    <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                                        <WifiOff size={14} className="text-rose-400" /> Push Coverage
-                                    </h3>
-                                    <button
-                                        onClick={fetchPushStatus}
-                                        title="Refresh push status"
-                                        className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-colors"
-                                    >
-                                        <RefreshCw size={13} className={pushLoading ? "animate-spin" : ""} />
+                            <section className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">Push notifications</h3>
+                                    <button onClick={fetchPushStatus} title="Refresh push status"
+                                        className="shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                        <RefreshCw size={14} className={pushLoading ? "animate-spin" : ""} /> Refresh
                                     </button>
                                 </div>
 
-                                {/* Summary stats */}
                                 {pushStatus.length > 0 && (
-                                    <div className="grid grid-cols-2 gap-0 border-b border-gray-100 dark:border-gray-700">
-                                        <div className="px-4 py-3 text-center border-r border-gray-100 dark:border-gray-700">
-                                            <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{covered.length}</p>
-                                            <p className="text-[11px] text-gray-400 mt-0.5">✅ Push enabled</p>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div className="rounded-[18px] border border-gray-200 dark:border-gray-700 py-2.5 text-center">
+                                            <p className="text-2xl font-extrabold text-gray-900 dark:text-white">{covered.length}</p>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">Enabled</p>
                                         </div>
-                                        <div className="px-4 py-3 text-center">
-                                            <p className={`text-xl font-bold ${noCoverage.length > 0 ? "text-rose-500" : "text-gray-400"}`}>{noCoverage.length}</p>
-                                            <p className="text-[11px] text-gray-400 mt-0.5">⚠️ No device registered</p>
+                                        <div className="rounded-[18px] border border-gray-200 dark:border-gray-700 py-2.5 text-center">
+                                            <p className={`text-2xl font-extrabold ${noCoverage.length > 0 ? "text-rose-500" : "text-gray-900 dark:text-white"}`}>{noCoverage.length}</p>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">No device registered</p>
                                         </div>
                                     </div>
                                 )}
 
-                                {/* Member list */}
                                 {pushLoading && pushStatus.length === 0 ? (
                                     <div className="flex justify-center py-8"><Loader2 size={18} className="animate-spin text-gray-400" /></div>
                                 ) : pushStatus.length === 0 ? (
-                                    <div className="text-center py-8 text-sm text-gray-400">No data available.</div>
-                                                                ) : (
-                                    <ul className="divide-y divide-gray-100 dark:divide-gray-700 max-h-80 overflow-y-auto"
-                                        style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(0,0,0,0.15) transparent" }}>
+                                    <p className="text-center py-8 text-sm text-gray-400">No data available.</p>
+                                ) : (
+                                    <ul className="max-h-[360px] overflow-y-auto no-scrollbar rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700">
                                         {pushStatus.map((u: any) => {
                                             const opt = ROLE_OPTIONS.find(r => r.value === u.role) ?? ROLE_OPTIONS[0];
                                             const hasDevices = u.deviceCount > 0;
 
                                             // Prompt status badge
                                             const promptBadge = (() => {
-                                                if (hasDevices) return { label: "\u2705 Enabled", cls: "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400" };
-                                                if (u.browserBlocked) return { label: "\uD83D\uDEAB Blocked", cls: "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400" };
-                                                if (u.lastPromptType === "forced_modal") return { label: "\u26A0\uFE0F Forced modal seen", cls: "bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400" };
-                                                if (u.skipCount >= 1) return { label: `\u23ED Skipped ${u.skipCount}\u00D7`, cls: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400" };
-                                                return { label: "\u2753 Never prompted", cls: "bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400" };
+                                                if (hasDevices) return { label: "Enabled", cls: "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400" };
+                                                if (u.browserBlocked) return { label: "Blocked", cls: "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400" };
+                                                if (u.lastPromptType === "forced_modal") return { label: "Forced modal seen", cls: "bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400" };
+                                                if (u.skipCount >= 1) return { label: `Skipped ${u.skipCount}\u00D7`, cls: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400" };
+                                                return { label: "Never prompted", cls: "bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400" };
                                             })();
 
                                             const lastSeen = u.lastSeenAt?._seconds
@@ -1888,60 +1766,48 @@ export default function AdminPanel({
                                                 : null;
 
                                             return (
-                                                <li key={u.email} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                                                    {u.photo
-                                                        ? <img src={u.photo} alt={u.name || u.email} className="w-8 h-8 rounded-full object-cover shrink-0" />
-                                                        : <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-500 font-bold text-xs shrink-0">{(u.name || u.email || "?")[0].toUpperCase()}</div>
-                                                    }
-                                                    <div className="flex-1 min-w-0">
-                                                        <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
-                                                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${promptBadge.cls}`}>
-                                                                {promptBadge.label}
-                                                            </span>
-                                                            {lastSeen && (
-                                                                <span className="text-[10px] text-gray-400">seen {lastSeen}</span>
-                                                            )}
+                                                    <li key={u.email} className="flex items-center gap-2.5 px-3 py-2.5">
+                                                        {u.photo
+                                                            ? <img src={u.photo} alt={u.name || u.email} className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                                                            : <div className="shrink-0 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">{(u.name || u.email || "?")[0].toUpperCase()}</div>
+                                                        }
+                                                        <div className="flex-1 min-w-0">
+                                                            <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
+                                                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${promptBadge.cls}`}>{promptBadge.label}</span>
+                                                                {lastSeen && <span className="text-[11px] text-gray-500 dark:text-gray-400">seen {lastSeen}</span>}
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                    {hasDevices ? (
-                                                        <span className="flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold shrink-0">
-                                                            <Wifi size={11} /> {u.deviceCount}
+                                                        <span className="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                                            {u.deviceCount || 0} device{u.deviceCount === 1 ? "" : "s"}
                                                         </span>
-                                                    ) : (
-                                                        <span className="flex items-center gap-1 px-2 py-1 rounded-full bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 text-[11px] font-bold shrink-0">
-                                                            <WifiOff size={11} /> 0
-                                                        </span>
-                                                    )}
-                                                </li>
+                                                    </li>
                                             );
                                         })}
                                     </ul>
                                 )}
 
-                                {/* Legend */}
-                                <div className="px-4 py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 space-y-1">
-                                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5">Status Legend</p>
+                                <div className="px-1 space-y-0.5">
                                     {[
-                                        { label: "\u2705 Enabled", desc: "Notifications on — will receive all alerts" },
-                                        { label: "\uD83D\uDEAB Blocked", desc: "Browser is hard-blocked — must change in browser settings" },
-                                        { label: "\u26A0\uFE0F Forced modal seen", desc: "Saw the blocking modal (skipped 2+ times)" },
-                                        { label: "\u23ED Skipped N\u00D7", desc: "Dismissed the banner — hasn't enabled yet" },
-                                        { label: "\u2753 Never prompted", desc: "Hasn't seen any prompt yet" },
+                                        { label: "Enabled", desc: "Notifications on — will receive all alerts" },
+                                        { label: "Blocked", desc: "Browser is hard-blocked — must change in browser settings" },
+                                        { label: "Forced modal seen", desc: "Saw the blocking modal (skipped 2+ times)" },
+                                        { label: "Skipped N×", desc: "Dismissed the banner — hasn't enabled yet" },
+                                        { label: "Never prompted", desc: "Hasn't seen any prompt yet" },
                                     ].map(({ label, desc }) => (
-                                        <p key={label} className="text-[10px] text-gray-400 leading-snug">
-                                            <span className="font-semibold text-gray-500 dark:text-gray-300">{label}</span> — {desc}
+                                        <p key={label} className="text-[11.5px] text-gray-500 dark:text-gray-400">
+                                            <span className="font-bold text-gray-700 dark:text-gray-200">{label}</span>: {desc}
                                         </p>
                                     ))}
                                 </div>
-                            </div>
+                            </section>
                         );
                     })()}
                 </div>
             )}
 
             {/* ── What's New Preview Modal ─────────────────────────────────── */}
-            {previewBroadcast && (
+            {previewBroadcast && createPortal(
                 <div className="fixed inset-0 z-[400] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4" onClick={() => setPreviewBroadcast(null)}>
                     <div className="relative bg-gray-900 border border-gray-700/60 rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
                         {/* Header gradient strip */}
@@ -2013,126 +1879,42 @@ export default function AdminPanel({
                             <p className="text-center text-[10px] text-gray-600">Preview only — no action taken</p>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             {/* ── APPEARANCE TAB ─────────────────────────────────────────────── */}
             {activeTab === "appearance" && (
-                <div className="space-y-6">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center shrink-0">
-                            <Palette size={18} className="text-indigo-600 dark:text-indigo-400" />
-                        </div>
-                        <div>
-                            <h3 className="text-base font-bold text-gray-900 dark:text-white">App Theme</h3>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Choose a look & feel. Saved to this device only.</p>
-                        </div>
+                <div className="space-y-2.5">
+                    <div>
+                        <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">App theme</h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Saved to this device only.</p>
                     </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        {/* Default Purple */}
-                        <button onClick={() => setTheme("default")}
-                            className={`text-left rounded-2xl border-2 overflow-hidden transition-all duration-200 ${theme === "default" ? "border-indigo-500 shadow-lg shadow-indigo-500/20" : "border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-600"}`}>
-                            <div className="h-28 w-full relative overflow-hidden" style={{ background: "linear-gradient(135deg,#0e0f1a 0%,#1a1b2e 50%,#0f0f20 100%)" }}>
-                                <div className="absolute inset-0 p-3 flex flex-col gap-2">
-                                    <div className="flex gap-1.5">
-                                        <div className="w-16 h-2.5 rounded-full bg-indigo-500/80" /><div className="w-10 h-2.5 rounded-full bg-indigo-900/60" />
-                                    </div>
-                                    <div className="flex gap-2 mt-1">
-                                        <div className="w-14 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center"><div className="w-4 h-4 rounded-full bg-indigo-500/70" /></div>
-                                        <div className="flex-1 space-y-1.5"><div className="h-2 w-3/4 rounded-full bg-white/10" /><div className="h-2 w-1/2 rounded-full bg-white/6" /></div>
-                                    </div>
-                                    <div className="flex gap-1 mt-1">
-                                        <div className="h-1.5 flex-1 rounded-full bg-indigo-600/50" /><div className="h-1.5 flex-1 rounded-full bg-violet-600/40" /><div className="h-1.5 flex-1 rounded-full bg-indigo-900/40" />
-                                    </div>
-                                </div>
-                                <div className="absolute bottom-2 left-3 flex gap-1.5">
-                                    <span className="w-3 h-3 rounded-full bg-indigo-500" /><span className="w-3 h-3 rounded-full bg-violet-600" /><span className="w-3 h-3 rounded-full" style={{ background: "#1a1b2e" }} />
-                                </div>
-                            </div>
-                            <div className="p-4 bg-white dark:bg-gray-800">
-                                <div className="flex items-start justify-between">
-                                    <div><p className="text-sm font-bold text-gray-900 dark:text-white">Default Purple</p><p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Dark indigo · Violet accents</p></div>
-                                    {theme === "default" && <CheckCircle2 size={18} className="text-indigo-500 shrink-0 mt-0.5" />}
-                                </div>
-                            </div>
+                    {([
+                        { id: "default", name: "Default Purple", desc: "Dark indigo, violet accents", base: "#1a1b2e", accent: "#6366f1" },
+                        { id: "luxury", name: "Luxury Black", desc: "True black, electric blue accents", base: "#000000", accent: "#3b82f6" },
+                        { id: "blush", name: "Blush", desc: "True black, deep rose accents", base: "#000000", accent: "#ec4899" },
+                    ] as const).map(t => (
+                        <button key={t.id} type="button" onClick={() => setTheme(t.id)} aria-pressed={theme === t.id}
+                            className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-[18px] border-2 text-left transition-colors ${theme === t.id ? "" : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-500"}`}
+                            style={theme === t.id ? { borderColor: t.accent } : undefined}>
+                            {/* inline colours: each theme must show its own, whatever theme is active */}
+                            <span className="shrink-0 flex">
+                                <span className="w-[22px] h-[22px] rounded-full border-2 border-gray-200 dark:border-gray-600" style={{ background: t.base }} />
+                                <span className="w-[22px] h-[22px] -ml-1.5 rounded-full border-2 border-gray-200 dark:border-gray-600" style={{ background: t.accent }} />
+                            </span>
+                            <span className="flex-1 min-w-0">
+                                <span className="block text-[13.5px] font-bold text-gray-900 dark:text-white">{t.name}</span>
+                                <span className="block text-xs text-gray-500 dark:text-gray-400">{t.desc}</span>
+                            </span>
+                            {theme === t.id && (
+                                <span className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-white" style={{ background: t.accent }}>
+                                    <Check size={14} strokeWidth={3} />
+                                </span>
+                            )}
                         </button>
-
-                        {/* Luxury Black */}
-                        <button onClick={() => setTheme("luxury")}
-                            className={`text-left rounded-2xl border-2 overflow-hidden transition-all duration-200 ${theme === "luxury" ? "border-blue-500/70 shadow-lg shadow-blue-500/15" : "border-gray-200 dark:border-gray-700 hover:border-blue-400/50 dark:hover:border-blue-600/40"}`}>
-                            <div className="h-28 w-full relative overflow-hidden" style={{ background: "linear-gradient(135deg,#000 0%,#0c0c0c 60%,#050505 100%)" }}>
-                                <div className="absolute inset-0 p-3 flex flex-col gap-2">
-                                    <div className="flex gap-1.5">
-                                        <div className="w-16 h-2.5 rounded-full" style={{ background: "rgba(59,130,246,.85)" }} /><div className="w-10 h-2.5 rounded-full" style={{ background: "rgba(59,130,246,.2)" }} />
-                                    </div>
-                                    <div className="flex gap-2 mt-1">
-                                        <div className="w-14 h-10 rounded-xl border flex items-center justify-center" style={{ background: "rgba(59,130,246,.08)", borderColor: "rgba(59,130,246,.3)" }}><div className="w-4 h-4 rounded-full" style={{ background: "rgba(59,130,246,.7)" }} /></div>
-                                        <div className="flex-1 space-y-1.5"><div className="h-2 w-3/4 rounded-full" style={{ background: "rgba(255,255,255,.08)" }} /><div className="h-2 w-1/2 rounded-full" style={{ background: "rgba(255,255,255,.04)" }} /></div>
-                                    </div>
-                                    <div className="flex gap-1 mt-1">
-                                        <div className="h-1.5 flex-1 rounded-full" style={{ background: "rgba(59,130,246,.65)" }} /><div className="h-1.5 flex-1 rounded-full" style={{ background: "rgba(59,130,246,.35)" }} /><div className="h-1.5 flex-1 rounded-full" style={{ background: "rgba(59,130,246,.15)" }} />
-                                    </div>
-                                </div>
-                                <div className="absolute bottom-2 left-3 flex gap-1.5">
-                                    <span className="w-3 h-3 rounded-full" style={{ background: "#60a5fa" }} /><span className="w-3 h-3 rounded-full" style={{ background: "#2563eb" }} /><span className="w-3 h-3 rounded-full border" style={{ background: "#0c0c0c", borderColor: "rgba(59,130,246,.4)" }} />
-                                </div>
-                                <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide" style={{ background: "rgba(59,130,246,.12)", border: "1px solid rgba(59,130,246,.4)", color: "#60a5fa" }}>✦ LUXURY</div>
-                            </div>
-                            <div className="p-4 bg-white dark:bg-gray-800">
-                                <div className="flex items-start justify-between">
-                                    <div><p className="text-sm font-bold text-gray-900 dark:text-white">Luxury Black</p><p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">True black · Electric Blue accents</p></div>
-                                    {theme === "luxury" && <CheckCircle2 size={18} className="shrink-0 mt-0.5 text-blue-400" />}
-                                </div>
-                            </div>
-                        </button>
-
-                        {/* Blush */}
-                        <button onClick={() => setTheme("blush")}
-                            className={`text-left rounded-2xl border-2 overflow-hidden transition-all duration-200 ${theme === "blush" ? "border-pink-500/70 shadow-lg" : "border-gray-200 dark:border-gray-700 hover:border-pink-400/50 dark:hover:border-pink-600/40"}`}
-                            style={theme === "blush" ? { boxShadow: "0 8px 24px rgba(236,72,153,0.18)" } : {}}>
-                            <div className="h-28 w-full relative overflow-hidden" style={{ background: "linear-gradient(135deg,#000 0%,#0c0005 60%,#050005 100%)" }}>
-                                <div className="absolute inset-0 p-3 flex flex-col gap-2">
-                                    <div className="flex gap-1.5">
-                                        <div className="w-16 h-2.5 rounded-full" style={{ background: "rgba(236,72,153,.85)" }} /><div className="w-10 h-2.5 rounded-full" style={{ background: "rgba(236,72,153,.2)" }} />
-                                    </div>
-                                    <div className="flex gap-2 mt-1">
-                                        <div className="w-14 h-10 rounded-xl border flex items-center justify-center" style={{ background: "rgba(236,72,153,.08)", borderColor: "rgba(236,72,153,.3)" }}><div className="w-4 h-4 rounded-full" style={{ background: "rgba(236,72,153,.7)" }} /></div>
-                                        <div className="flex-1 space-y-1.5"><div className="h-2 w-3/4 rounded-full" style={{ background: "rgba(255,255,255,.08)" }} /><div className="h-2 w-1/2 rounded-full" style={{ background: "rgba(255,255,255,.04)" }} /></div>
-                                    </div>
-                                    <div className="flex gap-1 mt-1">
-                                        <div className="h-1.5 flex-1 rounded-full" style={{ background: "rgba(236,72,153,.75)" }} /><div className="h-1.5 flex-1 rounded-full" style={{ background: "rgba(219,39,119,.45)" }} /><div className="h-1.5 flex-1 rounded-full" style={{ background: "rgba(157,23,77,.3)" }} />
-                                    </div>
-                                </div>
-                                <div className="absolute bottom-2 left-3 flex gap-1.5">
-                                    <span className="w-3 h-3 rounded-full" style={{ background: "#f472b6" }} /><span className="w-3 h-3 rounded-full" style={{ background: "#ec4899" }} /><span className="w-3 h-3 rounded-full" style={{ background: "#fbcfe8" }} />
-                                </div>
-                                <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide" style={{ background: "rgba(236,72,153,.12)", border: "1px solid rgba(236,72,153,.4)", color: "#f472b6" }}>✦ BLUSH</div>
-                            </div>
-                            <div className="p-4 bg-white dark:bg-gray-800">
-                                <div className="flex items-start justify-between">
-                                    <div><p className="text-sm font-bold text-gray-900 dark:text-white">Blush</p><p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">True black · Deep Rose accents</p></div>
-                                    {theme === "blush" && <CheckCircle2 size={18} className="shrink-0 mt-0.5" style={{ color: "#f472b6" }} />}
-                                </div>
-                            </div>
-                        </button>
-                    </div>
-
-                    <div className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-sm ${
-                        theme === "luxury" ? "border-blue-500/20 bg-blue-500/5 text-blue-400"
-                        : theme === "blush" ? "border-pink-500/20 bg-pink-500/5 text-pink-400"
-                        : "border-indigo-500/20 bg-indigo-500/5 text-indigo-600 dark:text-indigo-400"
-                    }`}>
-                        <span className="text-base">{theme === "luxury" ? "✦" : theme === "blush" ? "✿" : "◈"}</span>
-                        <span className="font-semibold">{theme === "luxury" ? "Luxury Black" : theme === "blush" ? "Blush" : "Default Purple"}</span>
-                        <span className="text-gray-500 dark:text-gray-400 font-normal">is active.</span>
-                        <span className="ml-auto text-[11px] text-gray-400">Saved to device</span>
-                    </div>
-
-                    <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-gray-100 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700">
-                        <Sparkles size={13} className="text-gray-400 shrink-0 mt-0.5" />
-                        <p className="text-xs text-gray-500 dark:text-gray-400">Each team member can set their own theme preference — it only affects their own device.</p>
-                    </div>
+                    ))}
+                    <p className="px-1 pt-1 text-xs text-gray-500 dark:text-gray-400">Each team member can set their own theme preference. It only affects their own device.</p>
                 </div>
             )}
         </div>

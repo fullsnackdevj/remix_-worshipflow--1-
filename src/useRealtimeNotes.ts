@@ -1,3 +1,4 @@
+import { pollWhileVisible } from "./pollWhileVisible";
 import { useState, useEffect, useRef, type Dispatch, type SetStateAction, type MutableRefObject } from "react";
 import {
   collection, query, orderBy, onSnapshot, limit,
@@ -209,8 +210,7 @@ export function useRealtimeNotes(_userId: string | null | undefined) {
       } catch { /* noop */ }
     };
     poll(); // immediate fetch on mount
-    const timer = setInterval(poll, 60_000); // Reduced from 10s → 60s (Firestore handles real-time)
-    return () => clearInterval(timer);
+    return pollWhileVisible(poll, 60_000); // Reduced from 10s → 60s (Firestore handles real-time)
   }, []);
 
   return {
@@ -232,13 +232,13 @@ export function useRealtimeNotes(_userId: string | null | undefined) {
 }
 
 // ── Fallback HTTP poll (used only if onSnapshot permission denied) ─────────
-let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+let fallbackStarted = false;
 function fallbackPoll(
   setNotes: Dispatch<SetStateAction<TeamNote[]>>,
   deletedIdsRef: MutableRefObject<Set<string>>,
   tempNotesRef: MutableRefObject<TeamNote[]>,
 ) {
-  if (fallbackTimer) return; // already running
+  if (fallbackStarted) return; // already running
   const poll = async () => {
     try {
       const res = await fetch("/api/notes");
@@ -254,5 +254,7 @@ function fallbackPoll(
     } catch { /* noop */ }
   };
   poll();
-  fallbackTimer = setInterval(poll, 60_000); // Reduced from 8s → 60s (emergency fallback only)
+  // Never cleared: one fallback poll for the life of the page
+  pollWhileVisible(poll, 60_000); // Reduced from 8s → 60s (emergency fallback only)
+  fallbackStarted = true;
 }

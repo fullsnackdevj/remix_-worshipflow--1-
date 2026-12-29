@@ -935,6 +935,17 @@ button.no-scale:active {
   to   { box-shadow: 0 0 0 5px rgba(245,158,11,0.3), 0 0 28px rgba(245,158,11,0.1); }
 }
 
+/* ── Dropdowns: our own arrow, set in from the edge ──────────────────────────
+   Selects marked appearance-none already draw their own arrow. */
+select:not(.appearance-none):not([multiple]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
+  background-size: 1rem;
+  padding-right: 2.5rem;
+}
+
 /* ── iOS: prevent auto-zoom on input focus ───────────────────────────────────
    Safari zooms whenever a focused input/textarea/select has font-size < 16px.
    This rule targets iOS/Safari only via @supports and forces 16px minimum.

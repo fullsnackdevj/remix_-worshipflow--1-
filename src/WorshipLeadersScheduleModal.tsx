@@ -29,7 +29,6 @@ import {
   Users,
   User,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   BookOpen,
@@ -276,7 +275,6 @@ export default function WorshipLeadersScheduleModal({
   const [formIsGuestSpeaker, setFormIsGuestSpeaker] = useState(false);
   const [formGuestSpeakerName, setFormGuestSpeakerName] = useState("");
   const [isSavingForm, setIsSavingForm] = useState(false);
-  const [showCalendarPopover, setShowCalendarPopover] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
 
   // OCR Processing & Preview State
@@ -284,6 +282,9 @@ export default function WorshipLeadersScheduleModal({
   const [ocrProgress, setOcrProgress] = useState<{ current: number; total: number } | null>(null);
   const [ocrPreviewItems, setOcrPreviewItems] = useState<Partial<WorshipLeaderScheduleItem>[] | null>(null);
   const [isSavingOcr, setIsSavingOcr] = useState(false);
+  // Entries removed on the review popup, so they can be put back
+  const [removedOcr, setRemovedOcr] = useState<{ item: Partial<WorshipLeaderScheduleItem>; index: number }[]>([]);
+  useEffect(() => { if (!ocrPreviewItems) setRemovedOcr([]); }, [ocrPreviewItems]);
 
   // File Inputs
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -480,7 +481,6 @@ export default function WorshipLeadersScheduleModal({
     const targetDate = computeNextServiceDate(resolvedService);
     setFormDate(targetDate.toISOString().split("T")[0]);
     setCalendarMonth(new Date(targetDate.getFullYear(), targetDate.getMonth(), 1, 12, 0, 0));
-    setShowCalendarPopover(false);
 
     setFormLeader("");
     setFormAssignedMembers([]);
@@ -515,7 +515,6 @@ export default function WorshipLeadersScheduleModal({
       const d = new Date(item.date + "T12:00:00");
       setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1, 12, 0, 0));
     }
-    setShowCalendarPopover(false);
 
     if (meta.isMultiPerson) {
       const list =
@@ -1166,60 +1165,162 @@ export default function WorshipLeadersScheduleModal({
       />
 
       {/* Main Modal Container */}
-      <div className="relative w-full max-w-4xl max-h-[90vh] bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-white/10 flex flex-col overflow-hidden">
-        {/* Header (Stacks cleanly on mobile, inline on sm+) */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5 gap-3">
-          <div className="flex items-center justify-between gap-2.5 min-w-0 sm:flex-1">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-violet-500/20 shrink-0">
-                <Users size={18} className="sm:w-5 sm:h-5" />
+      <div role="dialog" aria-label="Ministry Schedule" className="relative w-full max-w-2xl max-h-[92dvh] bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
+        <div className="shrink-0 flex items-center gap-3 px-4 sm:px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h3 className="flex-1 min-w-0 text-xl font-extrabold text-gray-900 dark:text-white">Ministry Schedule</h3>
+          <button onClick={onClose} aria-label="Close" className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-4 pb-4 space-y-3">
+          {/* Service and month filters */}
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+            <select aria-label="Service" value={selectedServiceFilter}
+              onChange={(e) => setSelectedServiceFilter(e.target.value as "all" | "sunday" | "midweek")}
+              className="min-w-0 w-full min-h-[42px] pl-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-[13px] font-bold truncate">
+              <option value="all">All services</option>
+              <option value="sunday">Sunday Service</option>
+              <option value="midweek">Mid-Week Service</option>
+            </select>
+            <select aria-label="Month" value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="min-w-0 w-full min-h-[42px] pl-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-[13px] font-bold truncate">
+              <option value="all">All months</option>
+              {availableMonths.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </div>
+
+          {isOcrProcessing && (
+            <div className="p-6 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 flex items-center gap-4 animate-pulse">
+              <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shrink-0">
+                <Loader2 size={20} className="animate-spin" />
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white tracking-tight leading-tight whitespace-nowrap">
-                    Ministry Schedule
-                  </h3>
-                  <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 shrink-0">
-                    Sunday & Mid-week Rosters
-                  </span>
-                </div>
-                <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
-                  Sunday & Mid-week Ministry Rosters
+              <div>
+                <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                  <Sparkles size={16} className="text-indigo-600 dark:text-indigo-400" />
+                  {ocrProgress && ocrProgress.total > 1
+                    ? `Scanning Ministry Schedule Photo ${ocrProgress.current} of ${ocrProgress.total}...`
+                    : "Scanning Ministry Schedule Image..."}
+                </h4>
+                <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-0.5">
+                  Extracting Sunday & Mid-week dates and all ministry assignments from your photo(s).
                 </p>
               </div>
             </div>
+          )}
 
-            {/* Mobile Close Button (Top-Right) */}
-            <button
-              onClick={onClose}
-              className="sm:hidden w-8 h-8 rounded-xl flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all shrink-0"
-            >
-              <X size={18} />
-            </button>
-          </div>
+          {!isLoading && filteredItems.length === 0 && !isOcrProcessing && (
+            <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-10 text-center">
+              <p className="text-base font-bold text-gray-900 dark:text-white">No ministry schedules found</p>
+              <p className="text-[13px] text-gray-500 dark:text-gray-400 mt-1">
+                Add an assignment, schedule Worship Leaders on the Calendar (they show here), or upload a photo of your church board schedule.
+              </p>
+            </div>
+          )}
 
-          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
-            {canAddRotation && (
-              <div className="relative flex items-center gap-2 w-full sm:w-auto">
-                <button
-                  onClick={triggerAddFromCurrentFilter}
-                  className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-xs font-bold transition-all shadow-md shadow-violet-500/20 shrink-0"
-                >
-                  <Plus size={15} className="shrink-0" />
-                  <span className="whitespace-nowrap">Add Schedule</span>
-                </button>
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  title="Import Church Board Schedule Photo"
-                  className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 hover:bg-gray-200 dark:hover:bg-white/20 active:scale-95 text-xs font-bold transition-all shrink-0 border border-gray-200 dark:border-white/10"
-                >
-                  <Upload size={15} className="shrink-0" />
-                  <span className="whitespace-nowrap">Upload Photo</span>
-                </button>
+          {isLoading && filteredItems.length === 0 && (
+            <div className="py-16 flex flex-col items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+              <Loader2 size={28} className="animate-spin text-indigo-500" /> Loading ministry schedules…
+            </div>
+          )}
 
-                {/* Add Ministry Dropdown Menu — Exact 10 Roles */}
-                {showAddMenu && (
-                  <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-72 max-h-[70vh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-white/10 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+          {/* One card per service date, grouped by month */}
+          {Object.entries(groupedByMonth).map(([monthName, monthList]) => {
+            const days: { key: string; date: string; service: string; items: WorshipLeaderScheduleItem[] }[] = [];
+            monthList.forEach((item) => {
+              const isMidweek = item.preacherServiceType === "midweek" || item.category === "prayer_leader";
+              const service = isMidweek ? "Mid-week Service" : item.category === "youth_facilitator" ? "Youth Fellowship" : "Sunday Service";
+              const key = `${item.date}|${service}`;
+              const day = days.find(d => d.key === key);
+              if (day) day.items.push(item); else days.push({ key, date: item.date, service, items: [item] });
+            });
+            const iconBtn = "w-9 h-9 shrink-0 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700";
+            return (
+              <section key={monthName} className="space-y-2.5">
+                <div className="flex items-center gap-2 pt-1">
+                  <h4 className="flex-1 min-w-0 text-[15px] font-bold text-gray-900 dark:text-white">{monthName}</h4>
+                  <button type="button" aria-label={`Copy ${monthName}`} title="Copy month" className={iconBtn}
+                    onClick={() => handleCopyRoster(monthList, `📋 MINISTRY SCHEDULE — ${monthName.toUpperCase()}`)}>
+                    <Copy size={16} />
+                  </button>
+                  {canAddRotation && monthList.some((it) => !it.fromCalendar) && (
+                    <button type="button" aria-label={`Delete ${monthName}`} title="Delete month" className={`${iconBtn} !text-red-600 dark:!text-red-400`}
+                      onClick={() => handleDeleteMonth(monthName, monthList)}>
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
+
+                {days.map((day) => {
+                  const date = new Date(day.date + "T00:00:00");
+                  return (
+                    <div key={day.key} data-day className="rounded-2xl px-3.5 pt-3 pb-1 bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60">
+                      <div className="flex items-center gap-3 mb-2.5">
+                        <span className="w-12 shrink-0 py-1.5 rounded-xl flex flex-col items-center leading-tight bg-gray-100 dark:bg-gray-700/60">
+                          <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">{date.toLocaleDateString("en-US", { weekday: "short" })}</span>
+                          <span className="text-xl font-extrabold text-gray-900 dark:text-white">{date.getDate()}</span>
+                        </span>
+                        <span className="text-sm font-bold text-gray-900 dark:text-white">{day.service}</span>
+                      </div>
+
+                      {day.items.map((item) => {
+                        const category = (item.category || "worship_leader") as MinistryScheduleCategory;
+                        const meta = MINISTRY_ROLES[category] || MINISTRY_ROLES.worship_leader;
+                        const teamList =
+                          meta.isMultiPerson && item.assignedMembers && item.assignedMembers.length > 0
+                            ? item.assignedMembers
+                            : meta.isMultiPerson && item.worshipLeader
+                            ? item.worshipLeader.split(",").map((s) => s.trim()).filter(Boolean)
+                            : [];
+                        const extra =
+                          category === "worship_leader" && (item.backupSingers || []).length > 0 ? `Backups: ${item.backupSingers.join(", ")}`
+                          : category === "preacher" && item.sermonTitle ? `"${item.sermonTitle}"`
+                          : category === "youth_facilitator" && item.topicSharing ? `"${item.topicSharing}"`
+                          : "";
+                        const role = getRoleLabel(item);
+                        return (
+                          <div key={item.id} className="flex items-start gap-2 py-2.5 border-t border-gray-200 dark:border-gray-700">
+                            <span className="w-24 sm:w-40 shrink-0 pt-0.5 text-xs font-bold text-gray-500 dark:text-gray-400 break-words">{role}</span>
+                            <span className="flex-1 min-w-0 break-words">
+                              <span className="text-sm font-bold text-gray-900 dark:text-white">
+                                {teamList.length > 0 ? teamList.join(", ") : item.worshipLeader}
+                              </span>
+                              {item.isGuestSpeaker && (
+                                <span className="inline-block ml-1.5 px-2 py-0.5 rounded-full align-middle text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Guest</span>
+                              )}
+                              {item.fromCalendar && (
+                                <span className="inline-block ml-1.5 px-2 py-0.5 rounded-full align-middle text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">From Calendar</span>
+                              )}
+                              {extra && <span className="block text-xs text-gray-500 dark:text-gray-400">{extra}</span>}
+                            </span>
+                            {canManageItem(item) && (
+                              <span className="flex gap-1 shrink-0">
+                                <button onClick={() => openManualEdit(item)} aria-label={`Edit ${role}`} title="Edit" className={iconBtn}>
+                                  <Pencil size={15} />
+                                </button>
+                                <button onClick={() => handleDeleteItem(item)} aria-label={`Delete ${role}`} title="Delete" className={`${iconBtn} !text-red-600 dark:!text-red-400`}>
+                                  <Trash2 size={15} />
+                                </button>
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
+        </div>
+
+        {canAddRotation && (
+          <div className="shrink-0 relative flex gap-2 px-4 sm:px-5 py-3.5 border-t border-gray-200 dark:border-gray-700">
+            {showAddMenu && (
+              <div className="absolute left-4 right-4 sm:left-auto sm:right-5 sm:w-72 bottom-full mb-2 max-h-[55dvh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 py-2 z-50">
                     <p className="px-4 py-1 text-[10px] font-black uppercase tracking-wider text-gray-400">
                       Select Ministry Role
                     </p>
@@ -1248,857 +1349,340 @@ export default function WorshipLeadersScheduleModal({
                         </button>
                       ));
                     })()}
-                  </div>
-                )}
               </div>
             )}
-
-            <button
-              onClick={onClose}
-              className="hidden sm:flex w-8 h-8 rounded-xl items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all"
-            >
-              <X size={18} />
+            <button onClick={() => fileInputRef.current?.click()} title="Import Church Board Schedule Photo"
+              className="min-h-[46px] px-4 flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
+              <Upload size={16} /> Upload photo
+            </button>
+            <button onClick={triggerAddFromCurrentFilter} aria-expanded={showAddMenu}
+              className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700">
+              <Plus size={16} /> Add schedule
             </button>
           </div>
-        </div>
-
-        {/* Dual Filter Bar: Service Dropdown + Month Dropdown */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 px-4 sm:px-6 py-2.5 border-b border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-black/20 w-full">
-          <div className="flex items-center gap-2 w-full min-w-0">
-            <Filter size={13} className="text-gray-400 shrink-0" />
-            <span className="text-xs font-bold text-gray-500 dark:text-gray-400 shrink-0">Service:</span>
-            <div className="relative flex-1 w-full min-w-0">
-              <select
-                value={selectedServiceFilter}
-                onChange={(e) => setSelectedServiceFilter(e.target.value as "all" | "sunday" | "midweek")}
-                className="w-full appearance-none pl-3 pr-8 py-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-bold focus:ring-2 focus:ring-violet-500 shadow-xs cursor-pointer truncate"
-              >
-                <option value="all">All Services</option>
-                <option value="sunday">Sunday Service</option>
-                <option value="midweek">Mid-Week Service</option>
-              </select>
-              <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 w-full min-w-0">
-            <Calendar size={13} className="text-gray-400 shrink-0" />
-            <span className="text-xs font-bold text-gray-500 dark:text-gray-400 shrink-0">Month:</span>
-            <div className="relative flex-1 w-full min-w-0">
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="w-full appearance-none pl-3 pr-8 py-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-bold focus:ring-2 focus:ring-violet-500 shadow-xs cursor-pointer truncate"
-              >
-                <option value="all">All Months</option>
-                {availableMonths.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-            </div>
-          </div>
-        </div>
-
-        {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          {isOcrProcessing && (
-            <div className="p-6 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 flex items-center gap-4 animate-pulse">
-              <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shrink-0">
-                <Loader2 size={20} className="animate-spin" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
-                  <Sparkles size={16} className="text-indigo-600 dark:text-indigo-400" />
-                  {ocrProgress && ocrProgress.total > 1
-                    ? `Scanning Ministry Schedule Photo ${ocrProgress.current} of ${ocrProgress.total}...`
-                    : "Scanning Ministry Schedule Image..."}
-                </h4>
-                <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-0.5">
-                  Extracting Sunday & Mid-week dates and all ministry assignments from your photo(s).
-                </p>
-              </div>
-            </div>
-          )}
-
-          {!isLoading && filteredItems.length === 0 && !isOcrProcessing && (
-            <div className="py-16 text-center">
-              <div className="w-16 h-16 rounded-full bg-violet-50 dark:bg-white/5 text-violet-500 mx-auto flex items-center justify-center mb-4 border border-violet-100 dark:border-white/10">
-                <Calendar size={28} />
-              </div>
-              <h4 className="text-base font-bold text-gray-900 dark:text-white">
-                No Ministry Schedules Found
-              </h4>
-              <p className="text-xs text-gray-500 dark:text-gray-400 max-w-sm mx-auto mt-1 mb-5">
-                Add ministry assignments manually, schedule Worship Leaders on the Calendar (auto-pulled here), or upload a photo of your church board schedule.
-              </p>
-              {canAddRotation && (
-                <button
-                  onClick={triggerAddFromCurrentFilter}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-xs font-bold transition-all shadow-md shadow-violet-500/20"
-                >
-                  <Plus size={15} />
-                  <span>Add Schedule</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {isLoading && filteredItems.length === 0 && (
-            <div className="py-20 text-center">
-              <Loader2 size={32} className="animate-spin text-violet-600 mx-auto mb-2" />
-              <p className="text-xs font-medium text-gray-500">Loading ministry schedules...</p>
-            </div>
-          )}
-
-          {/* Grouped Month Cards */}
-          {Object.entries(groupedByMonth).map(([monthName, monthList]) => (
-            <div
-              key={monthName}
-              className="bg-gray-50/50 dark:bg-white/5 rounded-2xl p-4 border border-gray-200 dark:border-white/10 space-y-3"
-            >
-              <div className="flex items-center justify-between border-b border-gray-200 dark:border-white/10 pb-2">
-                <h4 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                  <Calendar size={15} className="text-violet-600 dark:text-violet-400" />
-                  {monthName}
-                  <span className="text-xs font-bold text-gray-400 normal-case">
-                    ({monthList.length} {monthList.length === 1 ? "entry" : "entries"})
-                  </span>
-                </h4>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleCopyRoster(monthList, `📋 MINISTRY SCHEDULE — ${monthName.toUpperCase()}`)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-violet-700 dark:text-violet-300 bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/50 dark:hover:bg-violet-900/60 border border-violet-200 dark:border-violet-800/40 transition-all active:scale-95"
-                  >
-                    <Copy size={12} />
-                    <span>Copy Month</span>
-                  </button>
-                  {canAddRotation && monthList.some((it) => !it.fromCalendar) && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteMonth(monthName, monthList)}
-                      title={`Delete all ministry schedules for ${monthName}`}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-red-600 dark:text-red-400 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800/40 transition-all active:scale-95"
-                    >
-                      <Trash2 size={12} />
-                      <span className="hidden sm:inline">Delete Month</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5">
-                {monthList.map((item) => {
-                  const category = (item.category || "worship_leader") as MinistryScheduleCategory;
-                  const meta = MINISTRY_ROLES[category] || MINISTRY_ROLES.worship_leader;
-                  const isMidweek = item.preacherServiceType === "midweek" || category === "prayer_leader";
-                  const dateObj = new Date(item.date + "T00:00:00");
-                  const formattedDate = dateObj.toLocaleDateString("en-US", {
-                    month: "long",
-                    day: "numeric",
-                    year: "numeric",
-                  });
-                  const dayNum = dateObj.getDate();
-                  const serviceLabel = isMidweek
-                    ? "Mid-week Service"
-                    : category === "youth_facilitator"
-                    ? "Youth Fellowship"
-                    : "Sunday Service";
-                  const catLabel = getRoleLabel(item);
-                  const badgeBg =
-                    category === "preacher" && isMidweek
-                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200"
-                      : meta.badgeClass;
-
-                  const teamList =
-                    meta.isMultiPerson && item.assignedMembers && item.assignedMembers.length > 0
-                      ? item.assignedMembers
-                      : meta.isMultiPerson && item.worshipLeader
-                      ? item.worshipLeader.split(",").map((s) => s.trim()).filter(Boolean)
-                      : [];
-
-                  return (
-                    <div
-                      key={item.id}
-                      className="group flex flex-col sm:flex-row sm:items-center justify-between p-3.5 sm:p-4 rounded-2xl border gap-3 transition-all bg-white dark:bg-gray-800/90 border-gray-200 dark:border-white/10 shadow-sm hover:border-violet-300 dark:hover:border-violet-600/50"
-                    >
-                      {/* Date & Service */}
-                      <div className="flex items-center justify-between gap-3 w-full sm:w-auto shrink-0">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
-                              isMidweek
-                                ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
-                                : "bg-violet-100 dark:bg-white/10 text-violet-700 dark:text-gray-200"
-                            }`}
-                          >
-                            {dayNum}
-                          </span>
-                          <div className="min-w-0">
-                            <span className="text-xs font-bold text-gray-900 dark:text-white block whitespace-nowrap">
-                              {formattedDate}
-                            </span>
-                            <span className="text-[10px] text-gray-400 font-medium block">
-                              {serviceLabel}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Mobile Actions */}
-                        <div className="flex items-center gap-1 shrink-0 sm:hidden">
-                          {canManageItem(item) && (
-                            <>
-                              <button
-                                onClick={() => openManualEdit(item)}
-                                className="p-1.5 rounded-lg text-gray-400 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-gray-100 dark:hover:bg-white/10"
-                              >
-                                <Pencil size={15} />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteItem(item)}
-                                className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-white/10"
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Middle: Role & Assigned Person(s) */}
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-1 sm:mx-3">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[10px] font-extrabold uppercase text-gray-400 dark:text-gray-500">
-                            {catLabel}:
-                          </span>
-
-                          {teamList.length > 0 ? (
-                            <div className="flex flex-wrap items-center gap-1">
-                              {teamList.map((name, ti) => (
-                                <span
-                                  key={ti}
-                                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl text-[11px] font-extrabold ${badgeBg}`}
-                                >
-                                  {ti === 0 && renderRoleIcon(category, isMidweek, 12)}
-                                  {name}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <div
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold shadow-xs ${badgeBg}`}
-                            >
-                              {renderRoleIcon(category, isMidweek, 13)}
-                              <span className="whitespace-nowrap">{item.worshipLeader}</span>
-                              {item.isGuestSpeaker && (
-                                <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase">
-                                  Guest
-                                </span>
-                              )}
-                            </div>
-                          )}
-
-                          {item.fromCalendar && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] font-bold">
-                              <Calendar size={10} /> From Calendar
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Worship Leader Backups */}
-                        {category === "worship_leader" && (item.backupSingers || []).length > 0 && (
-                          <div className="flex items-center gap-1 flex-wrap">
-                            <span className="text-[10px] font-extrabold uppercase text-gray-400">
-                              Backups:
-                            </span>
-                            {item.backupSingers.map((bName, bi) => (
-                              <span
-                                key={bi}
-                                className="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold border border-indigo-100 dark:border-indigo-800/30"
-                              >
-                                {bName}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {category === "preacher" && item.sermonTitle && (
-                          <span className="px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 text-[11px] font-bold italic">
-                            "{item.sermonTitle}"
-                          </span>
-                        )}
-
-                        {category === "youth_facilitator" && item.topicSharing && (
-                          <span className="px-2 py-0.5 rounded-lg bg-pink-50 dark:bg-pink-900/20 text-pink-800 dark:text-pink-300 text-[11px] font-bold italic">
-                            "{item.topicSharing}"
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Desktop Actions */}
-                      <div className="hidden sm:flex items-center gap-1 shrink-0">
-                        {canManageItem(item) && (
-                          <>
-                            <button
-                              onClick={() => openManualEdit(item)}
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-gray-100 dark:hover:bg-white/10"
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteItem(item)}
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-white/10"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
+        )}
       </div>
 
       {/* ── Manual Add / Edit Modal ──────────────────────────────────────────── */}
-      {showEditModal && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5">
-              <h4 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                {renderRoleIcon(formCategory, isFormMidweek, 16)}
-                <span>
-                  {editingItem ? "Edit" : "Add"} {activeFormMeta.label}
-                </span>
-              </h4>
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-white"
-              >
-                <X size={16} />
-              </button>
-            </div>
+      {showEditModal && (() => {
+        const SOFT = "min-h-[46px] rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200";
+        const INPUT = "mt-1.5 w-full min-w-0 min-h-[44px] rounded-xl px-3.5 text-sm font-normal bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500";
+        const LABEL = "block text-[13px] font-bold text-gray-900 dark:text-white";
+        const navBtn = "w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 disabled:opacity-30";
 
-            <form onSubmit={handleSaveManualForm} className="p-4 sm:p-5 space-y-4">
-              {/* Ministry Role Selector (when adding) */}
-              {!editingItem && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Ministry Role
-                  </label>
-                  <select
-                    value={formCategory}
-                    onChange={(e) => {
-                      const nextCat = e.target.value as MinistryScheduleCategory;
-                      const nextMeta = MINISTRY_ROLES[nextCat];
-                      setFormCategory(nextCat);
-                      const nextSvc: PreacherServiceType = nextMeta.midweekOnly
-                        ? "midweek"
-                        : nextMeta.supportsMidweek
-                        ? formServiceType
-                        : "sunday";
-                      setFormServiceType(nextSvc);
-                      const nextDate = computeNextServiceDate(nextSvc);
-                      setFormDate(nextDate.toISOString().split("T")[0]);
-                      setFormLeader("");
-                      setFormAssignedMembers([]);
-                    }}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-bold"
-                  >
-                    {ROLE_DISPLAY_ORDER.map((cat) => {
-                      const r = MINISTRY_ROLES[cat];
-                      return (
-                        <option key={r.category} value={r.category}>
-                          {r.label}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              )}
+        const year = calendarMonth.getFullYear();
+        const month = calendarMonth.getMonth();
+        const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+        const targetDay = isFormMidweek ? 3 : 0;
+        const isoOf = (d: number) => `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const showMonth = (by: number) => setCalendarMonth(new Date(year, month + by, 1, 12, 0, 0));
 
-              {/* Sunday vs Mid-week Toggle (for shared ministries) */}
-              {activeFormMeta.supportsMidweek && !activeFormMeta.midweekOnly && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Service Type
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["sunday", "midweek"] as PreacherServiceType[]).map((svc) => (
-                      <button
-                        key={svc}
-                        type="button"
-                        onClick={() => {
-                          setFormServiceType(svc);
-                          const d = computeNextServiceDate(svc);
-                          setFormDate(d.toISOString().split("T")[0]);
-                          setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1, 12, 0, 0));
-                        }}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all ${
-                          formServiceType === svc
-                            ? svc === "midweek"
-                              ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                              : "bg-violet-600 text-white border-violet-600 shadow-sm"
-                            : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-700"
-                        }`}
-                      >
-                        {svc === "sunday" ? "🙌 Sunday Service" : "✝️ Mid-week (Wed)"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+        const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
+        const isMulti = !!activeFormMeta.isMultiPerson && !activeFormMeta.isGroupRole;
+        const isGroup = !!activeFormMeta.isGroupRole;
+        const chosen = isMulti
+          ? formAssignedMembers
+          : formLeader && formLeader !== "__guest__" ? [formLeader] : [];
+        const base = isGroup ? FELLOWSHIP_GROUPS : selectableMembers.map(m => m.name);
+        // Names already saved that are not in the list stay visible, so they can be unticked
+        const names = [...chosen.filter(c => !base.some(n => same(n, c))), ...base];
+        const search = formCustomMemberInput.trim();
+        const shown = names.filter(n => n.toLowerCase().includes(search.toLowerCase()));
+        const canAddTyped = (isMulti || isGroup) && !!search && !names.some(n => same(n, search));
+        const isChosen = (name: string) => chosen.some(c => same(c, name));
+        const clearGuest = () => { setFormIsGuestSpeaker(false); setFormGuestSpeakerName(""); };
+        const toggle = (name: string) => {
+          if (isMulti) {
+            const saved = formAssignedMembers.find(c => same(c, name));
+            if (saved) handleRemoveTeamMember(saved); else handleAddTeamMember(name);
+          } else {
+            clearGuest();
+            setFormLeader(isChosen(name) ? "" : name);
+          }
+        };
+        const addTyped = () => {
+          if (!canAddTyped) return;
+          if (isMulti) handleAddTeamMember(search); else setFormLeader(search);
+          setFormCustomMemberInput("");
+        };
+        const row = (key: string, label: string, on: boolean, onClick: () => void, initial: string) => (
+          <button key={key} type="button" onClick={onClick} aria-pressed={on}
+            className={`w-full flex items-center gap-3 px-2 py-2 rounded-xl text-left ${on ? "bg-indigo-50 dark:bg-indigo-900/30" : "hover:bg-gray-50 dark:hover:bg-gray-700/50"}`}>
+            <span className="w-8 h-8 shrink-0 rounded-full bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center">{initial}</span>
+            <span className="flex-1 min-w-0 truncate text-sm font-bold text-gray-900 dark:text-white">{label}</span>
+            <span className={`w-6 h-6 shrink-0 rounded-lg border-2 flex items-center justify-center ${on ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-300 dark:border-gray-600"}`}>
+              {on && <Check size={14} strokeWidth={3} />}
+            </span>
+          </button>
+        );
+        const title = `${editingItem ? "Edit" : "Add"} schedule`;
 
-              {/* Scheduled Date Field with Inline Calendar */}
-              <div>
-                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1 flex items-center justify-between">
-                  <span>{isFormMidweek ? "Scheduled Date (Wednesdays)" : "Scheduled Date (Sundays)"}</span>
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-extrabold">
-                    {isFormMidweek ? "✝️ Mid-week" : "🙌 Sunday"}
-                  </span>
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => setShowCalendarPopover((prev) => !prev)}
-                  className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-bold text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <Calendar size={16} className="text-violet-600 dark:text-violet-400 shrink-0" />
-                    <span>
-                      {formDate
-                        ? new Date(formDate + "T12:00:00").toLocaleDateString("en-US", {
-                            weekday: "long",
-                            month: "long",
-                            day: "numeric",
-                            year: "numeric",
-                          })
-                        : "Select Date..."}
-                    </span>
-                  </div>
-                  <ChevronDown size={14} className={`text-gray-400 transition-transform ${showCalendarPopover ? "rotate-180" : ""}`} />
+        return (
+          <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+            <div role="dialog" aria-label={title}
+              className="w-full sm:max-w-md max-h-[94dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+              <div className="shrink-0 flex items-center gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h4 className="flex-1 min-w-0 text-xl font-extrabold text-gray-900 dark:text-white">
+                  {title}
+                  {editingItem && <span className="block text-[13px] font-bold text-gray-500 dark:text-gray-400">{activeFormMeta.label}</span>}
+                </h4>
+                <button type="button" onClick={() => setShowEditModal(false)} aria-label="Close"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+                  <X size={16} />
                 </button>
+              </div>
 
-                {showCalendarPopover && (
-                  <div className="mt-2 w-full bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-white/10 p-3.5">
-                    <div className="flex items-center justify-between mb-2 pb-2 border-b border-gray-100 dark:border-white/10">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const y = calendarMonth.getFullYear();
-                          const m = calendarMonth.getMonth();
-                          setCalendarMonth(new Date(m === 0 ? y - 1 : y, m === 0 ? 11 : m - 1, 1, 12, 0, 0));
+              <form onSubmit={handleSaveManualForm} className="flex-1 min-h-0 flex flex-col">
+                <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3">
+                  {!editingItem && (
+                    <label className={LABEL}>Ministry
+                      <select
+                        value={formCategory}
+                        onChange={(e) => {
+                          const nextCat = e.target.value as MinistryScheduleCategory;
+                          const nextMeta = MINISTRY_ROLES[nextCat];
+                          setFormCategory(nextCat);
+                          const nextSvc: PreacherServiceType = nextMeta.midweekOnly
+                            ? "midweek"
+                            : nextMeta.supportsMidweek
+                            ? formServiceType
+                            : "sunday";
+                          setFormServiceType(nextSvc);
+                          const nextDate = computeNextServiceDate(nextSvc);
+                          setFormDate(nextDate.toISOString().split("T")[0]);
+                          setCalendarMonth(new Date(nextDate.getFullYear(), nextDate.getMonth(), 1, 12, 0, 0));
+                          setFormLeader("");
+                          setFormAssignedMembers([]);
+                          setFormCustomMemberInput("");
+                          clearGuest();
                         }}
-                        className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10"
+                        className={INPUT}
                       >
-                        <ChevronLeft size={16} />
-                      </button>
-                      <span className="text-xs font-extrabold text-gray-900 dark:text-white uppercase">
-                        {new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1, 12, 0, 0).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const y = calendarMonth.getFullYear();
-                          const m = calendarMonth.getMonth();
-                          setCalendarMonth(new Date(m === 11 ? y + 1 : y, m === 11 ? 0 : m + 1, 1, 12, 0, 0));
-                        }}
-                        className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10"
-                      >
-                        <ChevronRight size={16} />
-                      </button>
-                    </div>
+                        {ROLE_DISPLAY_ORDER.map((cat) => (
+                          <option key={cat} value={cat}>{MINISTRY_ROLES[cat].label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
 
-                    <div className="grid grid-cols-7 text-center text-[10px] font-extrabold text-gray-400 mb-1.5">
-                      <span className={!isFormMidweek ? "text-violet-600 dark:text-violet-400" : ""}>S</span>
-                      <span>M</span>
-                      <span>T</span>
-                      <span className={isFormMidweek ? "text-blue-600 dark:text-blue-400" : ""}>W</span>
-                      <span>T</span>
-                      <span>F</span>
-                      <span>S</span>
+                  {activeFormMeta.supportsMidweek && !activeFormMeta.midweekOnly && (
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Service type">
+                      {(["sunday", "midweek"] as PreacherServiceType[]).map((svc) => (
+                        <button key={svc} type="button" aria-pressed={formServiceType === svc}
+                          onClick={() => {
+                            setFormServiceType(svc);
+                            const d = computeNextServiceDate(svc);
+                            setFormDate(d.toISOString().split("T")[0]);
+                            setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1, 12, 0, 0));
+                          }}
+                          className={`min-h-[42px] rounded-xl text-[13px] font-bold ${formServiceType === svc ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"}`}>
+                          {svc === "sunday" ? "Sunday Service" : "Mid-week (Wed)"}
+                        </button>
+                      ))}
                     </div>
+                  )}
 
-                    <div className="grid grid-cols-7 gap-1 place-items-center">
-                      {(() => {
-                        const year = calendarMonth.getFullYear();
-                        const month = calendarMonth.getMonth();
-                        const firstDow = new Date(year, month, 1, 12, 0, 0).getDay();
-                        const daysCount = new Date(year, month + 1, 0, 12, 0, 0).getDate();
-                        const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-                        const targetDay = isFormMidweek ? 3 : 0;
-                        const cells: React.ReactNode[] = [];
-                        for (let i = 0; i < firstDow; i++) cells.push(<div key={`pad-${i}`} className="w-8 h-8" />);
-                        for (let d = 1; d <= daysCount; d++) {
-                          const dow = new Date(year, month, d, 12, 0, 0).getDay();
-                          const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                          const isDisabled = dateStr < todayStr || dow !== targetDay;
-                          const isSelected = formDate === dateStr;
-                          cells.push(
-                            <button
-                              key={`day-${d}`}
-                              type="button"
-                              disabled={isDisabled}
-                              onClick={() => {
-                                setFormDate(dateStr);
-                                setShowCalendarPopover(false);
-                              }}
-                              className={`w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold ${
-                                isSelected
-                                  ? "bg-violet-600 text-white ring-2 ring-violet-400"
-                                  : isDisabled
-                                  ? "text-gray-300 dark:text-gray-700 cursor-default"
-                                  : "bg-violet-50 dark:bg-violet-900/20 text-violet-800 dark:text-violet-300 hover:bg-violet-600 hover:text-white cursor-pointer"
-                              }`}
-                            >
-                              {d}
-                            </button>
-                          );
-                        }
-                        return cells;
-                      })()}
+                  <div className="rounded-2xl p-2.5 border border-gray-200 dark:border-gray-700">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <button type="button" onClick={() => showMonth(-1)} disabled={isoOf(1).slice(0, 7) <= todayStr.slice(0, 7)} aria-label="Previous month" className={navBtn}><ChevronLeft size={16} /></button>
+                      <span className="text-sm font-bold text-gray-900 dark:text-white">{calendarMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>
+                      <button type="button" onClick={() => showMonth(1)} aria-label="Next month" className={navBtn}><ChevronRight size={16} /></button>
+                    </div>
+                    <div className="grid grid-cols-7 gap-y-0.5 text-center">
+                      {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                        <span key={i} className="text-[11px] font-bold text-gray-400">{d}</span>
+                      ))}
+                      {Array.from({ length: new Date(year, month, 1).getDay() }, (_, i) => <span key={`blank${i}`} />)}
+                      {Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => {
+                        const iso = isoOf(i + 1);
+                        const off = iso < todayStr || new Date(year, month, i + 1).getDay() !== targetDay;
+                        return (
+                          <button key={iso} type="button" data-date={iso} disabled={off} aria-pressed={formDate === iso} onClick={() => setFormDate(iso)}
+                            className={`min-h-[36px] rounded-xl text-[13px] font-bold ${formDate === iso ? "bg-indigo-600 text-white" : off ? "text-gray-300 dark:text-gray-600" : "text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700"}`}>
+                            {i + 1}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white" aria-live="polite">
+                    {formDate
+                      ? new Date(formDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })
+                      : "Pick a date"}
+                  </p>
+
+                  <div>
+                    <label className={LABEL}>
+                      {isGroup ? "Fellowship group" : isMulti ? `Team members (${formAssignedMembers.length})` : activeFormMeta.label}
+                      <input type="text" value={formCustomMemberInput}
+                        onChange={(e) => setFormCustomMemberInput(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }}
+                        placeholder={isMulti || isGroup ? "Search or type a name" : "Search"}
+                        className={INPUT} />
+                    </label>
+                    <div className="mt-2 max-h-56 overflow-y-auto rounded-2xl p-1 border border-gray-200 dark:border-gray-700">
+                      {canAddTyped && (
+                        <button type="button" onClick={addTyped} className="w-full px-2 py-2.5 rounded-xl text-left text-sm font-bold text-indigo-600 dark:text-indigo-300 break-words">
+                          Add “{search}”
+                        </button>
+                      )}
+                      {shown.map(n => row(n, n, isChosen(n), () => toggle(n), n[0]?.toUpperCase() || "?"))}
+                      {!isMulti && !isGroup && formCategory !== "worship_leader" &&
+                        row("__guest__", "Guest or other name", formIsGuestSpeaker, () => {
+                          if (formIsGuestSpeaker) { clearGuest(); setFormLeader(""); }
+                          else { setFormIsGuestSpeaker(true); setFormLeader("__guest__"); setFormGuestSpeakerName(search); }
+                        }, "+")}
+                      {shown.length === 0 && !canAddTyped && (
+                        <p className="px-2 py-2 text-[13px] text-gray-500 dark:text-gray-400">No matches found.</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {formIsGuestSpeaker && !isMulti && !isGroup && (
+                    <label className={LABEL}>Guest name
+                      <input type="text" value={formGuestSpeakerName} onChange={(e) => setFormGuestSpeakerName(e.target.value)}
+                        placeholder="e.g. Pastor, Mommy, Guest" className={INPUT} />
+                    </label>
+                  )}
+
+                  {formCategory === "worship_leader" && (
+                    <div className="grid grid-cols-2 gap-2">
+                      {([["Backup singer 1", formBackup1, setFormBackup1], ["Backup singer 2", formBackup2, setFormBackup2]] as const).map(([label, value, set]) => (
+                        <label key={label} className={`${LABEL} min-w-0`}>{label}
+                          <select value={value} onChange={(e) => set(e.target.value)} className={INPUT}>
+                            <option value="">Choose</option>
+                            {selectableMembers.map((m) => (
+                              <option key={m.id} value={m.name}>{m.name}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+
+                  {formCategory === "preacher" && (
+                    <label className={LABEL}>Sermon title <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+                      <input type="text" placeholder="e.g. Living in Faith & Grace" value={formSermonTitle} onChange={(e) => setFormSermonTitle(e.target.value)} className={INPUT} />
+                    </label>
+                  )}
+
+                  {formCategory === "youth_facilitator" && (
+                    <label className={LABEL}>Sharing topic <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+                      <input type="text" placeholder="e.g. Identity in Christ" value={formTopicSharing} onChange={(e) => setFormTopicSharing(e.target.value)} className={INPUT} />
+                    </label>
+                  )}
+
+                  <label className={LABEL}>Notes <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+                    <input type="text" placeholder="e.g. Thanksgiving Sunday" value={formNotes} onChange={(e) => setFormNotes(e.target.value)} className={INPUT} />
+                  </label>
+                </div>
+
+                <div className="shrink-0 flex gap-2 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-200 dark:border-gray-700">
+                  <button type="button" onClick={() => setShowEditModal(false)} className={`${SOFT} px-5`}>Cancel</button>
+                  <button type="submit" disabled={isSavingForm}
+                    className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60">
+                    {isSavingForm && <Loader2 size={15} className="animate-spin" />}
+                    Save schedule
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── AI OCR Preview & Confirmation Modal ─────────────────────────────── */}
+      {ocrPreviewItems && (() => {
+        const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+        // Same checks the save uses, so what is marked here is what happens
+        const skipReason = (it: Partial<WorshipLeaderScheduleItem>) =>
+          !it.date ? "No date, skipped" : it.date < todayStr ? "Past date, skipped" : !it.worshipLeader ? "No name, skipped" : "";
+        const replaces = (it: Partial<WorshipLeaderScheduleItem>) => items.some(x =>
+          x.date === it.date &&
+          (x.category || "worship_leader") === (it.category || "worship_leader") &&
+          (x.preacherServiceType || "sunday") === (it.preacherServiceType || "sunday"));
+        const saveCount = ocrPreviewItems.filter(it => !skipReason(it)).length;
+        const found = ocrPreviewItems.length + removedOcr.length;
+        const remove = (index: number) => {
+          setRemovedOcr(prev => [...prev, { item: ocrPreviewItems[index], index }]);
+          setOcrPreviewItems(ocrPreviewItems.filter((_, i) => i !== index));
+        };
+        const undo = () => {
+          const last = removedOcr[removedOcr.length - 1];
+          const next = [...ocrPreviewItems];
+          next.splice(last.index, 0, last.item);
+          setOcrPreviewItems(next);
+          setRemovedOcr(removedOcr.slice(0, -1));
+        };
+        const tag = "inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200";
+
+        return (
+          <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+            <div role="dialog" aria-label="Check the entries"
+              className="w-full sm:max-w-md max-h-[94dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+              <div className="shrink-0 flex items-center gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h4 className="flex-1 min-w-0 text-xl font-extrabold text-gray-900 dark:text-white">Check the entries</h4>
+                <button type="button" onClick={() => setOcrPreviewItems(null)} disabled={isSavingOcr} aria-label="Close"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-2.5">
+                <p className="text-[13px] text-gray-500 dark:text-gray-400">
+                  {found} upcoming entr{found === 1 ? "y" : "ies"} found in your photo (past dates are left out). Nothing is saved yet.
+                </p>
+                {ocrPreviewItems.map((item, idx) => {
+                  const date = item.date ? new Date(item.date + "T00:00:00") : null;
+                  const skipped = skipReason(item);
+                  const role = getRoleLabel(item);
+                  return (
+                    <div key={idx} data-entry className="flex items-center gap-3 rounded-2xl p-3 border border-gray-200 dark:border-gray-700">
+                      <span className={`w-12 shrink-0 min-h-[50px] rounded-xl flex flex-col items-center justify-center leading-tight bg-gray-100 dark:bg-gray-700/60 ${skipped ? "opacity-50" : ""}`}>
+                        {date && !isNaN(date.getTime()) ? (
+                          <>
+                            <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">{date.toLocaleDateString("en-US", { month: "short" })}</span>
+                            <span className="text-xl font-extrabold text-gray-900 dark:text-white">{date.getDate()}</span>
+                          </>
+                        ) : <span className="text-lg font-extrabold text-gray-400">?</span>}
+                      </span>
+                      <div className="flex-1 min-w-0 break-words">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{role}</p>
+                        <p className={`text-sm font-bold text-gray-900 dark:text-white ${skipped ? "opacity-60" : ""}`}>{item.worshipLeader || "(Empty)"}</p>
+                        {(item.backupSingers || []).length > 0 && (
+                          <p className="text-xs text-gray-500 dark:text-gray-400">Backups: {item.backupSingers!.join(", ")}</p>
+                        )}
+                        {skipped ? <span className={tag}>{skipped}</span> : replaces(item) ? <span className={tag}>Replaces existing</span> : null}
+                      </div>
+                      <button type="button" onClick={() => remove(idx)} disabled={isSavingOcr} aria-label={`Remove ${role}, ${item.worshipLeader || "empty"}`} title="Remove entry"
+                        className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-red-600 dark:text-red-400">
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  );
+                })}
+                {removedOcr.length > 0 && (
+                  <button type="button" onClick={undo} disabled={isSavingOcr} className="w-full min-h-[38px] text-[13px] font-bold text-indigo-600 dark:text-indigo-300">
+                    Undo remove
+                  </button>
                 )}
               </div>
 
-              {/* ── Role-Specific Assignment Field ── */}
-              {activeFormMeta.isGroupRole ? (
-                /* Fellowship Group Picker (Cleaners / Dishwashers) */
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-                    Assigned Fellowship Group ({activeFormMeta.label})
-                  </label>
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {FELLOWSHIP_GROUPS.map((grp) => (
-                      <button
-                        key={grp}
-                        type="button"
-                        onClick={() => setFormLeader(grp)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                          formLeader.toLowerCase() === grp.toLowerCase()
-                            ? "bg-teal-600 text-white border-teal-600 shadow-sm"
-                            : "bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-teal-400"
-                        }`}
-                      >
-                        {grp}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Or type custom group / names..."
-                    value={formLeader}
-                    onChange={(e) => setFormLeader(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-medium"
-                  />
-                </div>
-              ) : activeFormMeta.isMultiPerson ? (
-                /* Multi-Person Team Picker (Ushers, Children's Teachers, Food Prep) */
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-                    Assigned Team Members ({formAssignedMembers.length} selected)
-                  </label>
-                  {formAssignedMembers.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mb-2.5 p-2.5 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10">
-                      {formAssignedMembers.map((name) => (
-                        <span
-                          key={name}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200 text-xs font-bold"
-                        >
-                          {name}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTeamMember(name)}
-                            className="hover:text-red-500 ml-0.5"
-                          >
-                            <X size={12} />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) handleAddTeamMember(e.target.value);
-                    }}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-medium mb-2"
-                  >
-                    <option value="">+ Pick a member to add...</option>
-                    {selectableMembers
-                      .filter((m) => !formAssignedMembers.some((a) => a.toLowerCase() === m.name.toLowerCase()))
-                      .map((m) => (
-                        <option key={m.id} value={m.name}>
-                          {m.name}
-                        </option>
-                      ))}
-                  </select>
-
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      placeholder="Or type a custom name and click Add..."
-                      value={formCustomMemberInput}
-                      onChange={(e) => setFormCustomMemberInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddTeamMember(formCustomMemberInput);
-                          setFormCustomMemberInput("");
-                        }
-                      }}
-                      className="flex-1 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleAddTeamMember(formCustomMemberInput);
-                        setFormCustomMemberInput("");
-                      }}
-                      className="px-3 py-2 rounded-xl bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-200 text-xs font-bold"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                /* Single-Person Picker (Worship Leader, Preacher, Reminder, Youth Facilitator, Discipleship, Prayer Leader) */
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    {activeFormMeta.label}
-                  </label>
-                  <select
-                    required={!formIsGuestSpeaker}
-                    value={formLeader}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === "__guest__") {
-                        setFormIsGuestSpeaker(true);
-                        setFormLeader("__guest__");
-                      } else {
-                        setFormIsGuestSpeaker(false);
-                        setFormGuestSpeakerName("");
-                        setFormLeader(val);
-                      }
-                    }}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-medium"
-                  >
-                    <option value="">Select {activeFormMeta.label}...</option>
-                    {formCategory !== "worship_leader" && (
-                      <option value="__guest__">Guest / Custom Name</option>
-                    )}
-                    {formLeader &&
-                      formLeader !== "__guest__" &&
-                      !selectableMembers.some((m) => m.name.toLowerCase() === formLeader.toLowerCase()) && (
-                        <option value={formLeader}>{formLeader}</option>
-                      )}
-                    {selectableMembers.map((m) => (
-                      <option key={m.id} value={m.name}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  {formIsGuestSpeaker && (
-                    <input
-                      type="text"
-                      required
-                      placeholder="Enter person's name (e.g. Pastor, Mommy, Guest)"
-                      value={formGuestSpeakerName}
-                      onChange={(e) => setFormGuestSpeakerName(e.target.value)}
-                      className="mt-2 w-full px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 text-gray-900 dark:text-white text-xs font-medium"
-                    />
-                  )}
-                </div>
-              )}
-
-              {/* Worship Leader Backup Singers */}
-              {formCategory === "worship_leader" && (
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      Backup Singer 1
-                    </label>
-                    <select
-                      value={formBackup1}
-                      onChange={(e) => setFormBackup1(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                    >
-                      <option value="">Select Backup 1...</option>
-                      {selectableMembers.map((m) => (
-                        <option key={m.id} value={m.name}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      Backup Singer 2
-                    </label>
-                    <select
-                      value={formBackup2}
-                      onChange={(e) => setFormBackup2(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                    >
-                      <option value="">Select Backup 2...</option>
-                      {selectableMembers.map((m) => (
-                        <option key={m.id} value={m.name}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {/* Preacher Sermon Title */}
-              {formCategory === "preacher" && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Sermon Title / Topic (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Living in Faith & Grace"
-                    value={formSermonTitle}
-                    onChange={(e) => setFormSermonTitle(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                  />
-                </div>
-              )}
-
-              {/* Youth Facilitator Topic */}
-              {formCategory === "youth_facilitator" && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Sharing Topic / Theme (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Identity in Christ"
-                    value={formTopicSharing}
-                    onChange={(e) => setFormTopicSharing(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                  Notes (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Thanksgiving Sunday, special reminders"
-                  value={formNotes}
-                  onChange={(e) => setFormNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowEditModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10"
-                >
+              <div className="shrink-0 flex gap-2 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-200 dark:border-gray-700">
+                <button type="button" onClick={() => setOcrPreviewItems(null)} disabled={isSavingOcr}
+                  className="min-h-[46px] px-5 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={isSavingForm}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold hover:bg-violet-700 disabled:opacity-50"
-                >
-                  {isSavingForm && <Loader2 size={14} className="animate-spin" />}
-                  <span>Save Schedule</span>
+                <button type="button" onClick={handleSaveOcrPreview} disabled={isSavingOcr || saveCount === 0}
+                  className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+                  {isSavingOcr && <Loader2 size={15} className="animate-spin" />}
+                  Save {saveCount} {saveCount === 1 ? "entry" : "entries"}
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ── AI OCR Preview & Confirmation Modal ─────────────────────────────── */}
-      {ocrPreviewItems && (
-        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-xs">
-          <div className="w-full sm:max-w-lg max-h-[90vh] sm:max-h-[85vh] bg-white dark:bg-gray-900 rounded-t-2xl sm:rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-gray-100 dark:border-white/10 bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-950/40 dark:to-violet-950/30 shrink-0">
-              <div className="flex items-center gap-2 text-indigo-900 dark:text-indigo-200">
-                <Sparkles size={18} className="text-indigo-600 dark:text-indigo-400" />
-                <div>
-                  <h4 className="text-sm font-bold">Review Extracted Ministry Schedule</h4>
-                  <p className="text-[10px] text-indigo-600/70 dark:text-indigo-400/60 font-medium">
-                    {ocrPreviewItems.length} entr{ocrPreviewItems.length === 1 ? "y" : "ies"} detected
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setOcrPreviewItems(null)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
-              {ocrPreviewItems.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between gap-2 p-3 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.03]"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-xs font-bold text-gray-900 dark:text-white">
-                      <span>{item.date || "No date"}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 text-[10px]">
-                        {getRoleLabel(item)}
-                      </span>
-                    </div>
-                    <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 truncate">
-                      {item.worshipLeader || "(Empty)"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOcrPreviewItems((prev) => (prev ? prev.filter((_, i) => i !== idx) : null))
-                    }
-                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-500"
-                    title="Remove entry"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-start gap-3 px-4 sm:px-5 py-3 border-t border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5 shrink-0">
-              <button
-                onClick={() => setOcrPreviewItems(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveOcrPreview}
-                disabled={isSavingOcr}
-                className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold disabled:opacity-50"
-              >
-                {isSavingOcr ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                <span>Import & Save All</span>
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

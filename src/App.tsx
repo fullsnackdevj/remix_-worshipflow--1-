@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense, Component } from "react";
 
+import { createPortal } from "react-dom";
 import { useAuth } from "./AuthContext";
+import { pollWhileVisible } from "./pollWhileVisible";
 import { getAuth } from "firebase/auth";
 import { usePushNotifications } from "./usePushNotifications";
 import { useRealtimeNotifications } from "./useRealtimeNotifications";
@@ -66,18 +68,23 @@ const SongsView        = lazy(() => import("./SongsView"));
 const MembersView      = lazy(() => import("./MembersView"));
 const TeamNotesView    = lazy(() => import("./TeamNotesView"));
 const FreedomWallView  = lazy(() => import("./FreedomWallView"));
-const PreachingView       = lazy(() => import("./PreachingView"));
 const BibleView            = lazy(() => import("./BibleView"));
 const DesignRequestsView  = lazy(() => import("./DesignRequestsView"));
 const EventsView          = lazy(() => import("./EventsView"));
 const PlaylistView        = lazy(() => import("./PlaylistView"));
+// Set to true to bring the Playlist module back (sidebar item and "Add to Playlist" on songs).
+const SHOW_PLAYLIST: boolean = false;
+// Hidden modules. Set to true to bring one back (Ministry Hub, Events, Live Stage: see features.ts).
+const SHOW_FREEDOM_WALL: boolean = false;
 const LiveStageView       = lazy(() => import("./LiveStageView"));
 // AutoTextarea & DatePicker are tiny UI primitives — import statically to avoid extra chunk round-trips
 import AutoTextarea from "./AutoTextarea";
 import DatePicker from "./DatePicker";
 
-import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, ChevronDown, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare } from "lucide-react";
+import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare, CircleX, Info, Megaphone } from "lucide-react";
+import PopupCard, { popupTitle, popupText, popupPrimary, popupSecondary } from "./PopupCard";
 import { Song, Tag, Member, ScheduleMember, Schedule } from "./types";
+import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import LineupPlayer, { LineupTrack, CurrentUser } from "./LineupPlayer";
 import SongsLibraryPlayer, { LibraryTrack } from "./SongsLibraryPlayer";
 
@@ -132,6 +139,15 @@ function timeAgo(iso: string): string {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   return `${Math.floor(diff / 86400)}d ago`;
+}
+
+// Day heading for the notifications list (local calendar days)
+function notifDay(iso: string): "Today" | "Yesterday" | "Earlier" {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const t = new Date(iso).getTime();
+  if (t >= start.getTime()) return "Today";
+  start.setDate(start.getDate() - 1);
+  return t >= start.getTime() ? "Yesterday" : "Earlier";
 }
 
 function eventEmoji(name: string): string {
@@ -243,7 +259,7 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
 
   return (
     <div ref={ref} className="relative flex-shrink-0">
-      <button onClick={() => setOpen(o => !o)} className="flex items-center gap-2 p-1 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+      <button onClick={() => setOpen(o => !o)} aria-label="Profile menu" className="flex items-center p-0.5 shrink-0 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
         {user.photoURL
           ? (
             <div className={plannerAccess ? 'planner-ring-avatar shrink-0' : 'relative shrink-0'}>
@@ -281,50 +297,49 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
           )
           : <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white text-sm font-semibold">{user.displayName?.[0] ?? user.email?.[0]?.toUpperCase()}</div>
         }
-        <ChevronDown size={14} className="text-gray-400 hidden sm:block" />
       </button>
       {open && (
-        <div className="fixed top-[64px] sm:absolute sm:top-full sm:mt-2 right-2 sm:right-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl z-50 py-1 overflow-hidden dropdown-enter" style={{ width: "min(256px, calc(100vw - 1rem))" }}>
+        <div className="fixed top-[64px] sm:absolute sm:top-full sm:mt-2 right-2 sm:right-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl z-50 overflow-y-auto dropdown-enter" style={{ width: "min(300px, calc(100vw - 1rem))", maxHeight: "calc(100dvh - 80px)" }}>
           {/* Identity */}
-          <div className="px-3 py-2.5 border-b border-gray-100 dark:border-gray-700">
-            <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{user.displayName}</p>
-            <p className="text-xs text-gray-400 truncate">{user.email}</p>
-            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-              {isQA && (
-                <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-semibold ${qaBadge.className}`}>
-                  {qaBadge.label}
+          <div className="flex items-center gap-3 p-4 border-b border-gray-100 dark:border-gray-700">
+            <div className="relative shrink-0">
+              {isAdminUserMenu && <span aria-hidden="true" className="absolute -top-3.5 left-1/2 -translate-x-1/2 text-[13px] leading-none select-none">👑</span>}
+              {user.photoURL
+                ? <img src={user.photoURL} alt="" className="w-12 h-12 rounded-full object-cover" />
+                : <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold">{user.displayName?.[0] ?? user.email?.[0]?.toUpperCase()}</div>}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-gray-900 dark:text-white break-words">{user.displayName}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 break-all">{user.email}</p>
+              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                {isQA && (
+                  <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${qaBadge.className}`}>{qaBadge.label}</span>
+                )}
+                <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${badge.className}`}>
+                  {canSimulate && effectiveDisplay !== userRole ? `Testing: ${badge.label}` : badge.label}
                 </span>
-              )}
-              <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-semibold ${badge.className}`}>
-                {canSimulate && effectiveDisplay !== userRole ? `Testing: ${badge.label}` : badge.label}
-              </span>
-              {plannerAccess && (
-                <span className="relative group/pfabadge flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-semibold"
-                  style={{ background: 'linear-gradient(135deg, rgba(124,58,237,0.15), rgba(168,85,247,0.15), rgba(236,72,153,0.15))', border: '1px solid rgba(168,85,247,0.35)' }}>
-                  <SquareKanban size={10} style={{ color: '#a855f7', filter: 'drop-shadow(0 0 4px #a855f7aa)' }} />
-                  <span style={{ background: 'linear-gradient(90deg, #a855f7, #ec4899)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                  Ministry Hub Full Access
-                  </span>
-                  <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-lg bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover/pfabadge:opacity-100 transition-opacity z-50 shadow-lg">
-                    Full Ministry Hub access granted by Admin
-                  </span>
-                </span>
-              )}
-              {eventsAccess && (
-                <span className="relative group/evabadge flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-semibold"
-                  style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.15), rgba(249,115,22,0.15), rgba(239,68,68,0.15))', border: '1px solid rgba(245,158,11,0.35)' }}>
-                  <Ticket size={10} style={{ color: '#f59e0b', filter: 'drop-shadow(0 0 4px #f59e0baa)' }} />
-                  <span style={{ background: 'linear-gradient(90deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                  Events Full Access
-                  </span>
-                  <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-lg bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover/evabadge:opacity-100 transition-opacity z-50 shadow-lg">
-                    Full Events access granted by Admin
-                  </span>
-                </span>
-              )}
-
+              </div>
             </div>
           </div>
+
+          {/* Extra access granted by an admin */}
+          {(plannerAccess || eventsAccess) && (
+            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Your access</p>
+              {plannerAccess && (
+                <div className="flex items-center gap-3 py-1.5" title="Full Ministry Hub access granted by Admin">
+                  <span aria-hidden="true" className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300"><SquareKanban size={18} /></span>
+                  <span className="text-sm text-gray-900 dark:text-white">Ministry Hub, full access</span>
+                </div>
+              )}
+              {eventsAccess && (
+                <div className="flex items-center gap-3 py-1.5" title="Full Events access granted by Admin">
+                  <span aria-hidden="true" className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-300"><Ticket size={18} /></span>
+                  <span className="text-sm text-gray-900 dark:text-white">Events, full access</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Role Switcher — for QA Specialist & Admin */}
           {canSimulate && (
@@ -351,9 +366,11 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
           )}
 
           {/* Sign out */}
-          <button onClick={() => { setOpen(false); logOut(); }} className="w-full text-left px-3 py-2.5 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center gap-2">
-            <X size={14} /> Sign out
-          </button>
+          <div className="p-3">
+            <button onClick={() => { setOpen(false); logOut(); }} className="w-full min-h-[44px] rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center justify-center gap-2">
+              <X size={15} /> Sign out
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -374,7 +391,7 @@ export default function App() {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
   const [isDarkMode, setIsDarkMode] = useState(true);
-  const [currentView, setCurrentView] = useState<"dashboard" | "songs" | "members" | "schedule" | "leave-calendar" | "playground" | "admin" | "team-notes" | "rehearsal" | "freedom-wall" | "preaching" | "design-requests" | "bible" | "playlist" | "live-stage">("dashboard");
+  const [currentView, setCurrentView] = useState<"dashboard" | "songs" | "members" | "schedule" | "leave-calendar" | "playground" | "admin" | "team-notes" | "rehearsal" | "freedom-wall" | "design-requests" | "bible" | "playlist" | "live-stage">("dashboard");
   // Tracks when Rehearsal mobile fullscreen is active so we can hide the app header
   const [rehearsalFullscreen, setRehearsalFullscreen] = useState(false);
   // Bump this key every time user navigates to Design Requests — forces a remount + fresh fetch
@@ -385,11 +402,9 @@ export default function App() {
   // To add a future new module: add a new useState with its own localStorage key
   const [unseenPlanner, setUnseenPlanner] = useState(() => !localStorage.getItem("wf_seen_planner"));
   const [unseenFreedomWall, setUnseenFreedomWall] = useState(() => !localStorage.getItem("wf_seen_freedom_wall"));
-  const [unseenPreaching, setUnseenPreaching] = useState(() => !localStorage.getItem("wf_seen_preaching"));
   const [unseenDesignRequests, setUnseenDesignRequests] = useState(() => !localStorage.getItem("wf_seen_design_requests"));
   const markPlannerSeen        = () => { if (unseenPlanner)        { localStorage.setItem("wf_seen_planner",          "1"); setUnseenPlanner(false);        } };
   const markFreedomWallSeen    = () => { if (unseenFreedomWall)    { localStorage.setItem("wf_seen_freedom_wall",     "1"); setUnseenFreedomWall(false);    } };
-  const markPreachingSeen      = () => { if (unseenPreaching)      { localStorage.setItem("wf_seen_preaching",        "1"); setUnseenPreaching(false);      } };
   const markDesignRequestsSeen = () => { if (unseenDesignRequests) { localStorage.setItem("wf_seen_design_requests",  "1"); setUnseenDesignRequests(false); } };
   // Events — Coming Soon teaser (same pattern, amber accent)
   const [unseenEvents, setUnseenEvents] = useState(() => !localStorage.getItem("wf_seen_events"));
@@ -408,7 +423,7 @@ export default function App() {
   // 📱 Auto-open mobile sidebar when there are unseen new modules
   // Only on mobile (< 1024px). Stops once all modules are seen.
   useEffect(() => {
-    const hasUnseen = unseenPlanner || unseenFreedomWall || unseenPreaching || unseenDesignRequests || unseenEvents || unseenBible || unseenPlaylist;
+    const hasUnseen = (SHOW_MINISTRY_HUB && unseenPlanner) || (SHOW_FREEDOM_WALL && unseenFreedomWall) || unseenDesignRequests || (SHOW_EVENTS && unseenEvents) || unseenBible || (SHOW_PLAYLIST && unseenPlaylist);
     if (hasUnseen && window.innerWidth < 1024) {
       // Small delay so the app finishes the initial render before sliding the drawer open
       const t = setTimeout(() => setIsMobileMenuOpen(true), 400);
@@ -416,7 +431,6 @@ export default function App() {
     }
   }, []); // run once on mount only
   const [pendingTeamNoteId, setPendingTeamNoteId] = useState<string | null>(null); // deep-link into Team Notes
-  const [pendingPreachingTab, setPendingPreachingTab] = useState<'drafts' | 'submitted' | null>(null); // deep-link: force Submitted tab
   const [pendingDesignDraftId, setPendingDesignDraftId] = useState<string | null>(null); // deep-link: highlight card in Design Requests
 
   /** True when SongsView is displaying a song detail panel (not the list) */
@@ -474,8 +488,7 @@ export default function App() {
       } catch { /* silent */ }
     };
     checkPokes();
-    const id = setInterval(checkPokes, 60_000); // 60s — aligned with notification poll (was 15s, 4× more calls)
-    return () => clearInterval(id);
+    return pollWhileVisible(checkPokes, 60_000); // 60s — aligned with notification poll (was 15s, 4× more calls)
   }, [user?.uid]);
 
   // 📊 Session tracking — writes presence + session history for Admin Activity Monitor
@@ -642,9 +655,10 @@ export default function App() {
       setCurrentView("design-requests");
       if (resourceId) setPendingDesignDraftId(resourceId);
     } else if (type === "design_claimed" || type === "design_done") {
-      // Preacher: go to Preaching module → force Submitted tab so they see the status badge
-      setCurrentView("preaching");
-      setPendingPreachingTab("submitted");
+      if (canAccessDesignRequests) {
+        setCurrentView("design-requests");
+        if (resourceId) setPendingDesignDraftId(resourceId);
+      }
     }
   };
 
@@ -1159,127 +1173,75 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
       {/* 🔔 Push Notification Permission Banner — iOS-safe (requires user tap) */}
       {showPushPrompt && (
-        <div className="fixed top-0 left-0 right-0 z-[100] animate-slide-down">
-          <div className="mx-3 mt-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 shadow-2xl border border-indigo-500/30 overflow-hidden">
-            <div className="flex items-center gap-3 px-4 py-3.5">
-              <div className="shrink-0 w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
-                <Bell size={18} className="text-white" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white leading-tight">Stay notified!</p>
-                <p className="text-[11px] text-indigo-200 leading-tight mt-0.5">Get alerts for new songs & events directly on your phone.</p>
-              </div>
-              <button
-                onClick={requestPushPermission}
-                className="shrink-0 px-3.5 py-1.5 bg-white text-indigo-700 text-xs font-bold rounded-xl hover:bg-indigo-50 active:scale-95 transition-all shadow-md"
-              >
-                Enable
-              </button>
-              <button
-                onClick={dismissPushPrompt}
-                className="shrink-0 p-1.5 text-white/70 hover:text-white transition-colors rounded-lg hover:bg-white/10"
-                aria-label="Dismiss"
-              >
-                <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" /></svg>
-              </button>
+        <div className="fixed top-0 inset-x-0 z-[100] animate-slide-down">
+          <div className="mx-3 mt-[calc(env(safe-area-inset-top,0px)+12px)] sm:ml-auto sm:max-w-[420px] flex items-center gap-2.5 p-2.5 rounded-[20px] border border-white/15 shadow-2xl bg-[#030108] bg-cover"
+            style={{ backgroundImage: "linear-gradient(#030108b8,#030108b8), url(/signin-bg.webp)", backgroundPosition: "center 56%" }}>
+            <img src="/icon-192x192.png" alt="" className="shrink-0 w-11 h-11" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[13.5px] font-extrabold text-white leading-tight">Stay notified</p>
+              <p className="text-[11.5px] text-gray-300 leading-snug mt-0.5">Get alerts for new songs and events on your phone.</p>
             </div>
+            <button
+              onClick={requestPushPermission}
+              className="shrink-0 min-h-[36px] px-3.5 bg-white text-gray-900 text-[12.5px] font-extrabold rounded-xl hover:bg-gray-100"
+            >
+              Enable
+            </button>
+            <button
+              onClick={dismissPushPrompt}
+              className="shrink-0 p-1.5 text-gray-300 hover:text-white rounded-lg"
+              aria-label="Dismiss"
+            >
+              <X size={16} />
+            </button>
           </div>
         </div>
       )}
 
       {/* 🔔 Forced Push Notification Modal — shows after 2 skips, every session until enabled */}
       {showForcedPushModal && (
-        <div className="fixed inset-0 z-[500] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm px-4 pb-4 sm:pb-0">
-          <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-3xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
-            {/* Top gradient strip */}
-            <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-
-            <div className="px-6 pt-6 pb-7 space-y-5">
-              {/* Icon + heading */}
-              <div className="flex flex-col items-center text-center gap-3">
-                <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                  <Bell size={30} className="text-white" />
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 border-2 border-white dark:border-gray-900 animate-pulse" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900 dark:text-white">Enable Notifications</h2>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 leading-snug">
-                    Stay in sync with your team — don't miss a beat.
-                  </p>
-                </div>
-              </div>
-
-              {/* Benefit bullets */}
-              <ul className="space-y-2.5">
-                {[
-                  { icon: "📣", text: "Get instant alerts when an Assembly Call is triggered" },
-                  { icon: "🎵", text: "Know when new songs or setlists are added" },
-                  { icon: "📅", text: "Never miss schedule updates or event changes" },
-                  { icon: "📬", text: "Receive team broadcasts even when the app is closed" },
-                ].map(({ icon, text }) => (
-                  <li key={text} className="flex items-start gap-2.5">
-                    <span className="text-base shrink-0 mt-0.5">{icon}</span>
-                    <span className="text-sm text-gray-600 dark:text-gray-300 leading-snug">{text}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {/* CTA */}
-              <button
-                onClick={requestPushPermission}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
-              >
-                <Bell size={16} />
-                Enable Notifications
-              </button>
-
-              {/* Low-key skip */}
-              <button
-                onClick={dismissForcedPushModal}
-                className="w-full text-center text-xs text-gray-400 dark:text-gray-600 hover:text-gray-500 dark:hover:text-gray-500 transition-colors py-1"
-              >
-                Maybe later
-              </button>
-            </div>
-          </div>
-        </div>
+        <PopupCard
+          label="Enable notifications"
+          z="z-[500]"
+          footer={<>
+            <button onClick={requestPushPermission} className={popupPrimary}>Enable notifications</button>
+            <button onClick={dismissForcedPushModal} className="w-full min-h-[36px] text-[13px] font-extrabold text-gray-500 dark:text-gray-400">
+              Maybe later
+            </button>
+          </>}
+        >
+          <h2 className={popupTitle}>Enable notifications</h2>
+          <p className={popupText}>Stay in sync with your team.</p>
+          <ul className="mt-4 space-y-2.5 text-left">
+            {[
+              { Icon: Megaphone, text: "Instant alerts when an Assembly Call is triggered" },
+              { Icon: Music, text: "Know when new songs or setlists are added" },
+              { Icon: Calendar, text: "Never miss schedule updates or event changes" },
+              { Icon: Mail, text: "Get team broadcasts even when the app is closed" },
+            ].map(({ Icon, text }) => (
+              <li key={text} className="flex items-start gap-2.5">
+                <Icon size={18} className="shrink-0 text-indigo-500 dark:text-indigo-400" />
+                <span className="text-[13px] font-semibold leading-snug text-gray-700 dark:text-gray-200">{text}</span>
+              </li>
+            ))}
+          </ul>
+        </PopupCard>
       )}
 
-      {/* 👉 POKE RECEIVED — funny centered interrupt */}
+      {/* 👉 POKE RECEIVED — interrupt from a teammate */}
       {activePoke && (
-        <div className="fixed inset-0 z-[600] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
-          <div className="w-full max-w-xs bg-white dark:bg-gray-900 rounded-3xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-700 text-center">
-            {/* Rainbow top bar */}
-            <div className="h-2 w-full bg-gradient-to-r from-pink-500 via-yellow-400 to-indigo-500" />
-
-            <div className="px-6 pt-6 pb-7 space-y-4">
-              {/* Bouncing poke finger + sender avatar */}
-              <div className="flex flex-col items-center gap-3">
-                <span className="text-5xl select-none animate-bounce">👉</span>
-                {activePoke.fromPhoto
-                  ? <img src={activePoke.fromPhoto} alt={activePoke.fromName} className="w-14 h-14 rounded-full ring-4 ring-indigo-400 object-cover" />
-                  : <div className="w-14 h-14 rounded-full bg-indigo-200 dark:bg-indigo-800 flex items-center justify-center text-2xl font-bold text-indigo-700 dark:text-indigo-300">{activePoke.fromName?.[0]?.toUpperCase() ?? "?"}</div>
-                }
-              </div>
-
-              {/* Text */}
-              <div>
-                <p className="text-base font-bold text-gray-900 dark:text-white">
-                  {activePoke.fromName} poked you! 😳
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 leading-snug">{activePoke.message}</p>
-              </div>
-
-              {/* Dismiss */}
-              <button
-                onClick={() => setActivePoke(null)}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-indigo-500 text-white font-bold text-sm shadow-lg active:scale-95 transition-all"
-              >
-                😂 Got it!
-              </button>
-            </div>
-          </div>
-        </div>
+        <PopupCard
+          label="Poke"
+          z="z-[600]"
+          footer={<button onClick={() => setActivePoke(null)} className={popupPrimary}>Got it</button>}
+        >
+          {activePoke.fromPhoto
+            ? <img src={activePoke.fromPhoto} alt={activePoke.fromName} className="mx-auto mb-3 w-[60px] h-[60px] rounded-full object-cover" />
+            : <div className="mx-auto mb-3 w-[60px] h-[60px] rounded-full bg-indigo-600 text-white flex items-center justify-center text-xl font-extrabold">{activePoke.fromName?.[0]?.toUpperCase() ?? "?"}</div>
+          }
+          <h2 className={popupTitle}>{activePoke.fromName} poked you!</h2>
+          <p className={popupText}>{activePoke.message}</p>
+        </PopupCard>
       )}
 
       {/* 👤 Profile Setup — blocks UI for users who haven't created their Team Member profile yet */}
@@ -1346,424 +1308,94 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto overflow-x-hidden">
-          {!isSidebarCollapsed && (
-            <div className="flex items-center gap-2 px-3 mb-1.5 mt-1">
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Worship</p>
-              {/* Offline indicator — dot + OFFLINE text, hidden when online */}
-              {!isOnline && (
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className="w-2 h-2 rounded-full bg-yellow-400 shrink-0 animate-pulse"
-                    style={{ boxShadow: '0 0 6px rgba(250,204,21,0.9)' }}
-                  />
-                  <span className="text-[9px] font-bold text-yellow-400 uppercase tracking-widest">Offline</span>
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Dashboard — hidden for Guest role */}
-          {!isGuest && (
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("dashboard"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "dashboard"
-                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Dashboard"
-            >
-              <LayoutGrid size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Dashboard</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Dashboard</span>}
-          </div>
-          )}
-
-
-          {/* Bible through Freedom Wall — hidden for Guest role */}
-          {!isGuest && (<>
-          {/* Bible */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("bible"); setIsMobileMenuOpen(false); markBibleSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl font-medium text-sm transition-all ${
-                currentView === "bible"
-                  ? "bg-indigo-600/20 text-indigo-400"
-                  : unseenBible
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60 hover:text-gray-800 dark:hover:text-gray-200"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenBible && currentView !== "bible" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Bible"
-            >
-              <span className="relative shrink-0">
-                <BookMarked size={18} />
-                {unseenBible && currentView !== "bible" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
+        <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto overflow-x-hidden no-scrollbar">
+          {(() => {
+            // One sidebar row. NEW shows until the module is opened (a dot when collapsed).
+            const item = (view: typeof currentView, label: string, Icon: typeof Music, onPick?: () => void, isNew = false) => {
+              const active = currentView === view;
+              const showNew = isNew && !active;
+              return (
+                <div className="relative group/tip">
+                  <button
+                    onClick={() => { setCurrentView(view); setIsMobileMenuOpen(false); onPick?.(); }}
+                    className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 rounded-[13px] text-[13.5px] font-bold transition-colors ${active
+                      ? "bg-indigo-600 text-white"
+                      : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/70"
+                      } ${isSidebarCollapsed ? "justify-center" : ""}`}
+                    title={label}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <span className="relative shrink-0">
+                      <Icon size={19} />
+                      {showNew && isSidebarCollapsed && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-violet-400" />}
+                    </span>
+                    {!isSidebarCollapsed && <span className="truncate">{label}</span>}
+                    {showNew && !isSidebarCollapsed && (
+                      <span className="ml-auto text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-600 dark:text-violet-300">NEW</span>
+                    )}
+                  </button>
+                  {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">{label}</span>}
+                </div>
+              );
+            };
+            const heading = (text: string) => !isSidebarCollapsed && (
+              <p className="px-2.5 pt-2.5 pb-0.5 text-xs font-extrabold text-gray-500 dark:text-gray-400">{text}</p>
+            );
+            return (
+              <>
+                {/* Offline indicator, hidden when online */}
+                {!isOnline && !isSidebarCollapsed && (
+                  <p className="flex items-center gap-1.5 px-2.5">
+                    <span className="w-2 h-2 rounded-full bg-yellow-400 shrink-0 animate-pulse" />
+                    <span className="text-[11px] font-extrabold text-yellow-500">Offline</span>
+                  </p>
                 )}
-              </span>
-              {!isSidebarCollapsed && (
-                <span className="flex items-center gap-2">
-                  Bible
-                  {unseenBible && currentView !== "bible" && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-                  )}
-                </span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Bible</span>}
-          </div>
-          </>)}
 
-          {/* Song Management — visible to all roles including Guest (read-only for Guest) */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("songs"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "songs"
-                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Song Management"
-            >
-              <Music size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Song Management</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Song Management</span>}
-          </div>
+                {/* Guests only see Song Management (and Live Stage when it is on) */}
+                {!isGuest && item("dashboard", "Dashboard", LayoutGrid)}
 
-          {/* Playlist through Freedom Wall — hidden for Guest role */}
-          {!isGuest && (<>
-          {/* ── Playlist ── */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("playlist"); setIsMobileMenuOpen(false); markPlaylistSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl font-medium text-sm transition-all ${
-                currentView === "playlist"
-                  ? "bg-indigo-600/20 text-indigo-400 dark:bg-indigo-600/20 dark:text-indigo-300"
-                  : unseenPlaylist
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenPlaylist && currentView !== "playlist" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Playlist"
-            >
-              <span className="relative shrink-0">
-                <ListMusic size={18} />
-                {unseenPlaylist && currentView !== "playlist" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
+                {heading("Worship")}
+                {!isGuest && item("bible", "Bible", BookMarked, markBibleSeen, unseenBible)}
+                {item("songs", "Song Management", Music)}
+                {!isGuest && item("rehearsal", "Rehearsal", Mic2)}
+                {!isGuest && SHOW_PLAYLIST && item("playlist", "Playlist", ListMusic, markPlaylistSeen, unseenPlaylist)}
+                {SHOW_LIVE_STAGE && (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && item("live-stage", "Live Stage", Radio)}
+
+                {!isGuest && (
+                  <>
+                    {heading("Team")}
+                    {item("members", "Team Members", Users)}
+                    {item("schedule", "Scheduling", Calendar)}
+                    {item("leave-calendar", "Leave Calendar", CalendarOff)}
+                    {item("team-notes", "Notes", NotebookPen)}
+                    {canAccessDesignRequests && item("design-requests", "Design Requests", Palette, markDesignRequestsSeen, unseenDesignRequests)}
+                    {SHOW_EVENTS && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) && item("events", "Events", Ticket, markEventsSeen, unseenEvents)}
+                    {SHOW_MINISTRY_HUB && item("planner", "Ministry Hub", SquareKanban, markPlannerSeen, unseenPlanner)}
+                    {SHOW_FREEDOM_WALL && item("freedom-wall", "Freedom Wall", Feather, markFreedomWallSeen, unseenFreedomWall)}
+                  </>
                 )}
-              </span>
-              {!isSidebarCollapsed && (
-                <span className="flex items-center gap-2">
-                  Playlist
-                  {unseenPlaylist && currentView !== "playlist" && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-                  )}
-                </span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Playlist</span>}
-          </div>
 
-          {/* Team Members */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("members"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "members"
-                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Team Members"
-            >
-              <Users size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Team Members</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Team Members</span>}
-          </div>
-
-          {/* Scheduling */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("schedule"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "schedule"
-                ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Scheduling"
-            >
-              <Calendar size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Scheduling</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Scheduling</span>}
-          </div>
-
-          {/* Leave Calendar */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("leave-calendar"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "leave-calendar"
-                ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Leave Calendar"
-            >
-              <CalendarOff size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Leave Calendar</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Leave Calendar</span>}
-          </div>
-
-          {/* ── Events — Admin + Event Lead ────────────────────────────────────── */}
-          {(isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) && (
-          <div className="relative group/tip">
-            <button
-              onClick={() => { markEventsSeen(); setCurrentView("events"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                currentView === "events"
-                  ? "bg-amber-500/15 text-amber-400"
-                  : unseenEvents
-                    ? "text-amber-400 dark:text-amber-300 hover:bg-amber-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenEvents && currentView !== "events" ? {
-                boxShadow: "0 0 0 1px rgba(251,191,36,0.4), 0 0 14px rgba(251,191,36,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Events"
-            >
-              <span className="relative shrink-0">
-                <Ticket size={18} />
-                {unseenEvents && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 border border-[#1a1f2e]" />
+                {/* Admin Panel — admin only, always hidden for QA Specialist */}
+                {isRoleAdmin && !isQA && (
+                  <>
+                    {heading("Admin")}
+                    {item("admin", "Team Access", Shield)}
+                  </>
                 )}
-              </span>
-              {!isSidebarCollapsed && <span>Events</span>}
-              {!isSidebarCollapsed && unseenEvents && currentView !== "events" && (
-                <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse">NEW</span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Events</span>}
-          </div>
-          )}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("team-notes"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "team-notes"
-                ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Notes"
-            >
-              <NotebookPen size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Notes</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Notes</span>}
-          </div>
-
-          {/* Rehearsal */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("rehearsal"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "rehearsal"
-                ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Rehearsal"
-            >
-              <Mic2 size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Rehearsal</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Rehearsal</span>}
-          </div>
-
-          {/* Planner — open to all users */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("planner"); setIsMobileMenuOpen(false); markPlannerSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                currentView === "planner"
-                  ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                  : unseenPlanner
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenPlanner && currentView !== "planner" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Ministry Hub"
-            >
-              <span className="relative shrink-0">
-                <SquareKanban size={18} />
-                {unseenPlanner && currentView !== "planner" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
-                )}
-              </span>
-              {!isSidebarCollapsed && <span>Ministry Hub</span>}
-              {!isSidebarCollapsed && unseenPlanner && currentView !== "planner" && (
-                <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Ministry Hub</span>}
-          </div>
-
-          {/* Freedom Wall — anonymous thoughts board */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("freedom-wall"); setIsMobileMenuOpen(false); markFreedomWallSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                currentView === "freedom-wall"
-                  ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                  : unseenFreedomWall
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenFreedomWall && currentView !== "freedom-wall" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Freedom Wall"
-            >
-              <span className="relative shrink-0">
-                <Feather size={18} />
-                {unseenFreedomWall && currentView !== "freedom-wall" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
-                )}
-              </span>
-              {!isSidebarCollapsed && <span>Freedom Wall</span>}
-              {!isSidebarCollapsed && unseenFreedomWall && currentView !== "freedom-wall" && (
-                <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Freedom Wall</span>}
-          </div>
-          </>)}
-
-          {/* Live Stage — Admin OR members with liveStageAccess OR Guest role */}
-          {(isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && (
-            <div className="relative group/tip">
-              <button
-                onClick={() => { setCurrentView("live-stage"); setIsMobileMenuOpen(false); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                  currentView === "live-stage"
-                    ? "bg-indigo-600/20 text-indigo-400"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-                title="Live Stage"
-              >
-                <Radio size={18} className="shrink-0" />
-                {!isSidebarCollapsed && <span>Live Stage</span>}
-              </button>
-              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Live Stage</span>}
-            </div>
-          )}
-
-          {/* Design Requests — Admin + Audio/Tech + Designer, hidden for Guest */}
-          {canAccessDesignRequests && !isGuest && (
-            <div className="relative group/tip">
-              <button
-                onClick={() => { setCurrentView("design-requests"); setIsMobileMenuOpen(false); markDesignRequestsSeen(); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                  currentView === "design-requests"
-                    ? "bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300"
-                    : unseenDesignRequests
-                      ? "text-violet-400 dark:text-violet-300 hover:bg-violet-900/20"
-                      : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-                style={unseenDesignRequests && currentView !== "design-requests" ? {
-                  boxShadow: "0 0 0 1px rgba(var(--wf-c3),0.4), 0 0 12px rgba(var(--wf-c3),0.25)",
-                  animation: "newModulePulse 2s ease-in-out infinite",
-                } : {}}
-                title="Design Requests"
-              >
-                <span className="relative shrink-0">
-                  <Palette size={18} />
-                  {unseenDesignRequests && currentView !== "design-requests" && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-violet-400 border border-[#1a1f2e]" />
-                  )}
-                </span>
-                {!isSidebarCollapsed && <span>Design Requests</span>}
-                {!isSidebarCollapsed && unseenDesignRequests && currentView !== "design-requests" && (
-                  <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-400 border border-violet-500/30">NEW</span>
-                )}
-              </button>
-              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Design Requests</span>}
-            </div>
-          )}
-
-          {/* Preaching — open to all roles except Guest */}
-          {!isGuest && (
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("preaching"); setIsMobileMenuOpen(false); markPreachingSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl font-medium text-sm transition-all ${
-                currentView === "preaching"
-                  ? "bg-indigo-600/20 text-indigo-400"
-                  : unseenPreaching
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60 hover:text-gray-800 dark:hover:text-gray-200"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenPreaching && currentView !== "preaching" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Preaching"
-            >
-              <span className="relative shrink-0">
-                <BookOpen size={18} />
-                {unseenPreaching && currentView !== "preaching" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
-                )}
-              </span>
-              {!isSidebarCollapsed && (
-                <span className="flex items-center gap-2">
-                  Preaching
-                  {unseenPreaching && currentView !== "preaching" && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-                  )}
-                </span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Preaching</span>}
-          </div>
-          )}
-
-
-          {/* Admin Panel — admin only, always hidden for QA Specialist */}
-          {isRoleAdmin && !isQA && (
-            <div className="relative group/tip">
-              <button
-                onClick={() => { setCurrentView("admin"); setIsMobileMenuOpen(false); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "admin"
-                  ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-                  } ${isSidebarCollapsed ? "justify-center" : ""}`}
-                title="Team Access"
-              >
-                <Shield size={18} className="shrink-0" />
-                {!isSidebarCollapsed && <span>Team Access</span>}
-              </button>
-              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Team Access</span>}
-            </div>
-          )}
+              </>
+            );
+          })()}
         </nav>
 
         <div className="p-3 border-t border-gray-200 dark:border-gray-700/60 flex items-center justify-center gap-2">
           {isAdmin && (
             <button
               onClick={() => setIsDarkMode(!isDarkMode)}
-              className="flex items-center justify-center p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-gray-300 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              className="min-h-[38px] flex items-center justify-center gap-2 px-3.5 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
               title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
             >
-              {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
+              {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+              {!isSidebarCollapsed && (isDarkMode ? "Light mode" : "Dark mode")}
             </button>
           )}
         </div>
@@ -1779,13 +1411,14 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Header — wf-topbar handles light (white) + dark (navy) | hidden when Rehearsal mobile fullscreen is active */}
-        <header className={`wf-topbar py-4 px-4 sm:px-6 flex items-center gap-4 h-16 shrink-0 transition-all ${rehearsalFullscreen ? "hidden" : ""}`} style={{ ["--header-h" as any]: "64px" }}>
+        <header className={`wf-topbar px-3 sm:px-6 flex items-center gap-2 h-16 shrink-0 transition-all ${rehearsalFullscreen ? "hidden" : ""}`} style={{ ["--header-h" as any]: "64px" }}>
 
           {/* Dashboard: show hamburger (opens sidebar drawer on mobile) */}
           {currentView === "dashboard" && (
             <button
-              className="lg:hidden p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+              className="lg:hidden relative w-[38px] h-[38px] shrink-0 flex items-center justify-center rounded-[13px] transition-colors bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-300"
               onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open menu"
             >
               <Menu size={20} />
             </button>
@@ -1795,7 +1428,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               Mobile  : always shown (sidebar is hidden, user needs an escape route)
               Desktop : only on "detached" views (rehearsal, admin, playground, team-notes)
                         — sidebar handles navigation for songs / members / schedule       */}
-          {currentView !== "dashboard" && (
+          {currentView !== "dashboard" && !isGuest && (
             <button
               onClick={() => {
                 // If we're on songs and a song detail is open, go BACK to the song list
@@ -1807,31 +1440,28 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               }}
               className={[
                 "lg:hidden",   // desktop: always hidden — sidebar handles navigation; mobile only
-                "flex items-center self-center gap-1 pl-1 pr-3 rounded-xl font-semibold",
-                "text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400",
-                "hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all active:scale-95",
+                "flex items-center justify-center gap-1 h-[38px] min-w-[38px] shrink-0 sm:pl-2 sm:pr-3 rounded-[13px] font-extrabold",
+                "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-300 transition-colors",
               ].join(" ")}
               title={currentView === "songs" && isSongDetailOpen ? "Back to Song List" : "Back to Dashboard"}
             >
-              <ChevronLeft size={22} strokeWidth={2.5} />
-              <span className="hidden sm:inline text-sm">Back</span>
+              <ChevronLeft size={20} strokeWidth={2.5} />
+              <span className="hidden sm:inline text-[13.5px]">Back</span>
             </button>
           )}
 
-          <div className="flex-1 flex items-center gap-2.5 min-w-0">
-            <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white whitespace-nowrap truncate">
-              {currentView === "dashboard" ? "Dashboard" : currentView === "schedule" ? "Scheduling" : currentView === "leave-calendar" ? "Leave Calendar" : currentView === "members" ? "Team Members" : currentView === "admin" ? "Team Access" : currentView === "playground" ? "Playground" : currentView === "planner" ? "Ministry Hub" : currentView === "team-notes" ? "Notes" : currentView === "rehearsal" ? "Rehearsal" : currentView === "freedom-wall" ? "Freedom Wall" : currentView === "preaching" ? "Preaching" : currentView === "design-requests" ? "Design Requests" : currentView === "events" ? "Events" : currentView === "bible" ? "Bible" : currentView === "playlist" ? "Playlist" : currentView === "live-stage" ? "Live Stage" : "Song Management"}
+          <div className="flex-1 flex flex-col items-start justify-center sm:flex-row sm:items-center sm:justify-start sm:gap-2.5 min-w-0">
+            <h1 className="max-w-full text-base leading-tight sm:text-lg font-extrabold text-gray-900 dark:text-white truncate">
+              {isGuest && !SHOW_LIVE_STAGE ? "WorshipFlow" : currentView === "dashboard" ? "Dashboard" : currentView === "schedule" ? "Scheduling" : currentView === "leave-calendar" ? "Leave Calendar" : currentView === "members" ? "Team Members" : currentView === "admin" ? "Team Access" : currentView === "playground" ? "Playground" : currentView === "planner" ? "Ministry Hub" : currentView === "team-notes" ? "Notes" : currentView === "rehearsal" ? "Rehearsal" : currentView === "freedom-wall" ? "Freedom Wall" : currentView === "design-requests" ? "Design Requests" : currentView === "events" ? "Events" : currentView === "bible" ? "Bible" : currentView === "playlist" ? "Playlist" : currentView === "live-stage" ? "Live Stage" : "Song Management"}
             </h1>
             {/* Mobile offline badge — shows in topbar on mobile since sidebar is hidden */}
             {!isOnline && (
-              <span className="lg:hidden flex items-center gap-1 px-2 py-0.5 rounded-full shrink-0"
-                style={{ background: 'rgba(180,83,9,0.15)', border: '1px solid rgba(250,204,21,0.35)' }}>
-                <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" style={{ boxShadow: '0 0 4px rgba(250,204,21,0.9)' }} />
-                <span className="text-[9px] font-bold text-yellow-400 uppercase tracking-widest">Offline</span>
+              <span className="lg:hidden shrink-0 text-[11px] leading-4 font-extrabold px-2 rounded-full border border-yellow-500/40 bg-yellow-500/10 text-yellow-600 dark:text-yellow-400">
+                Offline
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
 
 
             {/* Notification Bell */}
@@ -1844,7 +1474,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
             {!isGuest && (
               <button
                 onClick={() => setChatOpen(o => !o)}
-                className={`relative p-2 rounded-xl transition-colors ${chatOpen ? "text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20" : "text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20"}`}
+                className={`relative w-[38px] h-[38px] shrink-0 flex items-center justify-center rounded-[13px] transition-colors ${chatOpen ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-300"}`}
                 title="Team Chats"
               >
                 <MessageSquare size={20} />
@@ -1873,7 +1503,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               <button
                 id="notif-bell-btn"
                 onClick={() => { setNotifOpen(o => !o); if (!notifOpen && unreadCount > 0) { } }}
-                className="relative p-2 rounded-xl text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+                className={`relative w-[38px] h-[38px] shrink-0 flex items-center justify-center rounded-[13px] transition-colors ${notifOpen ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-300"}`}
                 title="Notifications"
               >
                 <Bell size={20} className={hasNewArrival ? "bell-ring" : ""} />
@@ -1889,25 +1519,23 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                   {/* Mobile backdrop */}
                   <div className="fixed inset-0 z-[199] sm:hidden" onClick={() => setNotifOpen(false)} />
                   <div
-                    className="fixed inset-x-0 top-[64px] bottom-0 sm:bottom-auto sm:inset-x-auto sm:absolute sm:top-full sm:mt-2 sm:left-auto sm:right-0 z-[200] sm:w-[370px] bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 sm:border sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+                    className="fixed inset-x-0 top-[64px] bottom-0 sm:bottom-auto sm:inset-x-auto sm:absolute sm:top-full sm:mt-2 sm:left-auto sm:right-0 z-[200] sm:w-[390px] bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 sm:border sm:rounded-[22px] shadow-2xl overflow-hidden flex flex-col"
                   >
                     {/* Header */}
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-700 shrink-0">
-                      <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5"><Bell size={14} /> Notifications
-                        {unreadCount > 0 && <span className="ml-2 text-[10px] bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 px-1.5 py-0.5 rounded-full font-bold">{unreadCount} new</span>}
-                      </h3>
-                      <div className="flex items-center gap-2">
-                        {unreadCount > 0 && (
-                          <button onClick={markAllRead} className="text-xs text-indigo-500 hover:text-indigo-700 font-medium transition-colors">Mark all read</button>
-                        )}
-                        {notifications.length > 0 && (
-                          <button onClick={clearAllNotifs} className="text-xs text-red-400 hover:text-red-600 font-medium transition-colors" title="Clear all notifications">Clear all</button>
-                        )}
-                      </div>
+                    <div className="flex flex-wrap items-center gap-1.5 px-3.5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
+                      <h3 className="text-[17px] font-extrabold text-gray-900 dark:text-white whitespace-nowrap">Notifications</h3>
+                      {unreadCount > 0 && <span className="text-[11px] font-extrabold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded-full whitespace-nowrap">{unreadCount} new</span>}
+                      <span className="flex-1" />
+                      {unreadCount > 0 && (
+                        <button onClick={markAllRead} className="min-h-[32px] px-2.5 rounded-[11px] bg-gray-100 dark:bg-gray-800 text-xs font-extrabold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Mark all read</button>
+                      )}
+                      {notifications.length > 0 && (
+                        <button onClick={clearAllNotifs} className="min-h-[32px] px-2.5 rounded-[11px] bg-gray-100 dark:bg-gray-800 text-xs font-extrabold text-red-500 dark:text-red-400 whitespace-nowrap" title="Clear all notifications">Clear all</button>
+                      )}
                     </div>
 
                     {/* List — scrolls freely on mobile (full height), capped on desktop */}
-                    <div className="flex-1 overflow-y-auto sm:max-h-[420px] divide-y divide-gray-100 dark:divide-gray-700/60">
+                    <div className="flex-1 overflow-y-auto sm:max-h-[500px] pb-2">
                       {/* Live Designer Status Reminders (only for assigned designer, removed once Slides Done) */}
                       {myPendingDesigns.map(d => (
                         <button
@@ -1917,74 +1545,79 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                             setPendingDesignDraftId(d.id);
                             setCurrentView("design-requests");
                           }}
-                          className="w-full flex items-start gap-3 px-4 py-3 text-left bg-violet-50/70 dark:bg-violet-900/20 hover:bg-violet-100/70 dark:hover:bg-violet-900/30 transition-colors"
+                          className="w-full flex items-start gap-3 pl-4 pr-3 py-2.5 text-left bg-violet-50 dark:bg-violet-900/20 hover:bg-violet-100 dark:hover:bg-violet-900/30 shadow-[inset_3px_0_0_#8b5cf6] transition-colors"
                         >
-                          <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center text-white shrink-0 mt-0.5">
-                            <Palette size={14} />
+                          <div className="w-[38px] h-[38px] rounded-full bg-violet-600 flex items-center justify-center text-white shrink-0">
+                              <Palette size={17} />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start gap-1">
-                              <p className="text-xs font-bold text-gray-900 dark:text-white leading-tight flex-1">
-                                Design Status Update Needed
+                              <p className="text-[13px] font-extrabold text-gray-900 dark:text-white leading-snug flex-1">
+                                  Design Status Update Needed
                               </p>
                               <span className="shrink-0 w-2 h-2 rounded-full bg-violet-500 mt-1" />
                             </div>
-                            <p className="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5 leading-tight">
-                              &ldquo;{d.title || "Sermon Slides"}&rdquo; is still In Design. Mark it as Slides Done if finished!
+                            <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 leading-snug">
+                                &ldquo;{d.title || "Sermon Slides"}&rdquo; is still In Design. Mark it as Slides Done if finished!
                             </p>
-                            <p className="text-[10px] text-violet-600 dark:text-violet-300 font-semibold mt-1">
-                              Tap to open card &rarr;
+                            <p className="text-[11px] text-violet-600 dark:text-violet-300 font-semibold mt-1">
+                                Tap to open card &rarr;
                             </p>
                           </div>
                         </button>
                       ))}
                       {notifications.length === 0 && myPendingDesigns.length === 0 ? (
-                        <div className="px-4 py-10 text-center">
-                          <Bell size={28} className="text-gray-300 mb-2" />
-                          <p className="text-sm text-gray-400">You're all caught up!</p>
+                        <div className="px-5 py-14 flex flex-col items-center text-center">
+                            <span className="w-16 h-16 rounded-[22px] bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3"><Bell size={28} className="text-gray-400" /></span>
+                            <p className="text-sm font-bold text-gray-500 dark:text-gray-400">You're all caught up!</p>
                         </div>
-                      ) : notifications.map(n => (
-                        <div
-                          key={n.id}
-                          className={`group relative flex items-start gap-3 px-4 py-3 transition-colors ${n.isRead ? "hover:bg-gray-50 dark:hover:bg-gray-700/30" : "bg-indigo-50/40 dark:bg-indigo-900/10 hover:bg-indigo-50/70 dark:hover:bg-indigo-900/20"}`}
-                        >
+                      ) : (["Today", "Yesterday", "Earlier"] as const).map(day => {
+                          const inDay = notifications.filter(n => notifDay(n.createdAt) === day);
+                          return inDay.length === 0 ? null : (
+                          <React.Fragment key={day}>
+                          <p className="px-4 pt-3 pb-1 text-xs font-extrabold text-gray-500 dark:text-gray-400">{day}</p>
+                          {inDay.map(n => (
+                          <div
+                            key={n.id}
+                            className={`relative flex items-start gap-1 pl-4 pr-2 py-2.5 transition-colors ${n.isRead ? "hover:bg-gray-50 dark:hover:bg-gray-800/60" : "bg-indigo-50/70 dark:bg-indigo-900/20 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 shadow-[inset_3px_0_0_#6366f1]"}`}
+                          >
                           {/* Clickable main area */}
                           <button
                             onClick={() => markOneRead(n.id, n.type, n.resourceId, n.resourceDate)}
                             className="flex items-start gap-3 flex-1 min-w-0 text-left"
                             title={`Open ${n.type === "new_song" ? "song" : n.type === "access_request" ? "admin panel" : (n.type === "leave_requested" || n.type === "leave_status_updated" || n.type === "leave_reminder") ? "leave calendar" : "event"}`}
                           >
-                            {/* Actor photo */}
-                            <div className="shrink-0 mt-0.5">
-                              {n.actorPhoto
-                                ? <img src={n.actorPhoto} alt={n.actorName} className="w-8 h-8 rounded-full border-2 border-indigo-400 object-cover" />
-                                : <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white">{notifIcon[n.type] || <Bell size={14} />}</div>
-                              }
-                            </div>
-                            <div className="flex-1 min-w-0 pr-6">
-                              <div className="flex items-start gap-1">
-                                <p className="text-xs font-semibold text-gray-900 dark:text-white leading-tight flex-1">{n.message}</p>
-                                {!n.isRead && <span className="shrink-0 w-2 h-2 rounded-full bg-indigo-500 mt-1" />}
+                              {/* Actor photo, with a small badge for the kind of notice */}
+                              <div className="relative shrink-0">
+                                {n.actorPhoto
+                                  ? <>
+                                      <img src={n.actorPhoto} alt={n.actorName} className="w-[38px] h-[38px] rounded-full object-cover" />
+                                      <span className="absolute -right-1 -bottom-1 w-[19px] h-[19px] rounded-full bg-indigo-600 text-white flex items-center justify-center [&_svg]:w-[11px] [&_svg]:h-[11px] [&_svg]:!text-white">{notifIcon[n.type] || <Bell size={11} />}</span>
+                                    </>
+                                  : <div className="w-[38px] h-[38px] rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white">{notifIcon[n.type] || <Bell size={14} />}</div>
+                                }
                               </div>
-                              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-tight">{n.subMessage}</p>
-                              <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">{timeAgo(n.createdAt)}</p>
-                            </div>
-                          </button>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-[13px] font-extrabold text-gray-900 dark:text-white leading-snug">{n.message}</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">{n.subMessage}</p>
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{timeAgo(n.createdAt)}</p>
+                              </div>
+                            </button>
 
                           {/* Per-item action menu button */}
-                          <div className="absolute right-3 top-3">
-                            <button
+                          <div className="relative shrink-0">
+                              <button
                               onClick={(e) => { e.stopPropagation(); setNotifActionFor(notifActionFor === n.id ? null : n.id); }}
-                              className="opacity-0 group-hover:opacity-100 p-1 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                              className="w-[30px] h-[30px] flex items-center justify-center rounded-[10px] text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                               title="More options"
                             >
                               <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><circle cx="8" cy="2" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="8" cy="14" r="1.5" /></svg>
                             </button>
                             {notifActionFor === n.id && (
-                              <div className="absolute right-0 top-6 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl shadow-lg z-10 overflow-hidden min-w-[140px]">
+                              <div ref={el => el?.scrollIntoView({ block: "nearest" })} className="absolute right-0 top-8 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-[14px] shadow-lg z-10 overflow-hidden min-w-[160px]">
                                 {n.isRead ? (
                                   <button onClick={() => markOneUnread(n.id)} className="w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center gap-2">
-                                    <span>🔵</span> Mark as unread
+                                    <Mail size={13} /> Mark as unread
                                   </button>
                                 ) : (
                                   <button onClick={() => { setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, isRead: true } : x)); setNotifActionFor(null); fetch("/api/notifications/read", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: user?.uid, notifId: n.id }) }); }} className="w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center gap-2">
@@ -1996,9 +1629,12 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                                 </button>
                               </div>
                             )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                          ))}
+                          </React.Fragment>
+                          );
+                        })}
                     </div>
                   </div>
                 </>
@@ -2012,10 +1648,16 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
         {/* Content Area — overflow-x MUST be hidden to prevent Freedom Wall's
              4000px canvas from bleeding into the rest of the app layout */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden wf-page-bg">
+        <main className={`flex-1 overflow-y-auto overflow-x-hidden wf-page-bg ${currentView === "team-notes" ? "no-scrollbar" : ""}`}>
           <div className="flex flex-col h-full">
+            {isGuest && !SHOW_LIVE_STAGE ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center">
+                <h2 className="text-lg font-bold text-gray-900 dark:text-white">Nothing to show yet</h2>
+                <p className="max-w-xs text-sm text-gray-500 dark:text-gray-400">Guest accounts have no screens right now. Ask your admin if you need access.</p>
+              </div>
+            ) : (<>
             {/* ── Keep-alive LiveStageView — always mounted, shown/hidden via CSS ── */}
-            {(isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && (
+            {SHOW_LIVE_STAGE && (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && (
               <div
                 style={{
                   display: currentView === "live-stage" ? "flex" : "none",
@@ -2046,12 +1688,16 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
             <div className={`view-enter flex-1 overflow-x-hidden ${
                 currentView === "live-stage"
                   ? "hidden"
-                  : currentView === "freedom-wall" || currentView === "preaching" || currentView === "design-requests" || currentView === "bible" || currentView === "playlist"
+                  : currentView === "freedom-wall" || currentView === "design-requests" || currentView === "bible" || currentView === "playlist"
                     ? "overflow-y-hidden p-0 flex flex-col"
-                    : "overflow-y-auto p-4 sm:p-6"
+                    : `overflow-y-auto p-4 sm:p-6 ${currentView === "team-notes" ? "no-scrollbar" : ""}`
               }`}>
               <ModuleErrorBoundary>
-              <Suspense fallback={null}>
+              <Suspense fallback={
+                <div role="status" className="flex items-center justify-center gap-2 py-24 text-sm font-semibold text-gray-500 dark:text-gray-400">
+                  <Loader2 size={22} className="animate-spin text-indigo-500" /> Loading…
+                </div>
+              }>
 
 
               {/* ══════════════════════════════════════════════════════════════
@@ -2215,7 +1861,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                   canAddSong={canAddSong}
                   canEditSong={canEditSong}
                   canDeleteSong={canDeleteSong}
-                  canAddToPlaylist={!isGuest}
+                  canAddToPlaylist={SHOW_PLAYLIST && !isGuest}
                   user={user}
                   showToast={showToast}
                   showConfirm={showConfirm}
@@ -2293,12 +1939,6 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                     </div>
                   </div>
                 )
-              ) : currentView === "preaching" ? (
-                <PreachingView
-                  currentUser={{ uid: user?.uid ?? "", name: user?.displayName || user?.email || "", email: user?.email || "", photo: user?.photoURL || "" }}
-                  onToast={showToast}
-                  initialTab={pendingPreachingTab ?? undefined}
-                />
               ) : currentView === "bible" ? (
                 <BibleView userId={user?.uid ?? "guest"} />
               ) : currentView === "events" && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) ? (
@@ -2313,35 +1953,39 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               </Suspense>
               </ModuleErrorBoundary>
             </div>
+            </>)}
           </div>
         </main>
       </div>
 
       {/* ── Toast Notification Stack ──────────────────────────────────────── */}
-      <div className="fixed top-4 right-4 z-[99999] flex flex-col gap-2 pointer-events-none">
+      {/* Sits just under the top bar so it never covers the header buttons */}
+      <div aria-live="polite" className="fixed top-[calc(env(safe-area-inset-top,0px)+74px)] inset-x-3 sm:left-auto sm:right-4 sm:w-[360px] z-[99999] flex flex-col gap-2 pointer-events-none">
         {toasts.map(toast => {
           const styles = ({
-            success: { bar: "bg-emerald-500", icon: "✓", text: "text-emerald-400" },
-            error:   { bar: "bg-red-500",     icon: "✕", text: "text-red-400" },
-            warning: { bar: "bg-amber-500",   icon: "!", text: "text-amber-400" },
-            info:    { bar: "bg-indigo-500",  icon: "i", text: "text-indigo-400" },
-          } as Record<string, { bar: string; icon: string; text: string }>)[toast.type]
-            ?? { bar: "bg-indigo-500", icon: "i", text: "text-indigo-400" };
+            success: { Icon: Check,         chip: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
+            error:   { Icon: CircleX,       chip: "bg-red-500/15 text-red-600 dark:text-red-400" },
+            warning: { Icon: AlertTriangle, chip: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
+            info:    { Icon: Info,          chip: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400" },
+          } as Record<string, { Icon: typeof Check; chip: string }>)[toast.type]
+            ?? { Icon: Info, chip: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400" };
           return (
             <div
               key={toast.id}
-              className="pointer-events-auto flex items-start gap-3 min-w-[280px] max-w-[360px] bg-gray-900/95 dark:bg-gray-950/95 backdrop-blur border border-white/10 rounded-xl shadow-2xl px-4 py-3 animate-[slideInRight_0.25s_ease-out]"
+              role={toast.type === "error" ? "alert" : "status"}
+              className="pointer-events-auto flex items-center gap-2.5 p-2.5 rounded-[18px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-xl"
               style={{ animation: "slideInRight 0.25s ease-out" }}
             >
-              <span className={`mt-0.5 flex-shrink-0 w-5 h-5 rounded-full ${styles.bar} flex items-center justify-center text-white text-[11px] font-bold`}>
-                {styles.icon}
+              <span className={`shrink-0 w-8 h-8 rounded-[11px] flex items-center justify-center ${styles.chip}`}>
+                <styles.Icon size={18} strokeWidth={2.4} />
               </span>
-              <p className="text-sm text-gray-100 leading-snug flex-1">{toast.message}</p>
+              <p className="flex-1 min-w-0 text-[13px] font-bold leading-snug text-gray-900 dark:text-white break-words">{toast.message}</p>
               <button
                 onClick={() => dismissToast(toast.id)}
-                className="flex-shrink-0 text-gray-500 hover:text-gray-200 transition-colors ml-1"
+                aria-label="Dismiss"
+                className="shrink-0 p-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
               >
-                <X size={14} />
+                <X size={16} />
               </button>
             </div>
           );
@@ -2349,41 +1993,23 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
       </div>
 
       {/* ── Confirm Dialog ────────────────────────────────────────────────── */}
-      {confirmConfig && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={closeConfirm}
-          />
-          {/* Panel */}
-          <div className="relative w-full max-w-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-white/10 rounded-2xl shadow-2xl overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-200 dark:border-white/10">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">{confirmConfig.title}</h2>
-              <button
-                onClick={closeConfirm}
-                className="text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            {/* Body */}
-            <div className="px-6 py-5 space-y-2">
-              <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">{confirmConfig.message}</p>
-              {confirmConfig.detail && (
-                <p className="text-gray-500 dark:text-gray-400 text-sm font-semibold">{confirmConfig.detail}</p>
-              )}
-            </div>
-            {/* Footer */}
-            <div className="flex items-center justify-end gap-3 px-6 pb-6">
-              <button
-                onClick={closeConfirm}
-                className="px-5 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white transition-colors rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 font-medium"
-              >
+      {/* Bottom sheet on phones, centred on wider screens. Above every other popup. */}
+      {confirmConfig && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-4">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closeConfirm} />
+          <div role="alertdialog" aria-label={confirmConfig.title}
+            className="relative w-full sm:max-w-sm max-h-[94dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+            <h2 className="text-[19px] font-extrabold text-gray-900 dark:text-white mb-1.5 break-words">{confirmConfig.title}</h2>
+            <p className="text-[13.5px] leading-relaxed text-gray-500 dark:text-gray-400 break-words">{confirmConfig.message}</p>
+            {confirmConfig.detail && (
+              <p className="mt-2 text-[12.5px] font-bold leading-relaxed text-gray-500 dark:text-gray-400 break-words">{confirmConfig.detail}</p>
+            )}
+            <div className="flex gap-2 mt-4">
+              <button type="button" onClick={closeConfirm}
+                className="flex-1 min-h-[46px] rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
                 Cancel
               </button>
-              <button
+              <button type="button"
                 onClick={async () => {
                   try {
                     await confirmConfig.onConfirm();
@@ -2391,13 +2017,14 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                     closeConfirm();
                   }
                 }}
-                className={`px-5 py-2 text-sm text-white rounded-xl font-semibold transition-colors ${confirmConfig.confirmClass || "bg-red-500 hover:bg-red-600"}`}
+                className={`flex-1 min-h-[46px] px-3 rounded-2xl text-sm font-bold text-white transition-colors ${confirmConfig.confirmClass || "bg-red-500 hover:bg-red-600"}`}
               >
                 {confirmConfig.confirmText}
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── Global Floating Video Player ────────────────────────────────────
@@ -2527,64 +2154,37 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
       {/* ── Design Request Status Update Modal (3x/day for assigned designer) ── */}
       {designReminderOpen && myPendingDesigns.length > 0 && (
-        <div
-          className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4"
-          onClick={() => setDesignReminderOpen(false)}
+        <PopupCard
+          label="Design status update"
+          z="z-[9998]"
+          onBackdrop={() => setDesignReminderOpen(false)}
+          footer={<button onClick={() => setDesignReminderOpen(false)} className={popupSecondary}>Remind me later</button>}
         >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 border border-violet-200 dark:border-violet-500/30 shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 pt-5 pb-4 border-b border-gray-100 dark:border-white/10 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-500/20 border border-violet-200 dark:border-violet-400/30 flex items-center justify-center shrink-0">
-                <Palette size={18} className="text-violet-600 dark:text-violet-300" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  Design Request Status Update
-                </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
-                  If you&apos;ve already finished designing the slides below, please open the card and mark it as <strong>Slides Done</strong> so the preacher is notified.
+          <h2 className={popupTitle}>Design status update</h2>
+          <p className={popupText}>
+            Finished these slides? Open the card and mark it <strong>Slides Done</strong> so the team knows.
+          </p>
+          {myPendingDesigns.map((d) => (
+            <div key={d.id} className="mt-2.5 flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl border border-gray-200 dark:border-gray-700 text-left">
+              <div className="min-w-0">
+                <p className="text-[13px] font-extrabold text-gray-900 dark:text-white truncate">{d.title || "Untitled Sermon"}</p>
+                <p className="text-[11.5px] font-bold text-violet-600 dark:text-violet-300 mt-0.5">
+                  In Design{d.scheduledDate ? `, ${d.scheduledDate}` : ""}
                 </p>
               </div>
-            </div>
-            <div className="p-4 space-y-2.5 max-h-[50vh] overflow-y-auto">
-              {myPendingDesigns.map((d) => (
-                <div
-                  key={d.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-white/[0.04] border border-gray-200 dark:border-white/10"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                      {d.title || "Untitled Sermon"}
-                    </p>
-                    <p className="text-[11px] text-violet-600 dark:text-violet-300 font-semibold mt-0.5">
-                      In Design {d.scheduledDate ? `• ${d.scheduledDate}` : ""}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setDesignReminderOpen(false);
-                      setPendingDesignDraftId(d.id);
-                      setCurrentView("design-requests");
-                    }}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition-all active:scale-95"
-                  >
-                    Mark Done &rarr;
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div className="px-5 py-3 border-t border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] flex justify-end">
               <button
-                onClick={() => setDesignReminderOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10"
+                onClick={() => {
+                  setDesignReminderOpen(false);
+                  setPendingDesignDraftId(d.id);
+                  setCurrentView("design-requests");
+                }}
+                className="shrink-0 min-h-[34px] px-3 rounded-[11px] bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold"
               >
-                Remind Me Later
+                Mark done
               </button>
             </div>
-          </div>
-        </div>
+          ))}
+        </PopupCard>
       )}
 
       {/* ── Floating Team Chat FAB — visible to all members ──────────────────── */}

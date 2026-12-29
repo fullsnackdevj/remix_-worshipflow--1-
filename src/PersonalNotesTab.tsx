@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
-  Plus, X, Pin, PinOff, Trash2, Pencil, Check, ChevronDown,
+  Plus, X, Pin, PinOff, Trash2, Pencil, Check, 
   Lock, BookOpen, Bell, Heart, FileText, Loader2, Search, NotebookPen, Copy,
 } from "lucide-react";
 import AutoTextarea from "./AutoTextarea";
+import NoteDeleteConfirm from "./NoteDeleteConfirm";
 import { renderTextWithLinks } from "./utils/linkify";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -23,6 +24,9 @@ interface Props {
   onToast?: (type: "success" | "error" | "info" | "warning", message: string) => void;
   openTrigger?: number; // increment to programmatically open the new-note form
 }
+
+const wasEdited = (n: PersonalNoteEntry) =>
+  !!n.updatedAt && new Date(n.updatedAt).getTime() - new Date(n.createdAt).getTime() > 2000;
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const PERSONAL_DRAFT_KEY = "wf_personal_note_draft";
@@ -73,77 +77,56 @@ function PersonalNoteViewModal({
     };
   }, [onClose]);
   const [copied, setCopied] = useState(false);
+  const BTN = "flex-1 min-w-0 h-[54px] flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold bg-gray-100 dark:bg-gray-700/60";
+  const chip = `${note.pinned ? "Pinned · " : ""}${cfg.label}`;
+  const CHIP = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200";
   const modal = (
-    <div className="fixed inset-0 z-[600] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 overflow-hidden"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Header — amber gradient */}
-        <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-400 px-5 py-4 flex items-center gap-2 min-w-0">
-            <span className="flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/20 text-white border border-white/20 shrink-0">
-              {cfg.icon} {cfg.label}
-            </span>
-            {note.pinned && (
-              <span className="flex items-center gap-1 text-[10px] font-bold text-white bg-white/20 border border-white/20 px-2.5 py-1 rounded-full shrink-0">
-                <Pin size={9} /> Pinned
-              </span>
-            )}
-            <span className="text-[10px] text-white/70 ml-1 shrink-0">
-              {relTime(note.createdAt)}{note.updatedAt && (new Date(note.updatedAt).getTime() - new Date(note.createdAt).getTime() > 2000) ? " · edited" : ""}
-            </span>
-          <button onClick={onClose} className="ml-auto w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all shrink-0" title="Close">
-            <X size={15} />
+    <div className="fixed inset-0 z-[600] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-label={note.title}
+        className="w-full sm:max-w-lg max-h-[94dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl"
+        onClick={e => e.stopPropagation()}>
+        <div className="shrink-0 flex items-center gap-2.5 px-5 py-3.5 border-b border-gray-200 dark:border-gray-700">
+          <span className="w-9 h-9 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 flex items-center justify-center">{cfg.icon}</span>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-gray-900 dark:text-white truncate">Only you</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{relTime(note.createdAt)}{wasEdited(note) ? " · edited" : ""}</p>
+          </div>
+          <span className={`hidden sm:inline shrink-0 ${CHIP}`}>{chip}</span>
+          <button onClick={onClose} title="Close" aria-label="Close"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+            <X size={16} />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="px-5 py-4 overflow-y-auto max-h-[60vh]" style={{ scrollbarWidth: "thin" }}>
-          <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-3 leading-snug tracking-tight">{note.title}</h2>
-          <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-words leading-relaxed">{renderTextWithLinks(note.body)}</p>
+        <div className="no-scrollbar flex-1 min-h-0 overflow-y-auto px-5 py-4">
+          <span className={`sm:hidden inline-block mb-2 ${CHIP}`}>{chip}</span>
+          <h2 className="text-xl font-extrabold leading-snug mb-2.5 text-gray-900 dark:text-white break-words">{note.title}</h2>
+          <p className="text-[14.5px] leading-relaxed whitespace-pre-wrap break-words text-gray-700 dark:text-gray-200">{renderTextWithLinks(note.body)}</p>
         </div>
 
-        {/* Footer — icon-only, equally spaced */}
-        <div className="flex items-center justify-around px-4 py-3 border-t border-gray-100 dark:border-white/10 bg-gray-50 dark:bg-white/5">
-          {/* Pin / Unpin */}
-          <button
-            onClick={() => { onPin(note.id, !note.pinned); onClose(); }}
-            title={note.pinned ? "Unpin" : "Pin to top"}
-            className="flex-1 flex items-center justify-center p-2.5 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-xl transition-all"
-          >
-            {note.pinned ? <PinOff size={16} /> : <Pin size={16} />}
-          </button>
-          {/* Copy */}
+        <div className="shrink-0 flex gap-1 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-gray-200 dark:border-gray-700">
           <button
             onClick={() => {
               navigator.clipboard.writeText(`${note.title}\n\n${note.body}`);
               setCopied(true);
               setTimeout(() => setCopied(false), 2000);
             }}
-            title={copied ? "Copied!" : "Copy note"}
-            className={`flex-1 flex items-center justify-center p-2.5 rounded-xl transition-all ${
-              copied
-                ? "text-green-500 bg-green-50 dark:bg-green-900/20"
-                : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10"
-            }`}
-          >
-            <Copy size={16} />
+            className={`${BTN} ${copied ? "text-green-500" : "text-gray-700 dark:text-gray-200"}`}>
+            {copied ? <Check size={17} /> : <Copy size={17} />}
+            {copied ? "Copied" : "Copy"}
           </button>
-          {/* Edit */}
-          <button
-            onClick={() => { onClose(); onEdit(note); }}
-            title="Edit Note"
-            className="flex-1 flex items-center justify-center p-2.5 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-xl transition-all"
-          >
-            <Pencil size={16} />
+          <button onClick={() => { onPin(note.id, !note.pinned); onClose(); }} title={note.pinned ? "Unpin" : "Pin to top"}
+            className={`${BTN} ${note.pinned ? "text-indigo-500 dark:text-indigo-300" : "text-gray-700 dark:text-gray-200"}`}>
+            {note.pinned ? <PinOff size={17} /> : <Pin size={17} />}
+            {note.pinned ? "Unpin" : "Pin"}
           </button>
-          {/* Delete */}
-          <button
-            onClick={() => { onDelete(note.id); onClose(); }}
-            title="Delete"
-            className="flex-1 flex items-center justify-center p-2.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
-          >
-            <Trash2 size={16} />
+          <button onClick={() => { onClose(); onEdit(note); }} className={`${BTN} text-gray-700 dark:text-gray-200`}>
+            <Pencil size={17} />
+            Edit
+          </button>
+          <button onClick={() => { onDelete(note.id); onClose(); }} className={`${BTN} text-red-500`}>
+            <Trash2 size={17} />
+            Delete
           </button>
         </div>
       </div>
@@ -152,129 +135,90 @@ function PersonalNoteViewModal({
   return createPortal(modal, document.body);
 }
 
-// ── NoteCard ──────────────────────────────────────────────────────────────────
-function PersonalNoteCard({
-  note, onEdit, onDelete, onPin, onView,
-}: {
+// ── Note actions: shared by the pinned cards and the list rows ────────────────
+type NoteItemProps = {
   key?: React.Key;
   note: PersonalNoteEntry;
   onEdit: (n: PersonalNoteEntry) => void;
   onDelete: (id: string) => Promise<void> | void;
   onPin: (id: string, pinned: boolean) => Promise<void> | void;
   onView: (n: PersonalNoteEntry) => void;
-}) {
-  const cfg = catConfig(note.category);
-  const [expanded, setExpanded] = useState(false);
-  const bodyRef = useRef<HTMLParagraphElement>(null);
-  const [isOverflowing, setIsOverflowing] = useState(false);
+};
+
+const ACT = "min-w-[36px] h-9 px-2 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60";
+
+function NoteActions({ note, onEdit, onDelete, onPin }: NoteItemProps) {
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return;
-    requestAnimationFrame(() => { setIsOverflowing(el.scrollHeight > el.clientHeight + 2); });
-  }, [note.body]);
-
   return (
-    <div
-      className={`group relative rounded-2xl border transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer break-inside-avoid ${
-        note.pinned
-          ? "border-amber-300 dark:border-amber-600/70 bg-amber-50/70 dark:bg-amber-900/15 shadow-sm"
-          : "border-gray-200 dark:border-gray-700/50 bg-white dark:bg-gray-800/60 hover:border-amber-200 dark:hover:border-amber-800/40"
-      }`}
-      onDoubleClick={() => onEdit(note)}
-      title="Double-click to edit"
-    >
-      {note.pinned && (
-        <span className="absolute -top-2 left-4 flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/50 border border-amber-200 dark:border-amber-700 px-2 py-0.5 rounded-full">
-          <Pin size={9} /> Pinned
-        </span>
-      )}
-
-      {/* Private lock watermark */}
-      <div className="absolute top-3 right-3 opacity-20 group-hover:opacity-0 transition-opacity pointer-events-none">
-        <Lock size={13} className="text-amber-500" />
-      </div>
-
-      <div className="p-4 pt-5">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <span className={`flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full border ${cfg.cls}`}>
-            {cfg.icon} {cfg.label}
-          </span>
-          <span className="text-[10px] text-gray-400 ml-auto">
-            {relTime(note.createdAt)}{note.updatedAt && (new Date(note.updatedAt).getTime() - new Date(note.createdAt).getTime() > 2000) ? " · edited" : ""}
-          </span>
-        </div>
-
-        {/* Title — clickable to open full view */}
-        <h3
-          className="text-sm font-bold text-gray-900 dark:text-white mb-2 leading-snug cursor-pointer hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
-          onClick={() => onView(note)}
-          title="Click to view full note"
-        >
-          {note.title}
-        </h3>
-
-        {/* Body — clickable to open full view */}
-        <p
-          ref={bodyRef}
-          className={`text-sm text-gray-600 dark:text-gray-300 whitespace-pre-wrap break-words leading-relaxed transition-all cursor-pointer ${
-            expanded ? "overflow-y-auto max-h-96" : "overflow-hidden max-h-24"
-          }`}
-          style={{ scrollbarWidth: "thin" }}
-          onClick={() => !expanded && onView(note)}
-          title={!expanded ? "Click to view full note" : undefined}
-        >
-          {renderTextWithLinks(note.body)}
-        </p>
-        {(isOverflowing || expanded) && (
-          <button
-            onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}
-            className="mt-1.5 text-xs font-semibold text-amber-500 hover:text-amber-700 dark:hover:text-amber-300 transition-colors"
-          >
-            {expanded ? "Show less ↑" : "Show more ↓"}
-          </button>
-        )}
-
-        {/* Action row — ALWAYS visible */}
-        <div className="flex items-center justify-end gap-0.5 mt-4 pt-3 border-t border-gray-100 dark:border-gray-700/40">
-          {/* Copy */}
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(`${note.title}\n\n${note.body}`);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            }}
-            title="Copy note"
-            className={`p-1.5 rounded-lg transition-all ${
-              copied
-                ? "text-green-500 bg-green-50 dark:bg-green-900/20"
-                : "text-gray-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20"
-            }`}
-          >
-            <Copy size={13} />
-          </button>
-          {/* View full note */}
-          <button onClick={() => onView(note)} title="View full note"
-            className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-all" >
-            <NotebookPen size={13} />
-          </button>
-          <button onClick={() => onPin(note.id, !note.pinned)} title={note.pinned ? "Unpin" : "Pin to top"}
-            className="p-1.5 text-gray-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-all">
-            {note.pinned ? <PinOff size={13} /> : <Pin size={13} />}
-          </button>
-          <button onClick={() => onEdit(note)} title="Edit"
-            className="p-1.5 text-gray-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-all">
-            <Pencil size={13} />
-          </button>
-          <button onClick={() => onDelete(note.id)} title="Delete"
-            className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all">
-            <Trash2 size={13} />
-          </button>
-        </div>
-      </div>
+    <div className="flex items-center justify-end gap-1">
+      <button type="button" title={copied ? "Copied!" : "Copy note"} aria-label={copied ? "Copied!" : "Copy note"}
+        onClick={() => {
+          navigator.clipboard.writeText(`${note.title}\n\n${note.body}`);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }}
+        className={`${ACT} ${copied ? "text-green-500" : "text-gray-600 dark:text-gray-300"}`}>
+        {copied ? <Check size={16} /> : <Copy size={16} />}
+      </button>
+      <button type="button" onClick={() => onPin(note.id, !note.pinned)} title={note.pinned ? "Unpin" : "Pin to top"} aria-label={note.pinned ? "Unpin" : "Pin to top"}
+        className={`${ACT} ${note.pinned ? "text-indigo-500 dark:text-indigo-300" : "text-gray-600 dark:text-gray-300"}`}>
+        {note.pinned ? <PinOff size={16} /> : <Pin size={16} />}
+      </button>
+      <button type="button" onClick={() => onEdit(note)} title="Edit" aria-label="Edit" className={`${ACT} text-gray-600 dark:text-gray-300`}>
+        <Pencil size={16} />
+      </button>
+      <button type="button" onClick={() => onDelete(note.id)} title="Delete" aria-label="Delete" className={`${ACT} text-red-500`}>
+        <Trash2 size={16} />
+      </button>
     </div>
+  );
+}
+
+// ── Pinned note: large card ──────────────────────────────────────────────────
+function PinnedNoteCard(props: NoteItemProps) {
+  const { note, onEdit, onView } = props;
+  const cfg = catConfig(note.category);
+  return (
+    <article data-note className="min-w-0 rounded-2xl border border-indigo-400 dark:border-indigo-500 bg-white dark:bg-gray-800 p-3.5"
+      onDoubleClick={() => onEdit(note)}>
+      <div className="flex items-center gap-2 mb-2">
+        <span className="w-8 h-8 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 flex items-center justify-center">{cfg.icon}</span>
+        <div className="flex-1 min-w-0">
+          <p className="text-[13px] font-bold text-gray-900 dark:text-white">{cfg.label}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">{relTime(note.createdAt)}{wasEdited(note) ? " · edited" : ""}</p>
+        </div>
+      </div>
+      <button type="button" onClick={() => onView(note)} className="block w-full text-left mb-2.5">
+        <h3 className="text-[15px] font-extrabold text-gray-900 dark:text-white break-words">{note.title}</h3>
+        <p className="mt-1 text-[13px] leading-relaxed text-gray-500 dark:text-gray-400 whitespace-pre-wrap break-words line-clamp-3">{note.body}</p>
+      </button>
+      <NoteActions {...props} />
+    </article>
+  );
+}
+
+// ── Other notes: compact row, actions under ⋯ ────────────────────────────────
+function NoteRow(props: NoteItemProps & { open: boolean; onToggle: () => void }) {
+  const { note, onView, open, onToggle } = props;
+  const cfg = catConfig(note.category);
+  return (
+    <li data-note>
+      <div className="flex items-center gap-3 p-3">
+        <button type="button" onClick={() => onView(note)} className="flex-1 min-w-0 flex items-center gap-3 text-left">
+          <span title={cfg.label} className="w-10 h-10 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 flex items-center justify-center">{cfg.icon}</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold text-gray-900 dark:text-white truncate">{note.title}</span>
+            <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">{note.body}</span>
+            <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">{cfg.label} · {relTime(note.createdAt)}{wasEdited(note) ? " · edited" : ""}</span>
+          </span>
+        </button>
+        <button type="button" onClick={onToggle} aria-label={`More for ${note.title}`} aria-expanded={open}
+          className="w-9 h-9 shrink-0 rounded-xl text-base font-extrabold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">
+          ⋯
+        </button>
+      </div>
+      {open && <div className="px-3 pb-3"><NoteActions {...props} /></div>}
+    </li>
   );
 }
 
@@ -336,108 +280,79 @@ function PersonalNoteFormModal({
   const valid = title.trim().length > 0 && body.trim().length > 0;
   const hasDraftBanner = !initial && !!seedDraft && (seedDraft.title || seedDraft.body);
 
+  const FIELD = "mt-1.5 block w-full rounded-xl px-3.5 text-sm font-normal bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500";
+  const SMALL = "min-h-[30px] rounded-lg px-2.5 text-xs font-bold";
+  const heading = initial ? "Edit personal note" : "New personal note";
+
   return createPortal((
-    <div className="fixed inset-0 z-[500] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh]">
-
-        {/* Discard banner */}
-        {showDiscard && (
-          <div className="flex items-center justify-between gap-3 px-5 py-3 bg-amber-50 dark:bg-amber-900/30 border-b border-amber-200 dark:border-amber-700/50">
-            <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">⚠️ Discard unsaved changes?</p>
-            <div className="flex items-center gap-2 shrink-0">
-              <button onClick={() => setShowDiscard(false)}
-                className="px-3 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-gray-700 border border-amber-300 dark:border-amber-600 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/40 transition-all">
-                Keep writing
-              </button>
-              <button onClick={handleConfirmDiscard}
-                className="px-3 py-1 text-xs font-semibold rounded-lg bg-red-500 hover:bg-red-600 text-white transition-all">
-                Discard
-              </button>
-            </div>
+    // Backdrop does NOT close — prevents accidental loss of typed content
+    <div className="fixed inset-0 z-[600] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+      <div role="dialog" aria-label={heading}
+        className="w-full sm:max-w-lg max-h-[94dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+        <div className="shrink-0 flex items-center gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+          <div className="flex-1 min-w-0">
+            <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">
+              {heading}
+              {isDirty && <span title="Unsaved changes" className="inline-block w-2 h-2 ml-2 align-middle rounded-full bg-amber-500" />}
+            </h2>
+            <p className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400"><Lock size={11} className="shrink-0" /> Only visible to you</p>
           </div>
-        )}
-
-        {/* Draft restore banner */}
-        {hasDraftBanner && !showDiscard && (
-          <div className="flex items-center justify-between gap-3 px-5 py-2.5 bg-amber-50 dark:bg-amber-900/30 border-b border-amber-200 dark:border-amber-700/50">
-            <p className="text-xs text-amber-600 dark:text-amber-300 font-medium">📝 Draft restored from your last session</p>
-            <button onClick={() => { setTitle(""); setBody(""); setCategory("personal"); try { localStorage.removeItem(PERSONAL_DRAFT_KEY); } catch { /* noop */ } }}
-              className="text-[10px] font-semibold text-amber-500 hover:text-red-500 transition-colors">Clear</button>
-          </div>
-        )}
-
-        {/* Header — amber gradient top strip */}
-        <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-400 px-5 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center"><Lock size={13} className="text-white" /></span>
-            <span className="text-sm font-bold text-white tracking-tight">
-              {initial ? "Edit Personal Note" : "New Personal Note"}
-            </span>
-            {isDirty && <span className="w-2 h-2 rounded-full bg-white/80 shrink-0 shadow-sm" title="Unsaved changes" />}
-          </div>
-          <button onClick={handleCloseAttempt}
-            className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all" title="Close">
-            <X size={14} />
+          <button onClick={handleCloseAttempt} title="Close" aria-label="Close"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+            <X size={16} />
           </button>
         </div>
 
-        {/* Private notice */}
-        <div className="flex items-center gap-2 mx-5 mt-4 px-3.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200/60 dark:border-amber-800/40 text-xs font-medium text-amber-700 dark:text-amber-300">
-          <Lock size={12} className="shrink-0" />
-          Only visible to you — no one else on the team can see personal notes.
-        </div>
+        {showDiscard && (
+          <div role="alert" className="shrink-0 flex flex-wrap items-center gap-2 px-5 py-2.5 bg-amber-50 dark:bg-amber-900/30">
+            <p className="flex-1 min-w-[10rem] text-[13px] font-bold text-amber-800 dark:text-amber-200">Discard unsaved changes?</p>
+            <button onClick={() => setShowDiscard(false)} className={`${SMALL} bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200`}>Keep writing</button>
+            <button onClick={handleConfirmDiscard} className={`${SMALL} bg-red-500 text-white`}>Discard</button>
+          </div>
+        )}
 
-        {/* Body */}
-        <div className="p-5 space-y-4 overflow-y-auto flex-1" style={{ scrollbarWidth: "thin" }}>
-          {/* Category pills */}
-          <div className="flex flex-wrap gap-2">
+        {hasDraftBanner && !showDiscard && (
+          <div className="shrink-0 flex items-center gap-2 px-5 py-2.5 bg-amber-50 dark:bg-amber-900/30">
+            <p className="flex-1 text-[13px] font-bold text-amber-800 dark:text-amber-200">Draft restored from last time</p>
+            <button onClick={() => { setTitle(""); setBody(""); setCategory("personal"); try { localStorage.removeItem(PERSONAL_DRAFT_KEY); } catch { /* noop */ } }}
+              className={`${SMALL} bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200`}>Clear</button>
+          </div>
+        )}
+
+        <div className="no-scrollbar flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
             {CATEGORIES.map(c => (
-              <button key={c.value} onClick={() => setCategory(c.value)}
-                className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition-all ${
+              <button key={c.value} type="button" onClick={() => setCategory(c.value)} aria-pressed={category === c.value}
+                className={`min-h-[34px] px-3 rounded-full border text-[12.5px] font-bold ${
                   category === c.value
-                    ? c.cls + " scale-105 shadow-sm"
-                    : "border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700"
+                    ? "bg-indigo-600 border-indigo-600 text-white"
+                    : "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200"
                 }`}>
-                {c.icon} {c.label}
+                {c.label}
               </button>
             ))}
           </div>
-
-          {/* Title */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">Title</label>
-            <input
-              value={title}
-              onChange={e => { setTitle(e.target.value); setShowDiscard(false); }}
-              placeholder="e.g. Prayer Requests — March 2026"
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400 transition"
-            />
-          </div>
-
-          {/* Body */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">Content</label>
-            <AutoTextarea
-              value={body}
-              onChange={e => { setBody(e.target.value); setShowDiscard(false); }}
-              minRows={5}
-              maxRows={14}
+          <label className="block text-[13px] font-bold text-gray-900 dark:text-white">Title
+            <input value={title} onChange={e => { setTitle(e.target.value); setShowDiscard(false); }}
+              placeholder="e.g. Prayer Requests — March 2026" className={`${FIELD} min-h-[44px]`} />
+          </label>
+          <label className="block text-[13px] font-bold text-gray-900 dark:text-white">Content
+            <AutoTextarea value={body} onChange={e => { setBody(e.target.value); setShowDiscard(false); }}
+              minRows={6} maxRows={14}
               placeholder="Write your personal thoughts, prayer requests, reminders, or journal entries here…"
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400 transition resize-none"
-            />
-          </div>
+              className={`${FIELD} no-scrollbar py-3 leading-relaxed resize-none`} />
+          </label>
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-gray-100 dark:border-white/10 bg-gray-50 dark:bg-white/5">
+        <div className="shrink-0 flex gap-2 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-200 dark:border-gray-700">
           <button onClick={handleCloseAttempt}
-            className="px-4 py-2 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-white rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 transition-all font-medium">
+            className="min-h-[46px] px-5 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
             Cancel
           </button>
           <button onClick={handleSave} disabled={!valid || saving}
-            className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-amber-500 hover:bg-amber-400 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-amber-500/30">
-            {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-            {initial ? "Save Changes" : "Save Note"}
+            className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+            {saving && <Loader2 size={15} className="animate-spin" />}
+            {initial ? "Save changes" : "Save note"}
           </button>
         </div>
       </div>
@@ -456,8 +371,7 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [search,   setSearch]   = useState("");
   const [catFilter, setCatFilter] = useState<CategoryValue | "all">("all");
-  const [showCatMenu, setShowCatMenu] = useState(false);
-  const catMenuRef = useRef<HTMLDivElement>(null);
+  const [openRow, setOpenRow] = useState<string | null>(null);
 
   // Open new note form when parent increments the trigger
   const prevTrigger = useRef(openTrigger);
@@ -481,17 +395,6 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
   }, [userId]);
 
   useEffect(() => { fetchNotes(); }, [fetchNotes]);
-
-  // Close cat menu on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (showCatMenu && catMenuRef.current && !catMenuRef.current.contains(e.target as Node)) {
-        setShowCatMenu(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [showCatMenu]);
 
   // ── Create / Edit ──────────────────────────────────────────────────────────
   const handleSave = async (data: { title: string; body: string; category: CategoryValue }) => {
@@ -583,39 +486,36 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
-  const currentCatLabel = catFilter === "all" ? "All Categories" : catConfig(catFilter).label;
+  const noteProps = (note: PersonalNoteEntry) => ({
+    note,
+    onEdit: (n: PersonalNoteEntry) => { setEditing(n); setShowForm(true); },
+    onDelete: handleDelete, onPin: handlePin,
+    onView: (n: PersonalNoteEntry) => setViewing(n),
+  });
+  const pinnedNotes = filtered.filter(n => n.pinned);
+  const otherNotes = filtered.filter(n => !n.pinned);
 
   return (
     <div>
-      {/* ── Filters bar ── */}
-      <div className="flex items-center gap-2 mb-5 flex-wrap">
-        <div className="relative flex-1 min-w-[180px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search personal notes…"
-            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700/60 bg-white dark:bg-gray-800/80 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-400 transition-all"
-          />
-        </div>
-
-        <div className="relative" ref={catMenuRef}>
-          <button onClick={() => setShowCatMenu(v => !v)}
-            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700/60 bg-white dark:bg-gray-800/80 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all">
-            {currentCatLabel} <ChevronDown size={13} className={`transition-transform ${showCatMenu ? "rotate-180" : ""}`} />
+      {/* ── Search and categories ── */}
+      <input
+        value={search}
+        onChange={e => setSearch(e.target.value)}
+        placeholder="Search personal notes"
+        aria-label="Search personal notes"
+        className="w-full min-h-[42px] mb-2.5 rounded-xl px-3.5 text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500"
+      />
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto mb-3" role="group" aria-label="Category">
+        {[{ value: "all", label: "All" }, ...CATEGORIES].map(c => (
+          <button key={c.value} onClick={() => setCatFilter(c.value as CategoryValue | "all")} aria-pressed={catFilter === c.value}
+            className={`shrink-0 min-h-[34px] px-3 rounded-full border text-[12.5px] font-bold ${
+              catFilter === c.value
+                ? "bg-indigo-600 border-indigo-600 text-white"
+                : "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200"
+            }`}>
+            {c.label}
           </button>
-          {showCatMenu && (
-            <div className="absolute right-0 top-full mt-1 w-44 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl z-20 overflow-hidden">
-              {[{ value: "all", label: "All Categories" }, ...CATEGORIES.map(c => ({ value: c.value, label: c.label }))].map(opt => (
-                <button key={opt.value}
-                  onClick={() => { setCatFilter(opt.value as CategoryValue | "all"); setShowCatMenu(false); }}
-                  className={`w-full text-left px-3 py-2 text-sm transition-colors ${catFilter === opt.value ? "bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 font-semibold" : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}>
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        ))}
       </div>
 
       {/* ── Notes List ── */}
@@ -642,17 +542,27 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
           )}
         </div>
       ) : (
-        <div className="columns-1 md:columns-2 gap-4 space-y-4">
-          {filtered.map(note => (
-            <PersonalNoteCard
-              key={note.id}
-              note={note}
-              onEdit={n => { setEditing(n); setShowForm(true); }}
-              onDelete={handleDelete}
-              onPin={handlePin}
-              onView={n => setViewing(n)}
-            />
-          ))}
+        /* Pinned notes as large cards, the rest as a compact list */
+        <div>
+          {pinnedNotes.length > 0 && (
+            <>
+              <h3 className="text-[13px] font-extrabold text-gray-900 dark:text-white mb-2">Pinned</h3>
+              <div className={`grid grid-cols-1 gap-2.5 ${pinnedNotes.length > 1 ? "lg:grid-cols-2" : ""}`}>
+                {pinnedNotes.map(note => <PinnedNoteCard key={note.id} {...noteProps(note)} />)}
+              </div>
+            </>
+          )}
+          {otherNotes.length > 0 && (
+            <>
+              {pinnedNotes.length > 0 && <h3 className="text-[13px] font-extrabold text-gray-900 dark:text-white mt-4 mb-2">Latest</h3>}
+              <ul className="rounded-2xl overflow-hidden bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700">
+                {otherNotes.map(note => (
+                  <NoteRow key={note.id} {...noteProps(note)} open={openRow === note.id}
+                    onToggle={() => setOpenRow(openRow === note.id ? null : note.id)} />
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
 
@@ -678,41 +588,17 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
       )}
 
       {/* ── Delete Confirmation (portaled to body) ── */}
-      {deleteConfirm && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 overflow-hidden">
-            <div className="px-6 py-5">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
-                  <Trash2 size={18} className="text-red-500" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-gray-900 dark:text-white">Delete this note?</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">This action cannot be undone.</p>
-                </div>
-              </div>
-              <p className="text-xs text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-white/5 rounded-xl px-3 py-2 mt-2">
-                The note will be permanently removed from your private notes.
-              </p>
-            </div>
-            <div className="flex items-center justify-end gap-2 px-6 pb-5">
-              <button
-                onClick={() => setDeleteConfirm(null)}
-                className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmDelete}
-                className="px-4 py-2 text-sm font-semibold text-white bg-red-500 hover:bg-red-400 rounded-xl transition-all"
-              >
-                Yes, Delete
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {deleteConfirm && (() => {
+        const n = notes.find(x => x.id === deleteConfirm);
+        return (
+          <NoteDeleteConfirm
+            title={n?.title}
+            detail={n ? [catConfig(n.category).label, relTime(n.createdAt)].join(" · ") : undefined}
+            onCancel={() => setDeleteConfirm(null)}
+            onConfirm={confirmDelete}
+          />
+        );
+      })()}
     </div>
   );
 }

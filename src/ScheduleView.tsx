@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { SHOW_MINISTRY_HUB } from "./features";
 import { toSafeTitle } from "./utils/textFormatting";
 import { getAuth } from "firebase/auth";
 import { db } from "./firebase";
@@ -25,6 +26,32 @@ function eventEmoji(name: string): string {
   return "📅";
 }
 
+/** Calendar colour for an event, by its type */
+function eventColor(name: string): { dot: string; edge: string } {
+  const n = name.toLowerCase();
+  if (n.includes("sunday"))      return { dot: "bg-violet-600",  edge: "border-l-violet-600!" };
+  if (n.includes("midweek"))     return { dot: "bg-amber-700",   edge: "border-l-amber-700!" };
+  if (n.includes("evening") || n.includes("worship")) return { dot: "bg-orange-600", edge: "border-l-orange-600!" };
+  if (n.includes("maintenance")) return { dot: "bg-red-700",     edge: "border-l-red-700!" };
+  if (n.includes("prayer"))      return { dot: "bg-emerald-700", edge: "border-l-emerald-700!" };
+  if (n.includes("youth"))       return { dot: "bg-sky-600",     edge: "border-l-sky-600!" };
+  return { dot: "bg-indigo-600", edge: "border-l-indigo-600!" };
+}
+const scheduleName = (s: Schedule): string =>
+  (s as any).eventName || (s.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
+
+const DETAIL_BTN = "flex items-center justify-center min-w-[40px] h-10 rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700";
+const DETAIL_CARD = "rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/30";
+const FORM_ADD = "w-full min-h-[44px] mb-2 rounded-2xl border border-dashed border-gray-300 dark:border-gray-600 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400";
+// Bottom sheet on phones, centred popup on larger screens
+const POPUP_WRAP = "fixed inset-0 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4";
+const POPUP_BOX = "w-full sm:max-w-[460px] max-h-[92dvh] sm:max-h-[min(90dvh,720px)] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl";
+const isPastDay = (date: string) => date < new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+const DAY_BOX = "w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-left transition-colors";
+const LIST_CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60";
+const TOOL_BTN = "flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-sm font-bold whitespace-nowrap transition-colors";
+const TOOL_IDLE = "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700";
+
 // ── WishAvatar — shows photo with graceful fallback to initial on load error ──
 function WishAvatar({ photo, name, isMe }: { photo: string; name: string; isMe?: boolean }) {
   const [failed, setFailed] = React.useState(false);
@@ -36,12 +63,12 @@ function WishAvatar({ photo, name, isMe }: { photo: string; name: string; isMe?:
         src={photo}
         alt={name}
         onError={() => setFailed(true)}
-        className={`w-7 h-7 rounded-full object-cover shrink-0 mt-0.5 ring-2 ${ringCls}`}
+        className={`w-9 h-9 rounded-full object-cover shrink-0 ring-2 ${ringCls}`}
       />
     );
   }
   return (
-    <div className={`w-7 h-7 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-pink-600 text-[10px] font-bold shrink-0 mt-0.5 ring-2 ${ringCls}`}>
+    <div className={`w-9 h-9 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-pink-600 text-sm font-bold shrink-0 ring-2 ${ringCls}`}>
       {initial}
     </div>
   );
@@ -118,6 +145,9 @@ const [isSavingSchedule, setIsSavingSchedule] = useState(false);
 const [isNotifying, setIsNotifying] = useState(false);
 const [isAcking, setIsAcking] = useState(false);
 const [showEmailPreview, setShowEmailPreview] = useState(false);
+const [formStep, setFormStep] = useState(0);
+const [formPick, setFormPick] = useState("");
+const [detailTab, setDetailTab] = useState<"team" | "songs" | "notes">("team");
 const [showPreviewBeforeSave, setShowPreviewBeforeSave] = useState(false);
 const [previewTab, setPreviewTab] = useState<"summary" | "email">("summary");
 const [scheduleView, setScheduleView] = useState<"month" | "list">("month");
@@ -128,6 +158,8 @@ const [scheduleView, setScheduleView] = useState<"month" | "list">("month");
     title: string; dueDate: string; startDate: string | null; completed: boolean;
   };
   const [myPlannerCards, setMyPlannerCards] = useState<MyPlannerCard[]>([]);
+// The last date tapped; the list beside the calendar starts from it
+const [pickedDate, setPickedDate] = useState<string | null>(null);
 const [calendarMonth, setCalendarMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
 // Edit form fields
 const [editSchedServiceType, setEditSchedServiceType] = useState<"sunday" | "midweek">("sunday");
@@ -401,6 +433,8 @@ showToast("error", "This date has passed. Events cannot be added.");
   setSelectedScheduleDate(dateStr);
   setSelectedEventId(null);
   setSchedPanelMode("edit");
+  setFormStep(0);
+  setFormPick("");
   const dow = new Date(dateStr + "T00:00:00").getDay();
   const autoName = isLeader
     ? (dow === 0 ? "Sunday Service" : "Midweek Service")
@@ -427,6 +461,7 @@ const openEventById = (eventId: string, dateStr: string) => {
   setSelectedScheduleDate(dateStr);
   setSelectedEventId(eventId);
   setSchedPanelMode("view");
+  setDetailTab("team");
   onEventPanelOpen?.();
   setEditSchedEventName((ev as any).eventName || (ev.serviceType === "sunday" ? "Sunday Service" : "Midweek Service"));
   setEditSchedServiceType((ev.serviceType as any) || "sunday");
@@ -453,6 +488,7 @@ const openScheduleEditor = (dateStr: string) => {
   const hasBirthdays = (birthdayMap[mmdd] ?? []).length > 0;
   const hasTasks = myPlannerCards.some(c => c.dueDate === dateStr || c.startDate === dateStr);
   setSelectedScheduleDate(dateStr);
+  setPickedDate(dateStr);
   if (eventsOnDate.length === 0) {
     if (isPastDate && !hasBirthdays && !hasTasks) {
       // Past date with no events, no birthdays, no tasks — nothing to show
@@ -463,11 +499,8 @@ const openScheduleEditor = (dateStr: string) => {
     setSchedPanelMode("view");
     setSelectedEventId(null);
     if (hasBirthdays || hasTasks) onEventPanelOpen?.();
-  } else if (eventsOnDate.length === 1) {
-    openEventById(eventsOnDate[0].id, dateStr);
-    // onEventPanelOpen called inside openEventById
   } else {
-    // Day view — show list
+    // Day panel, even for one event; tapping an event there opens its details
     setSelectedEventId(null);
     setSchedPanelMode("view");
     onEventPanelOpen?.();
@@ -483,6 +516,7 @@ const closeScheduleEditor = () => {
 
 const handleSaveSchedule = async () => {
   if (!selectedScheduleDate || isSavingSchedule) return;
+if (isPastDay(editingExisting?.date ?? selectedScheduleDate)) { showToast("error", "This date has passed. It can no longer be changed."); return; }
 if (!editSchedEventName.trim()) { showToast("error", "Event name is required."); return; }
   const isServiceEvent = ["sunday service", "midweek service"].includes(editSchedEventName.toLowerCase());
   const isMidweekSvc = editSchedEventName.toLowerCase() === "midweek service";
@@ -575,6 +609,7 @@ showToast("error", err.message || "Could not save event.");
 
 const handleDeleteSchedule = () => {
   if (!editingExisting) return;
+  if (isPastDay(editingExisting.date)) { showToast("error", "This date has passed. It can no longer be changed."); return; }
   const targetEvent = editingExisting; // capture before state changes
   showConfirm({
     title: "Remove Event",
@@ -686,7 +721,7 @@ showToast("error", "Could not save acknowledgment. Try again.");
   // We also pass userEmail as a secondary key in case some cards were stored with email.
   useEffect(() => {
     const email = user?.email?.trim().toLowerCase();
-    if (!email) return;
+    if (!SHOW_MINISTRY_HUB || !email) return;
     // myMemberProfile.name is the display name stored in cards' members[] array
     const memberName = myMemberProfile?.name?.trim() ?? "";
     const params = new URLSearchParams();
@@ -748,60 +783,38 @@ showToast("error", "Could not save acknowledgment. Try again.");
         />
       )}
       {/* ── Toolbar ─────────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
+      <div className="flex items-center gap-2.5 mb-4 flex-wrap">
 
-        {/* LEFT — Month title + nav arrows + TODAY */}
-        <div className="flex items-center gap-2 min-w-0">
-          <h2 className="font-black text-gray-900 dark:text-white text-lg sm:text-2xl tracking-tight uppercase">
-            {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
-          </h2>
-          <div className="flex items-center gap-0.5">
-            <button
-              onClick={() => setCalendarMonth(new Date(year, month - 1, 1))}
-              className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-all text-gray-400 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
-            ><ChevronLeft size={15} /></button>
-            <button
-              onClick={() => setCalendarMonth(new Date(year, month + 1, 1))}
-              className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-all text-gray-400 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white"
-            ><ChevronRight size={15} /></button>
-          </div>
-
+        {/* Month title + arrows */}
+        <h2 className="font-extrabold text-gray-900 dark:text-white text-xl sm:text-2xl tracking-tight">
+          {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
+        </h2>
+        <div className="flex items-center gap-1.5">
+          <button onClick={() => setCalendarMonth(new Date(year, month - 1, 1))} aria-label="Previous month" className={`${TOOL_BTN} ${TOOL_IDLE} min-w-[44px]`}><ChevronLeft size={18} /></button>
+          <button onClick={() => setCalendarMonth(new Date(year, month + 1, 1))} aria-label="Next month" className={`${TOOL_BTN} ${TOOL_IDLE} min-w-[44px]`}><ChevronRight size={18} /></button>
         </div>
 
-        {/* CENTER — View tabs */}
-        <div className="flex items-center bg-gray-100 dark:bg-white/5 rounded-xl p-1 gap-0.5 border border-gray-200 dark:border-white/10">
-          <button onClick={() => setScheduleView("month")} className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide transition-all ${
-            scheduleView === "month"
-              ? "bg-white dark:bg-violet-600 text-indigo-600 dark:text-white shadow-sm"
-              : "text-gray-400 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          }`}>
-            <Calendar size={13} />
-            <span>MONTH</span>
-          </button>
-          <button onClick={() => setScheduleView("list")} className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold tracking-wide transition-all ${
-            scheduleView === "list"
-              ? "bg-white dark:bg-violet-600 text-indigo-600 dark:text-white shadow-sm"
-              : "text-gray-400 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          }`}>
-            <List size={13} />
-            <span>LIST</span>
-          </button>
+        {/* View tabs */}
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+          {([["month", "Month"], ["list", "List"]] as const).map(([key, label]) => (
+            <button key={key} onClick={() => setScheduleView(key)} aria-pressed={scheduleView === key}
+              className={`min-h-[36px] px-4 rounded-lg text-sm font-bold ${scheduleView === key ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>
+              {label}
+            </button>
+          ))}
         </div>
 
-        {/* RIGHT — Ministry Schedule (left) + [Add Event & Settings] (right) */}
-        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
-          {/* View Ministry Schedule Button */}
+        {/* Ministry Schedule, Add Event, Settings */}
+        <div className="w-full sm:w-auto sm:ml-auto flex items-center gap-2">
           <button
             onClick={() => setShowWorshipLeadersModal(true)}
             title="View & Manage Ministry Schedule (Worship Leaders, Preachers, Youth Facilitators)"
-            className="flex items-center justify-center gap-1.5 h-9 px-3 sm:px-3.5 bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 rounded-xl border border-violet-200 dark:border-violet-800/50 text-xs font-extrabold transition-all shadow-sm active:scale-95 shrink-0"
+            className={`${TOOL_BTN} ${TOOL_IDLE} flex-1 sm:flex-none`}
           >
-            <Users size={14} className="text-violet-600 dark:text-violet-400 shrink-0" />
-            <span className="whitespace-nowrap">Ministry Schedule</span>
+            Ministry Schedule
           </button>
 
-          {/* Right Action Group: Add Event + Settings ⚙ */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Add Event button */}
             {(() => {
               const isListView = scheduleView === "list";
@@ -821,22 +834,14 @@ showToast("error", "Could not save acknowledgment. Try again.");
                      : isListView
                        ? "Switch to Month view to add events"
                        : "Select a date on the calendar first";
-              if (canAdd) {
-                return (
-                  <button
-                    onClick={() => { setSelectedEventId(null); setSchedPanelMode("edit"); openBlankEventForm(selectedScheduleDate!); }}
-                    className="flex items-center justify-center gap-1.5 h-9 px-3 sm:px-4 bg-gradient-to-r from-violet-600 to-indigo-600 text-white rounded-xl hover:from-violet-500 hover:to-indigo-500 active:scale-[0.97] text-xs font-bold transition-all shadow-lg shadow-violet-500/30 shrink-0"
-                  >
-                    <Plus size={14} />
-                    <span className="whitespace-nowrap">{label}</span>
-                  </button>
-                );
-              }
               return (
-                <button disabled title={disabledTitle}
-                  className="flex items-center justify-center gap-1.5 h-9 px-3 sm:px-4 rounded-xl text-xs font-bold bg-gray-100 dark:bg-white/5 text-gray-300 dark:text-gray-600 cursor-not-allowed select-none border border-gray-200 dark:border-white/10 shrink-0">
-                  <Plus size={14} />
-                  <span className="whitespace-nowrap">{label}</span>
+                <button
+                  disabled={!canAdd}
+                  title={canAdd ? undefined : disabledTitle}
+                  onClick={() => { setSelectedEventId(null); setSchedPanelMode("edit"); openBlankEventForm(selectedScheduleDate!); }}
+                  className={`${TOOL_BTN} ${canAdd ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed"}`}
+                >
+                  <Plus size={16} /> {label}
                 </button>
               );
             })()}
@@ -846,9 +851,10 @@ showToast("error", "Could not save acknowledgment. Try again.");
               <button
                 onClick={() => setShowTemplateSettings(true)}
                 title="Scheduling Settings — Team Templates"
-                className="w-9 h-9 flex items-center justify-center rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all shadow-sm shrink-0"
+                aria-label="Team Templates settings"
+                className={`${TOOL_BTN} ${TOOL_IDLE} min-w-[44px]`}
               >
-                <Settings size={16} />
+                <Settings size={17} />
               </button>
             )}
           </div>
@@ -858,138 +864,72 @@ showToast("error", "Could not save acknowledgment. Try again.");
 
       <div className="flex gap-4 relative">
         <div className="flex-1 min-w-0">
-          {scheduleView === "month" ? (
-            <div className="bg-white dark:bg-gray-900/90 rounded-2xl border border-gray-200 dark:border-white/8 overflow-hidden shadow-xl dark:shadow-black/40">
-              {/* Day-of-week header */}
-              <div className="grid grid-cols-7 bg-gray-50 dark:bg-black/30 border-b border-gray-100 dark:border-white/8">
-                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-                  <div key={d} className="py-3 text-center text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">{d}</div>
-                ))}
-              </div>
-              <div className="grid grid-cols-7">
-                {Array.from({ length: firstDow }).map((_, i) => (
-                  <div key={`e${i}`} className="min-h-[80px] lg:min-h-[108px] border-b border-r border-gray-100 dark:border-white/5 bg-gray-50/30 dark:bg-black/15" />
-                ))}
-                {Array.from({ length: daysInMonth }).map((_, i) => {
-                  const day = i + 1;
-                  const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                  const schedEvents = dateEventsMap[dateStr] ?? [];
-                  const isToday = dateStr === todayStr;
-                  const isSelected = dateStr === selectedScheduleDate;
-                  const isCellPast = dateStr < todayStr;
-                  const cellHasEvents = schedEvents.length > 0;
-                  const cellHasTasks = myPlannerCards.some(c => c.dueDate === dateStr || c.startDate === dateStr);
-                  const cellHasBdays = (birthdayMap[dateStr.slice(5)] ?? []).length > 0;
-                  const isDeadCell = isCellPast && !cellHasEvents && !cellHasTasks && !cellHasBdays;
-                  return (
-                    <button
-                      key={dateStr}
-                      onClick={() => openScheduleEditor(dateStr)}
-                      title={isDeadCell ? "Past date — no events or tasks" : undefined}
-                      className={[
-                        "group relative min-h-[80px] lg:min-h-[108px] border-b border-r border-gray-100 dark:border-white/5 p-1.5 text-left transition-all duration-150",
-                        isDeadCell ? "opacity-30 bg-gray-50/50 dark:bg-black/20" : "hover:bg-violet-50/40 dark:hover:bg-violet-900/10",
-                        isSelected ? "bg-violet-50/80 dark:bg-violet-900/20 ring-1 ring-inset ring-violet-300 dark:ring-violet-600/40" : "",
-                        !isDeadCell && isCellPast ? "bg-gray-50/30 dark:bg-black/10" : "",
-                      ].join(" ")}
-                    >
-                      {/* Day number */}
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold transition-all ${
-                          isToday
-                            ? "bg-indigo-600 text-white shadow-sm"
-                            : isSelected
-                              ? "bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300"
-                              : isCellPast
-                                ? "text-gray-300 dark:text-gray-600"
-                                : "text-gray-700 dark:text-gray-300"
+          {scheduleView === "month" ? ((() => {
+            const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+            return (
+            <div>
+              <div className="min-w-0">
+                {/* Day-of-week header */}
+                <div className="grid grid-cols-7">
+                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
+                    <div key={d} className="py-2 text-center text-xs font-bold text-gray-500 dark:text-gray-400">
+                      <span className="sm:hidden">{d[0]}</span><span className="hidden sm:inline">{d}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {Array.from({ length: firstDow }).map((_, i) => <div key={`e${i}`} />)}
+                  {Array.from({ length: daysInMonth }).map((_, i) => {
+                    const day = i + 1;
+                    const dateStr = `${monthKey}-${String(day).padStart(2, "0")}`;
+                    const schedEvents = dateEventsMap[dateStr] ?? [];
+                    const tasks = myPlannerCards.filter(c => c.dueDate === dateStr || c.startDate === dateStr);
+                    const bdays = birthdayMap[dateStr.slice(5)] ?? [];
+                    const isToday = dateStr === todayStr;
+                    const isSelected = dateStr === pickedDate;
+                    const isCellPast = dateStr < todayStr;
+                    const isDeadCell = isCellPast && !schedEvents.length && !tasks.length && !bdays.length;
+                    const summary = [
+                      ...schedEvents.map(scheduleName),
+                      ...bdays.map(m => `${m.name}'s birthday`),
+                      ...(tasks.length ? [`${tasks.filter(c => c.completed).length} of ${tasks.length} tasks done`] : []),
+                    ].join(", ");
+                    return (
+                      <button
+                        key={dateStr}
+                        data-day={dateStr}
+                        onClick={() => openScheduleEditor(dateStr)}
+                        aria-label={summary ? `${day}: ${summary}` : String(day)}
+                        title={isDeadCell ? "Past date — no events or tasks" : summary || undefined}
+                        className={`group relative flex flex-col items-center justify-start gap-1.5 min-h-[54px] sm:min-h-[68px] pt-1.5 rounded-xl transition-colors hover:bg-gray-100 dark:hover:bg-gray-800 ${
+                          isSelected ? "bg-gray-100 dark:bg-gray-800 ring-2 ring-inset ring-indigo-500" : ""
+                        } ${isDeadCell ? "opacity-40" : ""}`}
+                      >
+                        <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold ${
+                          isToday ? "bg-indigo-600 text-white" : isCellPast ? "text-gray-400 dark:text-gray-500" : "text-gray-800 dark:text-gray-200"
                         }`}>{day}</span>
+                        <span className="flex flex-wrap items-center justify-center gap-[3px] px-0.5">
+                          {schedEvents.map((ev, ei) => <i key={ei} data-dot className={`w-[7px] h-[7px] rounded-full ${eventColor(scheduleName(ev)).dot}`} />)}
+                          {bdays.length > 0 && <i data-dot className="w-[7px] h-[7px] rounded-full bg-pink-500" />}
+                          {tasks.length > 0 && <i data-dot className={`w-[7px] h-[7px] rounded-full ${tasks.every(c => c.completed) ? "bg-emerald-400" : "bg-amber-400"}`} />}
+                        </span>
                         {(canWriteSchedule || isLeader) && !isCellPast && (
                           <span
                             onClick={e => { e.stopPropagation(); openBlankEventForm(dateStr); }}
-                            className="hidden sm:flex w-5 h-5 items-center justify-center rounded-full bg-indigo-600 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer hover:bg-indigo-700 shrink-0"
+                            className="hidden sm:flex absolute top-1 right-1 w-5 h-5 items-center justify-center rounded-full bg-indigo-600 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Add event on this day"
                           >+</span>
                         )}
-                      </div>
-                      {/* Event pills — colored by event type */}
-                      {schedEvents.length > 0 && (() => {
-                        const getPillCls = (name: string) => {
-                          const n = name.toLowerCase();
-                          if (n.includes("sunday"))      return "bg-violet-600 dark:bg-violet-600/90 text-white";
-                          if (n.includes("midweek"))     return "bg-amber-700 dark:bg-amber-700/90 text-white";
-                          if (n.includes("evening") || (n.includes("worship") && !n.includes("sunday"))) return "bg-orange-600 dark:bg-orange-600/90 text-white";
-                          if (n.includes("maintenance")) return "bg-red-700 dark:bg-red-700/90 text-white";
-                          if (n.includes("prayer"))      return "bg-emerald-700 dark:bg-emerald-700/90 text-white";
-                          if (n.includes("youth"))       return "bg-sky-600 dark:bg-sky-600/90 text-white";
-                          return "bg-indigo-600 dark:bg-indigo-600/90 text-white";
-                        };
-                        if (schedEvents.length >= 3) {
-                          return (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-fuchsia-600 text-white">
-                              &#9679; {schedEvents.length} events
-                            </span>
-                          );
-                        }
-                        return (
-                          <div className="flex flex-col gap-0.5">
-                            {schedEvents.map((ev, ei) => {
-                              const nm = (ev as any).eventName || (ev.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
-                              return (
-                                <span key={ei} className={`truncate text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md leading-tight ${getPillCls(nm)}`}>
-                                  {nm}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        );
-                      })()}
-                      {/* Ministry Hub task pill */}
-                      {(() => {
-                        const tasksOnDay = myPlannerCards.filter(c => c.dueDate === dateStr || c.startDate === dateStr);
-                        if (!tasksOnDay.length) return null;
-                        const allDone = tasksOnDay.every(c => c.completed);
-                        const doneCt = tasksOnDay.filter(c => c.completed).length;
-                        return (
-                          <div className={`inline-flex items-center gap-0.5 mt-0.5 px-1.5 py-0.5 rounded-full ${
-                            allDone ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400"
-                                    : "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400"
-                          }`}>
-                            <SquareKanban size={8} />
-                            <span className="text-[9px] font-bold">{doneCt}/{tasksOnDay.length}</span>
-                          </div>
-                        );
-                      })()}
-                      {/* Birthday avatars */}
-                      {(() => {
-                        const mmdd = dateStr.slice(5);
-                        const bdays = birthdayMap[mmdd] ?? [];
-                        if (!bdays.length) return null;
-                        const shown = bdays.slice(0, 2);
-                        const extra = bdays.length - shown.length;
-                        const bdc = ["bg-pink-500","bg-rose-500","bg-fuchsia-500","bg-violet-500"];
-                        return (
-                          <div className="flex items-center gap-0.5 mt-0.5">
-                            {shown.map((bm, mi) => (
-                              <div key={bm.id} title={`🎂 ${bm.name}'s Birthday`} className="relative shrink-0">
-                                {bm.photo
-                                  ? <img src={bm.photo} alt={bm.name} className="w-4 h-4 rounded-full object-cover ring-1 ring-pink-300 dark:ring-pink-700" />
-                                  : <div className={`w-4 h-4 rounded-full ${bdc[mi % bdc.length]} flex items-center justify-center text-white text-[7px] font-bold`}>{bm.name[0].toUpperCase()}</div>
-                                }
-                                <span className="absolute -bottom-0.5 -right-0.5 text-[6px] leading-none">🎂</span>
-                              </div>
-                            ))}
-                            {extra > 0 && <span className="text-[8px] font-bold text-pink-500">+{extra}</span>}
-                          </div>
-                        );
-                      })()}
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
+            );
+          })()
           ) : (
-            /* LIST VIEW */
+            /* LIST VIEW: a timeline grouped by week */
             (() => {
               // Merge schedule events + birthday celebrants into one date-sorted list
               type ListItem =
@@ -1013,85 +953,17 @@ showToast("error", "Could not save acknowledgment. Try again.");
 
               if (items.length === 0) {
                 return (
-                  <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 text-center py-16">
-                    <Calendar size={36} className="mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                    <p className="font-semibold text-gray-500 dark:text-gray-400">No events or birthdays this month</p>
-                    <p className="text-sm mt-1 text-gray-400 dark:text-gray-500">Switch to Month view and click a date to add one.</p>
+                  <div className="rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 text-center px-4 py-14">
+                    <p className="font-bold text-gray-700 dark:text-gray-200">No events or birthdays this month</p>
+                    <p className="text-sm mt-1 text-gray-500 dark:text-gray-400">Switch to Month view and tap a date to add one.</p>
                   </div>
                 );
               }
 
-              return (
-                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-                  <div className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                    {items.map((item) => {
-                      const d = new Date(item.date + "T00:00:00");
-                      const isPast = item.date < todayStr;
-
-                      if (item.kind === "bday") {
-                        return (
-                          <div key={`bday-${item.date}`} className="relative flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-800 border-l-4 border-pink-400 dark:border-pink-600">
-                            <div className={`shrink-0 rounded-xl px-2.5 py-1.5 text-center min-w-[48px] ${
-                              isPast ? "bg-gray-100 dark:bg-gray-700/60" : "bg-pink-50 dark:bg-pink-900/20"
-                            }`}>
-                              <div className={`text-[9px] font-bold uppercase tracking-wide ${isPast ? "text-gray-400" : "text-pink-500"}`}>{d.toLocaleDateString("en", { month: "short" })}</div>
-                              <div className={`text-lg font-extrabold leading-tight ${isPast ? "text-gray-400 dark:text-gray-500" : "text-pink-700 dark:text-pink-300"}`}>{d.getDate()}</div>
-                              <div className={`text-[9px] font-medium ${isPast ? "text-gray-400" : "text-pink-400"}`}>{d.toLocaleDateString("en", { weekday: "short" })}</div>
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-semibold text-pink-600 dark:text-pink-400 text-xs mb-1.5">🎂 Birthday</p>
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                {item.members.map(bm => (
-                                  <div key={bm.id} className="flex items-center gap-1 bg-pink-50 dark:bg-pink-900/20 border border-pink-100 dark:border-pink-800/30 rounded-full pl-0.5 pr-2 py-0.5">
-                                    {bm.photo
-                                      ? <img src={bm.photo} alt={bm.name} className="w-4 h-4 rounded-full object-cover" />
-                                      : <div className="w-4 h-4 rounded-full bg-pink-500 flex items-center justify-center text-white text-[8px] font-bold">{bm.name[0]}</div>
-                                    }
-                                    <span className="text-[11px] font-medium text-pink-700 dark:text-pink-300">{bm.name.split(" ")[0]}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      // ── Schedule event row
-                      const s = item.data;
-                      const evName = (s as any).eventName || (s.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
-                      const isSundaySvc = evName.toLowerCase() === "sunday service";
-                      const isMidweekSvc = evName.toLowerCase() === "midweek service";
-                      const accentBorder = isSundaySvc ? "border-indigo-500" : isMidweekSvc ? "border-violet-500" : selectedEventId === s.id ? "border-indigo-400" : "border-transparent";
-                      const dateBadgeBg = isPast ? "bg-gray-100 dark:bg-gray-700/40" : isSundaySvc ? "bg-indigo-50 dark:bg-indigo-900/20" : isMidweekSvc ? "bg-violet-50 dark:bg-violet-900/20" : "bg-gray-50 dark:bg-gray-700/30";
-                      const dateNumClr = isPast ? "text-gray-400 dark:text-gray-500" : isSundaySvc ? "text-indigo-700 dark:text-indigo-300" : isMidweekSvc ? "text-violet-700 dark:text-violet-300" : "text-gray-700 dark:text-gray-200";
-                      const dateLblClr = isPast ? "text-gray-400" : isSundaySvc ? "text-indigo-400" : isMidweekSvc ? "text-violet-400" : "text-gray-400";
-                      const wlClr = isMidweekSvc ? "text-violet-500 dark:text-violet-400" : "text-indigo-500 dark:text-indigo-400";
-                      return (
-                        <div
-                          key={s.id}
-                          className={`relative flex items-center gap-3 px-4 py-3 cursor-pointer group transition-all duration-150 border-l-4 ${
-                            selectedEventId === s.id
-                              ? `bg-indigo-50/80 dark:bg-indigo-900/20 ${accentBorder}`
-                              : `bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/30 ${accentBorder}`
-                          }`}
-                          onClick={() => openEventById(s.id, s.date)}
-                        >
-                          <div className={`shrink-0 rounded-xl px-2.5 py-1.5 text-center min-w-[48px] ${dateBadgeBg}`}>
-                            <div className={`text-[9px] font-bold uppercase tracking-wide ${dateLblClr}`}>{d.toLocaleDateString("en", { month: "short" })}</div>
-                            <div className={`text-lg font-extrabold leading-tight ${dateNumClr}`}>{d.getDate()}</div>
-                            <div className={`text-[9px] font-medium ${dateLblClr}`}>{d.toLocaleDateString("en", { weekday: "short" })}</div>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-gray-900 dark:text-white text-sm leading-snug">{eventEmoji(evName)} {evName}</p>
-                            {s.worshipLeader && <p className={`text-xs font-semibold mt-0.5 ${wlClr}`}>{s.worshipLeader.name}</p>}
-                            {s.notes && <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate mt-0.5">{s.notes}</p>}
-                          </div>
-                          <button
-                            type="button"
-                            title="Copy event details"
-                            onClick={e => {
-                              e.stopPropagation();
-                              const dateLabel = d.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+              const copyEvent = (s: typeof monthSchedules[0]) => {
+                const d = new Date(s.date + "T00:00:00");
+                const evName = scheduleName(s);
+              const dateLabel = d.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
                               const isServiceEvt = ["sunday service", "midweek service"].includes(evName.toLowerCase());
                               const lines: string[] = [evName, dateLabel];
                               if (isServiceEvt) {
@@ -1112,15 +984,69 @@ showToast("error", "Could not save acknowledgment. Try again.");
                               }
                               if (s.notes) { lines.push(""); lines.push("*Notes:"); lines.push(s.notes); }
 navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", "Copied!"));
-                            }}
-                            className="absolute top-3 right-3 p-1.5 text-gray-400 dark:text-gray-500 hover:text-indigo-500 dark:hover:text-indigo-400 opacity-40 sm:opacity-0 sm:group-hover:opacity-100 transition-all rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/20"
-                          >
-                            <Copy size={14} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
+              };
+
+              // Weeks run Sunday to Saturday
+              const weeks = new Map<string, ListItem[]>();
+              items.forEach(item => {
+                const d = new Date(item.date + "T00:00:00");
+                d.setDate(d.getDate() - d.getDay());
+                const key = d.toLocaleDateString("en", { month: "long", day: "numeric" });
+                weeks.set(key, [...(weeks.get(key) ?? []), item]);
+              });
+
+              return (
+                <div className="max-w-3xl mx-auto">
+                  {[...weeks].map(([weekStart, weekItems]) => (
+                    <section key={weekStart} data-week className="mt-5 first:mt-0">
+                      <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-1.5">Week of {weekStart}</h3>
+                      <div className="ml-[7px] pl-5 border-l-2 border-gray-200 dark:border-gray-700 space-y-2">
+                        {weekItems.map(item => {
+                          const d = new Date(item.date + "T00:00:00");
+                          const isPast = item.date < todayStr;
+                          const when = `${d.toLocaleDateString("en", { weekday: "short" })} ${d.getDate()}`;
+                          const name = item.kind === "event" ? scheduleName(item.data) : "";
+                          const dot = item.kind === "event" ? eventColor(name).dot : "bg-pink-500";
+                          return (
+                            <div key={item.kind === "event" ? item.data.id : `bday-${item.date}`}
+                              className={`relative ${isPast ? "opacity-80" : ""}`}>
+                              <span className={`absolute -left-[27px] top-[18px] w-3 h-3 rounded-full ${dot}`} />
+                              {item.kind === "bday" ? (
+                                <div data-bday className={`${LIST_CARD} px-4 py-3`}>
+                                  <p className="text-xs text-gray-500 dark:text-gray-400">{when}</p>
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-gray-900 dark:text-white">
+                                    <span>🎂</span>
+                                    {item.members.map(bm => (
+                                      <span key={bm.id} className="inline-flex items-center gap-1.5">
+                                        {bm.photo && <img src={bm.photo} alt="" className="w-5 h-5 rounded-full object-cover" />}
+                                        {bm.name}
+                                      </span>
+                                    ))}
+                                    <span className="font-medium text-gray-500 dark:text-gray-400">birthday</span>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <button type="button" data-event onClick={() => openEventById(item.data.id, item.date)}
+                                    className={`${LIST_CARD} block w-full text-left pl-4 pr-16 py-3 transition-colors hover:border-indigo-400 dark:hover:border-indigo-500 ${selectedEventId === item.data.id ? "ring-2 ring-indigo-500" : ""}`}>
+                                    <span className="block text-xs text-gray-500 dark:text-gray-400">{when}</span>
+                                    <span className="block text-sm font-bold text-gray-900 dark:text-white">{name}</span>
+                                    {item.data.worshipLeader && <span className="block text-xs text-gray-500 dark:text-gray-400">Led by {item.data.worshipLeader.name}</span>}
+                                    {item.data.notes && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{item.data.notes}</span>}
+                                  </button>
+                                  <button type="button" title="Copy event details" aria-label="Copy event details"
+                                    onClick={() => copyEvent(item.data)}
+                                    className="absolute top-1/2 -translate-y-1/2 right-3 w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+                                    <Copy size={15} />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
                 </div>
               );
             })()
@@ -1137,140 +1063,97 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
           const showDayView = (selectedDateEvents.length >= 1 || (birthdayMap[selectedScheduleDate.slice(5)] ?? []).length > 0 || tasksOnThisDay.length > 0) && !selectedEventId && schedPanelMode !== "edit";
           const bdaysOnDate = birthdayMap[selectedScheduleDate.slice(5)] ?? [];
           if (showDayView) {
-            const dateLabel = new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+            const picked = new Date(selectedScheduleDate + "T00:00:00");
+            const doneCount = tasksOnThisDay.filter(c => c.completed).length;
+            const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+            const counts = [
+              selectedDateEvents.length ? plural(selectedDateEvents.length, "event") : "",
+              bdaysOnDate.length ? plural(bdaysOnDate.length, "birthday") : "",
+              tasksOnThisDay.length ? `${doneCount} of ${plural(tasksOnThisDay.length, "task")} done` : "",
+            ].filter(Boolean);
             return (
-              <div className="fixed top-1/2 -translate-y-1/2 left-4 right-4 z-50 md:static md:translate-y-0 md:z-auto md:w-80 md:shrink-0 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden max-h-[85dvh] md:max-h-[calc(100vh-200px)] md:self-start md:sticky md:top-0 flex flex-col">
-                {/* Day panel gradient header */}
-                <div className="shrink-0 bg-gradient-to-br from-indigo-600 via-purple-500 to-rose-400 px-5 py-4">
-                  <div className="flex items-end justify-between">
-                    <div>
-                      <h3 className="font-extrabold tracking-tight text-white text-base drop-shadow-sm">{dateLabel.split(",")[0]}</h3>
-                      <p className="text-xs text-white/70 font-medium mt-0.5">{dateLabel}</p>
-                    </div>
-                    <button onClick={closeScheduleEditor} className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-all"><X size={16} /></button>
+              // Bottom sheet on phones, side panel on larger screens
+              <div role="dialog" aria-label={picked.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
+                className="fixed bottom-0 left-0 right-0 z-50 max-h-[86dvh] rounded-t-3xl md:static md:z-auto md:w-80 md:shrink-0 md:rounded-2xl md:max-h-[calc(100dvh-140px)] md:self-start bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col">
+                <div className="md:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
+                <div className="shrink-0 flex items-start gap-3 px-4 pt-2 md:pt-4">
+                  <span className="min-w-[68px] h-[68px] rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-[40px] leading-none font-extrabold">{picked.getDate()}</span>
+                  <div className="flex-1 min-w-0 pt-1">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">{picked.toLocaleDateString("en", { weekday: "long" })}</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{picked.toLocaleDateString("en", { month: "long", year: "numeric" })}</p>
                   </div>
+                  <button onClick={closeScheduleEditor} aria-label="Close" className={`shrink-0 w-11 h-11 ${TOOL_BTN} ${TOOL_IDLE} !px-0`}><X size={18} /></button>
                 </div>
-                <div className="flex-1 overflow-y-auto p-5">
-                <div className="space-y-2 mb-4">
+                <div className="shrink-0 flex flex-wrap gap-1.5 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                  {counts.map(c => <span key={c} className="text-xs font-bold px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700/70 text-gray-700 dark:text-gray-200">{c}</span>)}
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2">
                   {selectedDateEvents.map(ev => {
-                    const evName = (ev as any).eventName || (ev.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
+                    const evName = scheduleName(ev);
                     return (
                       <button key={ev.id} onClick={() => openEventById(ev.id, selectedScheduleDate!)}
-                        className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 border border-gray-100 dark:border-gray-700/60 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all text-left group">
-                        <span className="text-xl">{eventEmoji(evName)}</span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-gray-900 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{evName}</p>
-                          {ev.worshipLeader && <p className="text-xs text-indigo-500 dark:text-indigo-400 font-semibold truncate mt-0.5">{ev.worshipLeader.name}</p>}
-                        </div>
+                        className={`${DAY_BOX} border-gray-200 dark:border-gray-700 border-l-4 hover:bg-gray-100 dark:hover:bg-gray-700/60 bg-gray-50 dark:bg-gray-700/30 ${eventColor(evName).edge}`}>
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{evName}</span>
+                          {ev.worshipLeader && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">Led by {ev.worshipLeader.name}</span>}
+                        </span>
                         <ChevronRight size={16} className="text-gray-400 shrink-0" />
                       </button>
                     );
                   })}
-                  {/* Birthday celebrant cards — clickable when date is not past */}
+
                   {bdaysOnDate.map(bm => {
-                    const bdColors = ["bg-pink-500","bg-rose-500","bg-fuchsia-500","bg-violet-500"];
-                    const bdBg = bdColors[bm.name.charCodeAt(0) % bdColors.length];
                     const alreadyGreeted = !!greetedMap[bm.id];
-                    // Can always click on today's birthday — if greeted: view wishes, if not: send
                     const isToday = selectedScheduleDate === todayStr;
-                    const CardEl = "button";
                     return (
-                      <CardEl
-                        key={bm.id}
-                    {...{ onClick: () => openBdayModal(bm, selectedScheduleDate!) }}
-                        className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                          alreadyGreeted
-                            ? "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 opacity-70 cursor-pointer hover:opacity-90 active:scale-[0.98]"
-                            : "bg-pink-50 dark:bg-pink-900/20 border-pink-200 dark:border-pink-800/50 hover:bg-pink-100 dark:hover:bg-pink-900/40 hover:border-pink-300 cursor-pointer active:scale-[0.98]"
-                        }`}
-                      >
-                        <div className="relative shrink-0">
-                          {bm.photo
-                            ? <img src={bm.photo} alt={bm.name} className={`w-9 h-9 rounded-full object-cover ring-2 ${alreadyGreeted ? "ring-gray-300 dark:ring-gray-600" : "ring-pink-300 dark:ring-pink-700"}`} />
-                            : <div className={`w-9 h-9 rounded-full ${alreadyGreeted ? "bg-gray-400" : bdBg} flex items-center justify-center text-white text-sm font-bold ring-2 ${alreadyGreeted ? "ring-gray-300 dark:ring-gray-600" : "ring-pink-300 dark:ring-pink-700"}`}>{bm.name[0].toUpperCase()}</div>
-                          }
-                          <span className="absolute -bottom-0.5 -right-0.5 text-[11px] leading-none">🎂</span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className={`text-sm font-semibold truncate ${alreadyGreeted ? "text-gray-500 dark:text-gray-400" : "text-pink-700 dark:text-pink-300"}`}>{bm.name}</p>
-                          <p className={`text-xs ${alreadyGreeted ? "text-gray-400 dark:text-gray-500" : "text-pink-500 dark:text-pink-400"}`}>
-                            {isToday ? "🎂 Tap to view birthday greetings" : "🎂 See all birthday wishes"}
-                          </p>
-                        </div>
+                      <button key={bm.id} onClick={() => openBdayModal(bm, selectedScheduleDate!)}
+                        className={`${DAY_BOX} border-transparent ${alreadyGreeted ? "bg-gray-50 dark:bg-gray-700/30" : "bg-pink-500/10 hover:bg-pink-500/20"}`}>
+                        {bm.photo
+                          ? <img src={bm.photo} alt="" className="w-10 h-10 shrink-0 rounded-full object-cover" />
+                          : <span className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-sm font-bold text-white ${alreadyGreeted ? "bg-gray-400" : "bg-pink-500"}`}>{bm.name[0].toUpperCase()}</span>}
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{bm.name}</span>
+                          <span className="block text-xs text-gray-500 dark:text-gray-400">🎂 {isToday ? "Tap to view birthday greetings" : "See all birthday wishes"}</span>
+                        </span>
                         {alreadyGreeted
-                          ? <CheckCircle2 size={15} className="text-gray-400 shrink-0" />
-                          : isToday && <Heart size={15} className="text-pink-400 shrink-0" />}
-                      </CardEl>
+                          ? <CheckCircle2 size={16} className="text-gray-400 shrink-0" />
+                          : isToday ? <Heart size={16} className="text-pink-500 shrink-0" /> : <ChevronRight size={16} className="text-gray-400 shrink-0" />}
+                      </button>
                     );
                   })}
+
+                  {tasksOnThisDay.length > 0 && (
+                    <>
+                      <p className="pt-3 text-xs font-bold text-gray-500 dark:text-gray-400">My tasks</p>
+                      {tasksOnThisDay.map(card => (
+                        <button key={card.id} title="Open in Ministry Hub"
+                          onClick={() => onNavigateToPlanner?.({ boardId: card.boardId, cardId: card.id })}
+                          className={`${DAY_BOX} border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/30 hover:bg-gray-100 dark:hover:bg-gray-700/60`}>
+                          {card.completed
+                            ? <CheckCircle2 size={18} className="shrink-0 text-emerald-500" />
+                            : <span className="w-[18px] h-[18px] shrink-0 rounded-full border-2 border-amber-500" />}
+                          <span className="flex-1 min-w-0">
+                            <span className={`block text-sm font-bold ${card.completed ? "line-through text-gray-400 dark:text-gray-500" : "text-gray-900 dark:text-white"}`}>{card.title}</span>
+                            <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{card.boardTitle}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  )}
                 </div>
 
-                {/* ── Ministry Hub tasks due on this date ── */}
-                {(() => {
-                  if (!tasksOnThisDay.length) return null;
-                  const doneCount = tasksOnThisDay.filter(c => c.completed).length;
-                  const allTasksDone = doneCount === tasksOnThisDay.length;
-                  return (
-                    <div className="mb-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-1.5">
-                          <SquareKanban size={12} className={allTasksDone ? "text-emerald-500" : "text-amber-500"} />
-                          <p className={`text-xs font-semibold uppercase tracking-wider ${
-                            allTasksDone ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
-                          }`}>My Tasks</p>
-                        </div>
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                          allTasksDone
-                            ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400"
-                            : "text-gray-400"
-                        }`}>{doneCount}/{tasksOnThisDay.length} done</span>
-                      </div>
-                      <div className="space-y-1.5">
-                        {tasksOnThisDay.map(card => (
-                          <button
-                            key={card.id}
-                            onClick={() => onNavigateToPlanner?.({ boardId: card.boardId, cardId: card.id })}
-                            title="Open in Ministry Hub"
-                            className={`w-full flex items-start gap-2.5 p-2.5 rounded-xl border transition-all text-left group ${
-                              card.completed
-                                ? "bg-emerald-50 dark:bg-emerald-900/15 border-emerald-300 dark:border-emerald-700/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/30"
-                                : "bg-amber-50 dark:bg-amber-900/15 border-amber-200 dark:border-amber-700/40 hover:bg-amber-100 dark:hover:bg-amber-900/30"
-                            }`}
-                          >
-                            <div className="shrink-0 mt-0.5">
-                              {card.completed
-                                ? <CheckCircle2 size={14} className="text-emerald-500" />
-                                : <div className="w-3.5 h-3.5 rounded-full border-2 border-amber-400" />}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-xs font-medium leading-snug ${
-                                card.completed ? "line-through text-emerald-600 dark:text-emerald-400" : "text-gray-800 dark:text-gray-100"
-                              }`}>{card.title}</p>
-                              <p className={`text-[10px] mt-0.5 truncate ${
-                                card.completed ? "text-emerald-600 dark:text-emerald-500" : "text-amber-600 dark:text-amber-500"
-                              }`}>{card.boardTitle}</p>
-                            </div>
-                            <ChevronRight size={14} className={`shrink-0 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity ${
-                              card.completed ? "text-emerald-500" : "text-amber-500"
-                            }`} />
-                          </button>
-                        ))}
-                      </div>
+                <div className="shrink-0 px-4 py-3 border-t border-gray-200 dark:border-gray-700">
+                  {isDatePast ? (
+                    <div className="flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 text-sm font-semibold">
+                      <Lock size={14} className="shrink-0" /> This date has passed, view only
                     </div>
-                  );
-                })()}
-
-                {isDatePast ? (
-                  <div className="w-full flex items-center gap-2 py-2.5 px-3 border border-amber-200 dark:border-amber-700/40 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-xl text-xs font-medium">
-                    <Lock size={13} className="shrink-0" />
-                    This date has passed — view only
-                  </div>
-                ) : (
-                  <button onClick={() => openBlankEventForm(selectedScheduleDate!)}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-indigo-300 dark:border-indigo-600/60 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm font-semibold transition-all">
-                    <Plus size={16} /> Add Another Event
-                  </button>
-                )}
+                  ) : (
+                    <button onClick={() => openBlankEventForm(selectedScheduleDate!)}
+                      className="w-full flex items-center justify-center gap-2 min-h-[46px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+                      <Plus size={16} /> Add Another Event
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -1301,72 +1184,42 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
           const pickerMembers = schedMemberSearch.trim()
             ? pickerMembersSource.filter(m => m.name.toLowerCase().includes(schedMemberSearch.toLowerCase()))
             : pickerMembersSource;
-          return (
-            <div className="fixed top-1/2 -translate-y-1/2 left-4 right-4 z-50 md:static md:translate-y-0 md:z-auto md:w-80 md:shrink-0 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden max-h-[85dvh] md:max-h-[calc(100vh-200px)] md:self-start md:sticky md:top-0 flex flex-col">
-              {/* Event panel gradient header */}
-              <div className="shrink-0 bg-gradient-to-br from-indigo-600 via-purple-500 to-rose-400 px-5 py-4">
-                {isDatePast && (
-                  <div className="flex items-center gap-1.5 bg-black/20 rounded-xl px-3 py-1.5 mb-3 text-xs text-white/90 font-semibold">
-                    <Lock size={12} className="shrink-0" />
-                    <span>View only — date has passed</span>
-                  </div>
-                )}
+          const copyShownEvent = () => {
+            const label = editSchedEventName || "Event";
+                    const dateLabel = new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+                    const isServiceEvtCopy = ["sunday service", "midweek service"].includes(label.toLowerCase());
+                    const lines: string[] = [];
+                    lines.push(label);
+                    lines.push(dateLabel);
+                    if (isServiceEvtCopy) {
+                      if (editSchedWorshipLeader) { lines.push(""); lines.push(`Worship Leader: ${editSchedWorshipLeader.name}`); }
+                      if (editSchedBackupSingers.length > 0) { lines.push(""); lines.push(`Backup Singers: ${editSchedBackupSingers.map(b => b.name).join(", ")}`); }
+                      if (editSchedMusicians.length > 0) { lines.push(""); lines.push(`Musicians / Instruments: ${editSchedMusicians.map(m => `${m.name} (${m.role})`).join(", ")}`); }
+                      const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
+                      const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
+                      if (jSong || sSong) {
+                        lines.push(""); lines.push("Song Line-up:");
+                        if (jSong) { lines.push(`Joyful: ${toSafeTitle(jSong.title)}${jSong.artist ? ` - ${jSong.artist}` : ""}`); if (jSong.video_url) lines.push(`Link: ${jSong.video_url}`); }
+                        if (sSong) { lines.push(""); lines.push(`Solemn: ${toSafeTitle(sSong.title)}${sSong.artist ? ` - ${sSong.artist}` : ""}`); if (sSong.video_url) lines.push(`Link: ${sSong.video_url}`); }
+                      }
+                    } else {
+                      editSchedAssignments.forEach(asgn => { lines.push(""); lines.push(`${asgn.role}: ${asgn.members.map(m => m.name).join(", ") || "(none)"}`); });
+                    }
+                    if (editSchedNotes) { lines.push(""); lines.push("*Notes:"); lines.push(editSchedNotes); }
+navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", "Copied to clipboard!"));
+          };
 
+          if (schedPanelMode === "view" && editingExisting) {
+            const picked = new Date(selectedScheduleDate + "T00:00:00");
+            const myUid = getAuth().currentUser?.uid ?? "";
+            const acks = editingExisting.lineupAcks ?? [];
+            const iHaveAcked = acks.some(a => a.userId === myUid);
+            const ackTooltip = acks.length === 0
+              ? "Be the first to acknowledge this event"
+              : acks.slice(0, 5).map(a => a.userName).join(", ") + (acks.length > 5 ? ` +${acks.length - 5} more` : "");
 
-              {selectedDateEvents.length >= 1 && selectedEventId && (() => {
-                // Heart pill vars — computed here so both the row and header can use them
-                const cu = getAuth().currentUser;
-                const myUid = cu?.uid ?? "";
-                const acksForThisEvent = editingExisting?.lineupAcks ?? [];
-                const iHaveAcked = acksForThisEvent.some(a => a.userId === myUid);
-                const ackCount = acksForThisEvent.length;
-                const ackTooltip = acksForThisEvent.length === 0
-                  ? "Be the first to acknowledge this event"
-                  : acksForThisEvent.slice(0, 5).map(a => a.userName).join(", ") +
-                    (acksForThisEvent.length > 5 ? ` +${acksForThisEvent.length - 5} more` : "");
-                return (
-                  <div className="flex items-center justify-between mb-3">
-                    <button
-                      onClick={() => { setSelectedEventId(null); setSchedPanelMode("view"); }}
-                      className="flex items-center gap-1 text-xs text-white/80 hover:text-white font-semibold transition-colors"
-                    >
-                      <ChevronLeft size={14} /> All events this day
-                    </button>
-                    {/* Heart ack — only in view mode for upcoming events */}
-                    {schedPanelMode === "view" && editingExisting && !isDatePast && (
-                      <button
-                        onClick={() => handleLineupAck(editingExisting.id)}
-                        disabled={isAcking}
-                        title={ackTooltip}
-                        className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition-all ${
-                          iHaveAcked
-                            ? "bg-white/30 text-white"
-                            : "text-white/60 hover:text-white hover:bg-white/20"
-                        }`}
-                      >
-                        <Heart size={14} className={iHaveAcked ? "fill-white text-white" : ""} />
-                        {ackCount > 0 && <span>{ackCount}</span>}
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-              <div className="flex items-end justify-between">
-                <div className="min-w-0 flex-1 pr-2">
-                  <h3 className="font-extrabold tracking-tight text-white text-base drop-shadow-sm leading-tight">
-                    {schedPanelMode === "view" && editingExisting
-                      ? `${eventEmoji(editSchedEventName)} ${editSchedEventName}`
-                      : editingExisting ? "Edit Event" : "New Event"}
-                  </h3>
-                  <p className="text-xs text-white/70 font-medium mt-0.5">
-                    {new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {schedPanelMode === "view" && editingExisting && !isDatePast && (canWriteSchedule || leaderCanEditEvent) && (
-                    <button
-                      onClick={() => {
-                        // Bug fix: always reload form from latest editingExisting data
+            const startEditing = () => {
+              // Bug fix: always reload form from latest editingExisting data
                         const ev = editingExisting;
                         setEditSchedEventName((ev as any).eventName || (ev.serviceType === "sunday" ? "Sunday Service" : "Midweek Service"));
                         setEditSchedServiceType((ev.serviceType as any) || "sunday");
@@ -1380,305 +1233,260 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                         setJoyfulSearch("");
                         setSolemnSearch("");
                         setPendingRolePick(null);
+                        setFormStep(0);
+                        setFormPick("");
                         setSchedPanelMode("edit");
-                      }}
-                      className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-all"
-                    >
-                      <Pencil size={15} />
+            };
+
+            const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
+            const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
+            const songs = [["Joyful", jSong], ["Solemn", sSong]].filter(x => !!x[1]) as [string, Song][];
+            const tabs = [["team", "Team"], ...(isServiceEvent ? [["songs", "Songs"]] : []), ["notes", "Notes"]] as [typeof detailTab, string][];
+            const tab = tabs.some(t => t[0] === detailTab) ? detailTab : "team";
+
+            const groups: { title: string; people: { memberId: string; name: string; photo?: string; role: string }[] }[] = (isServiceEvent
+              ? [
+                  { title: "Worship Leader", people: editSchedWorshipLeader ? [{ ...editSchedWorshipLeader, role: "Worship Leader" }] : [] },
+                  { title: "Backup Singers", people: editSchedBackupSingers.map(m => ({ ...m, role: "Backup Singer" })) },
+                  { title: "Musicians", people: editSchedMusicians.map(m => ({ ...m, role: m.role || "Musician" })) },
+                ].filter(g => g.people.length > 0)
+              : editSchedAssignments.map(a => ({ title: a.role, people: a.members.map(m => ({ ...m, role: a.role })) })));
+
+            const author = editingExisting.created_by_name?.trim();
+            const authorParts = author ? author.split(/\s+/) : [];
+            const authorPhoto = author
+              ? allMembers.find(m => m.name?.toLowerCase().startsWith(authorParts[0].toLowerCase()))?.photo || editingExisting.created_by_photo || ""
+              : "";
+            const bdays = birthdayMap[selectedScheduleDate!.slice(5)] ?? [];
+
+            const lastNotifiedAt = (editingExisting as any).lastNotifiedAt;
+            const lastDate = lastNotifiedAt ? new Date(lastNotifiedAt) : null;
+            const hoursSince = lastDate ? (Date.now() - lastDate.getTime()) / 3_600_000 : 999;
+            const onCooldown = hoursSince < 24;
+            const lastLabel = lastDate ? lastDate.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", hour12: true }) : null;
+
+            return (
+              // Bottom sheet on phones, side panel on larger screens
+              <div role="dialog" aria-label={editSchedEventName}
+                className="fixed bottom-0 left-0 right-0 z-50 max-h-[92dvh] rounded-t-3xl md:static md:z-auto md:w-80 xl:w-96 md:shrink-0 md:rounded-2xl md:max-h-[calc(100dvh-140px)] md:self-start bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col">
+                <div className="md:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
+
+                <div className="shrink-0 flex items-center gap-1 px-3 pt-2">
+                  {selectedDateEvents.length >= 1 && (
+                    <button onClick={() => { setSelectedEventId(null); setSchedPanelMode("view"); }}
+                      className="flex items-center gap-1 min-h-[44px] text-xs font-bold whitespace-nowrap text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                      <ChevronLeft size={14} /> All events this day
                     </button>
                   )}
-
-                  {editingExisting && (
-                    <button onClick={() => {
-                      const label = editSchedEventName || "Event";
-                      const dateLabel = new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
-                      const isServiceEvtCopy = ["sunday service", "midweek service"].includes(label.toLowerCase());
-                      const lines: string[] = [];
-                      lines.push(label);
-                      lines.push(dateLabel);
-                      if (isServiceEvtCopy) {
-                        if (editSchedWorshipLeader) { lines.push(""); lines.push(`Worship Leader: ${editSchedWorshipLeader.name}`); }
-                        if (editSchedBackupSingers.length > 0) { lines.push(""); lines.push(`Backup Singers: ${editSchedBackupSingers.map(b => b.name).join(", ")}`); }
-                        if (editSchedMusicians.length > 0) { lines.push(""); lines.push(`Musicians / Instruments: ${editSchedMusicians.map(m => `${m.name} (${m.role})`).join(", ")}`); }
-                        const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
-                        const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
-                        if (jSong || sSong) {
-                          lines.push(""); lines.push("Song Line-up:");
-                          if (jSong) { lines.push(`Joyful: ${toSafeTitle(jSong.title)}${jSong.artist ? ` - ${jSong.artist}` : ""}`); if (jSong.video_url) lines.push(`Link: ${jSong.video_url}`); }
-                          if (sSong) { lines.push(""); lines.push(`Solemn: ${toSafeTitle(sSong.title)}${sSong.artist ? ` - ${sSong.artist}` : ""}`); if (sSong.video_url) lines.push(`Link: ${sSong.video_url}`); }
-                        }
-                      } else {
-                        editSchedAssignments.forEach(asgn => { lines.push(""); lines.push(`${asgn.role}: ${asgn.members.map(m => m.name).join(", ") || "(none)"}`); });
-                      }
-                      if (editSchedNotes) { lines.push(""); lines.push("*Notes:"); lines.push(editSchedNotes); }
-navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", "Copied to clipboard!"));
-                    }} className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-all"><Copy size={15} /></button>
+                  <span className="flex-1" />
+                  {!isDatePast && (
+                    <button onClick={() => handleLineupAck(editingExisting.id)} disabled={isAcking} title={ackTooltip} aria-label="Acknowledge" aria-pressed={iHaveAcked}
+                      className={`${DETAIL_BTN} px-2 gap-1 ${iHaveAcked ? "!text-pink-500" : ""}`}>
+                      <Heart size={16} className={iHaveAcked ? "fill-pink-500" : ""} />
+                      {acks.length > 0 && <span className="text-xs font-bold">{acks.length}</span>}
+                    </button>
                   )}
-                  <button onClick={closeScheduleEditor} className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-all"><X size={15} /></button>
+                  {!isDatePast && (canWriteSchedule || leaderCanEditEvent) && (
+                    <button onClick={startEditing} title="Edit event" aria-label="Edit event" className={DETAIL_BTN}><Pencil size={16} /></button>
+                  )}
+                  <button onClick={copyShownEvent} title="Copy event details" aria-label="Copy event details" className={DETAIL_BTN}><Copy size={16} /></button>
+                  <button onClick={closeScheduleEditor} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
                 </div>
-              </div>
-              </div>
-              {/* Scrollable panel body */}
-              <div className="flex-1 overflow-y-auto p-5">
 
-              {schedPanelMode === "view" && editingExisting ? (
-                /* ── VIEW MODE ── */
-                <>
-                <div className="space-y-3">
-                  {/* Created by */}
-                  {editingExisting.created_by_name && (() => {
-                    const name = editingExisting.created_by_name!;
-                    const photo = allMembers.find(m => m.name?.toLowerCase().startsWith(name.split(" ")[0].toLowerCase()))?.photo || editingExisting.created_by_photo || "";
-                    const colors = ["bg-indigo-500","bg-violet-500","bg-pink-500","bg-emerald-500","bg-amber-500"];
-                    const bg = colors[name.charCodeAt(0) % colors.length];
-                    const parts = name.trim().split(/\s+/);
-                    const fmtName = parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0]}.`;
-                    return (
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700">
-                        {photo
-                          ? <img src={photo} className="w-5 h-5 rounded-full object-cover shrink-0" alt={name} />
-                          : <div className={`w-5 h-5 rounded-full ${bg} flex items-center justify-center text-white text-[9px] font-bold shrink-0`}>{name[0].toUpperCase()}</div>
-                        }
-                        <span className="text-xs text-gray-500 dark:text-gray-400">Posted by <span className="font-semibold text-gray-700 dark:text-gray-200">{fmtName}</span></span>
-                      </div>
-                    );
-                  })()}
+                <div className="shrink-0 flex items-center gap-3 px-4 pt-2 pb-3">
+                  <span className="min-w-[56px] h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-3xl leading-none font-extrabold">{picked.getDate()}</span>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold leading-tight text-gray-900 dark:text-white break-words">{editSchedEventName}</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{picked.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
+                  </div>
+                </div>
 
-                  {isServiceEvent && (() => {
-                    const livePhoto = (memberId: string) => allMembers.find(m => m.id === memberId)?.photo || "";
-                    const MemberRow = ({ m, roleLabel, roleColor }: { m: ScheduleMember; roleLabel: string; roleColor: string }) => {
-                      const photo = livePhoto(m.memberId) || m.photo || "";
-                      return (
-                        <div className="flex items-center gap-2.5">
-                          {photo
-                            ? <img src={photo} className="w-8 h-8 rounded-full object-cover shrink-0 ring-2 ring-white dark:ring-gray-700" alt={m.name} />
-                            : <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${roleColor} flex items-center justify-center text-white text-xs font-bold shrink-0`}>{m.name[0]}</div>
-                          }
-                          <div className="min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 dark:text-white truncate">{m.name}</p>
-                            <p className="text-[10px] text-gray-400 dark:text-gray-500">{roleLabel}</p>
-                          </div>
-                        </div>
-                      );
-                    };
-                    return (
-                      <>
-                        {/* Worship Leader card */}
-                        {editSchedWorshipLeader && (
-                          <div className="rounded-xl border border-indigo-100 dark:border-indigo-900/40 bg-indigo-50/60 dark:bg-indigo-900/10 p-3">
-                            <p className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mb-2">🎤 Worship Leader</p>
-                            <MemberRow m={editSchedWorshipLeader} roleLabel="Worship Leader" roleColor="from-indigo-400 to-violet-500" />
-                          </div>
-                        )}
-                        {/* Backup Singers card */}
-                        {editSchedBackupSingers.length > 0 && (
-                          <div className="rounded-xl border border-pink-100 dark:border-pink-900/40 bg-pink-50/60 dark:bg-pink-900/10 p-3">
-                            <p className="text-[10px] font-bold text-pink-500 dark:text-pink-400 uppercase tracking-widest mb-2">🎙️ Backup Singers</p>
-                            <div className="space-y-2">
-                              {editSchedBackupSingers.map((m, i) => (
-                                <div key={i}><MemberRow m={m} roleLabel="Backup Singer" roleColor="from-pink-400 to-rose-500" /></div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                        {/* Musicians card */}
-                        {editSchedMusicians.length > 0 && (
-                          <div className="rounded-xl border border-teal-100 dark:border-teal-900/40 bg-teal-50/60 dark:bg-teal-900/10 p-3">
-                            <p className="text-[10px] font-bold text-teal-600 dark:text-teal-400 uppercase tracking-widest mb-2">🎸 Musicians</p>
-                            <div className="space-y-2">
-                              {editSchedMusicians.map((m, i) => (
-                                <div key={i}><MemberRow m={m} roleLabel={m.role || "Musician"} roleColor="from-teal-400 to-indigo-600" /></div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                        {/* Song Lineup card */}
-                        {(editSchedSongLineup.joyful || editSchedSongLineup.solemn) && (() => {
-                          const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
-                          const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
-                          if (!jSong && !sSong) return null;
-                          return (
-                            <div className="rounded-xl border border-amber-100 dark:border-amber-900/40 bg-amber-50/40 dark:bg-amber-900/10 p-3 space-y-2">
-                              <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest">🎵 Song Line-Up</p>
-                              {jSong && (
-                                <div className="flex items-start gap-2">
-                                  <span className="shrink-0 mt-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-200 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 uppercase">Joyful</span>
-                                  <div className="flex-1 min-w-0">
-                                    {jSong.video_url
-                                      ? <button onClick={() => onOpenVideo?.(jSong.video_url!)} className="text-sm font-semibold text-gray-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 transition-colors text-left">{toSafeTitle(jSong.title)} <span className="text-amber-500 text-xs">▶</span></button>
-                                      : <p className="text-sm font-semibold text-gray-900 dark:text-white">{toSafeTitle(jSong.title)}</p>
-                                    }
-                                    {jSong.artist && <p className="text-[10px] text-gray-400 mt-0.5">{jSong.artist}</p>}
-                                  </div>
-                                </div>
-                              )}
-                              {sSong && (
-                                <div className="flex items-start gap-2">
-                                  <span className="shrink-0 mt-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 uppercase">Solemn</span>
-                                  <div className="flex-1 min-w-0">
-                                    {sSong.video_url
-                                      ? <button onClick={() => onOpenVideo?.(sSong.video_url!)} className="text-sm font-semibold text-gray-900 dark:text-white hover:text-indigo-500 dark:hover:text-indigo-400 transition-colors text-left">{toSafeTitle(sSong.title)} <span className="text-indigo-400 text-xs">▶</span></button>
-                                      : <p className="text-sm font-semibold text-gray-900 dark:text-white">{toSafeTitle(sSong.title)}</p>
-                                    }
-                                    {sSong.artist && <p className="text-[10px] text-gray-400 mt-0.5">{sSong.artist}</p>}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </>
-                    );
-                  })()}
+                <div role="tablist" className="shrink-0 mx-4 mb-3 grid grid-flow-col auto-cols-fr gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60">
+                  {tabs.map(([key, label]) => (
+                    <button key={key} role="tab" aria-selected={tab === key} onClick={() => setDetailTab(key)}
+                      className={`min-h-[40px] rounded-xl text-sm font-bold transition-colors ${tab === key ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
 
-                  {/* Notes */}
-                  {editSchedNotes && (
-                    <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 p-3">
-                      <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-1.5">📝 Notes</p>
-                      <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">{editSchedNotes}</p>
-                    </div>
-                  )}
-
-                  {/* Lead facilitators — non-service events */}
-                  {editSchedAssignments.length > 0 && !isServiceEvent && (
-                    <div className="space-y-2">
-                      <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest flex items-center gap-1.5"><Users size={10} /> Lead Facilitators</p>
-                      {editSchedAssignments.map((asgn, gi) => (
-                        <div key={gi} className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 p-3">
-                          <p className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-2">{asgn.role}</p>
-                          <div className="space-y-1.5">
-                            {asgn.members.map((m, mi) => {
-                              const p = allMembers.find(mb => mb.id === m.memberId)?.photo || m.photo || "";
+                <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-1 pb-4 space-y-2 border-t border-gray-200 dark:border-gray-700">
+                  {tab === "team" && (
+                    <>
+                      {groups.length === 0 && <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No one is assigned yet.</p>}
+                      {groups.map((g, gi) => (
+                        <div key={gi}>
+                          <p className="pt-2 pb-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">{g.title}</p>
+                          <div className={`${DETAIL_CARD} divide-y divide-gray-200 dark:divide-gray-700`}>
+                            {g.people.map((m, i) => {
+                              const photo = allMembers.find(mb => mb.id === m.memberId)?.photo || m.photo || "";
                               return (
-                                <div key={mi} className="flex items-center gap-2">
-                                  {p
-                                    ? <img src={p} className="w-7 h-7 rounded-full object-cover shrink-0" alt={m.name} />
-                                    : <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white text-[10px] font-bold shrink-0">{m.name[0]}</div>
-                                  }
-                                  <p className="text-sm text-gray-900 dark:text-white">{m.name}</p>
+                                <div key={i} className="flex items-center gap-3 px-3.5 py-2.5">
+                                  {photo
+                                    ? <img src={photo} alt="" className="w-9 h-9 shrink-0 rounded-full object-cover" />
+                                    : <span className="w-9 h-9 shrink-0 rounded-full bg-indigo-500 text-white text-sm font-bold flex items-center justify-center">{m.name[0]}</span>}
+                                  <span className="flex-1 min-w-0">
+                                    <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{m.name}</span>
+                                    <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{m.role}</span>
+                                  </span>
                                 </div>
                               );
                             })}
-                            {asgn.members.length === 0 && <p className="text-xs text-gray-400 italic">No members assigned</p>}
+                            {g.people.length === 0 && <p className="px-3.5 py-3 text-xs text-gray-500 dark:text-gray-400">No members assigned</p>}
                           </div>
                         </div>
                       ))}
-                    </div>
-                  )}
-                </div>
-                {/* ── Notify Team button — Admin/Leader only, future events ── */}
-                {(isAdmin || isLeader) && !isDatePast && editingExisting && schedPanelMode === "view" && (() => {
-                  const lastNotifiedAt = (editingExisting as any).lastNotifiedAt;
-                  const lastDate = lastNotifiedAt ? new Date(lastNotifiedAt) : null;
-                  const hoursSince = lastDate ? (Date.now() - lastDate.getTime()) / 3_600_000 : 999;
-                  const onCooldown = hoursSince < 24;
-                  const lastLabel = lastDate
-                    ? lastDate.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", hour12: true })
-                    : null;
-                  // Build song title labels for preview
-                  const jSongPreview = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
-                  const sSongPreview = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
-                  return (
-                    <div className="mt-4 space-y-1.5">
-                      <div className="flex gap-2">
-                        {/* ── Email Preview button ── */}
-                        <button
-                          onClick={() => setShowEmailPreview(true)}
-                          title="Preview email before sending"
-                          className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-400 transition-all bg-white dark:bg-gray-700/50"
-                        >
-                          <Eye size={15} />
-                        </button>
-                        {/* ── Notify Team button ── */}
-                        <button
-                          onClick={handleNotifyTeam}
-                          disabled={isNotifying || onCooldown}
-                          title={onCooldown ? `Already notified today at ${lastLabel} — wait 24h` : "Send schedule email to all team members"}
-                          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                            onCooldown
-                              ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
-                              : "bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white shadow-sm shadow-indigo-500/30"
-                          }`}
-                        >
-                          {isNotifying
-                            ? <><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Sending…</>
-                            : <><Mail size={15} />{onCooldown ? `Notified at ${lastLabel}` : "Notify Team"}</>}
-                        </button>
-                      </div>
-                      {onCooldown && (
-                        <p className="text-center text-[11px] text-gray-400">Next notification available in {Math.ceil(24 - hoursSince)}h</p>
-                      )}
 
-                    </div>
-                  );
-                })()}
-
-                {/* ── Birthday celebrant cards (single-event view) ── */}
-                {(() => {
-                  const bdSingle = birthdayMap[selectedScheduleDate!.slice(5)] ?? [];
-                  if (!bdSingle.length) return null;
-                  const bdColors = ["bg-pink-500","bg-rose-500","bg-fuchsia-500","bg-violet-500"];
-                  return (
-                    <div className="mt-4 space-y-2">
-                      <p className="text-xs font-semibold text-pink-400 uppercase tracking-wider">🎂 Birthday Celebrants</p>
-                      {bdSingle.map(bm => {
-                        const bdBg = bdColors[bm.name.charCodeAt(0) % bdColors.length];
+                      {bdays.length > 0 && <p className="pt-2 text-xs font-bold text-gray-500 dark:text-gray-400">Birthday celebrants</p>}
+                      {bdays.map(bm => {
                         const alreadyGreeted = !!greetedMap[bm.id];
                         const isToday = selectedScheduleDate === todayStr;
-                        const CardEl = "button";
                         return (
-                          <CardEl
-                            key={bm.id}
-                            {...{ onClick: () => openBdayModal(bm, selectedScheduleDate!) }}
-                            className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                              alreadyGreeted
-                                ? "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 opacity-70 cursor-pointer hover:opacity-90 active:scale-[0.98]"
-                                : "bg-pink-50 dark:bg-pink-900/20 border-pink-200 dark:border-pink-800/50 hover:bg-pink-100 dark:hover:bg-pink-900/40 hover:border-pink-300 cursor-pointer active:scale-[0.98]"
-                            }`}
-                          >
-                            <div className="relative shrink-0">
-                              {bm.photo
-                                ? <img src={bm.photo} alt={bm.name} className={`w-9 h-9 rounded-full object-cover ring-2 ${alreadyGreeted ? "ring-gray-300 dark:ring-gray-600" : "ring-pink-300 dark:ring-pink-700"}`} />
-                                : <div className={`w-9 h-9 rounded-full ${alreadyGreeted ? "bg-gray-400" : bdBg} flex items-center justify-center text-white text-sm font-bold ring-2 ${alreadyGreeted ? "ring-gray-300 dark:ring-gray-600" : "ring-pink-300 dark:ring-pink-700"}`}>{bm.name[0].toUpperCase()}</div>
-                              }
-                              <span className="absolute -bottom-0.5 -right-0.5 text-[11px] leading-none">🎂</span>
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-sm font-semibold truncate ${alreadyGreeted ? "text-gray-500 dark:text-gray-400" : "text-pink-700 dark:text-pink-300"}`}>{bm.name}</p>
-                              <p className={`text-xs ${alreadyGreeted ? "text-gray-400 dark:text-gray-500" : "text-pink-500 dark:text-pink-400"}`}>
-                                {isToday ? "🎂 Tap to view birthday greetings" : "🎂 See all birthday wishes"}
-                              </p>
-                            </div>
+                          <button key={bm.id} onClick={() => openBdayModal(bm, selectedScheduleDate!)}
+                            className={`${DAY_BOX} border-transparent ${alreadyGreeted ? "bg-gray-50 dark:bg-gray-700/30" : "bg-pink-500/10 hover:bg-pink-500/20"}`}>
+                            {bm.photo
+                              ? <img src={bm.photo} alt="" className="w-9 h-9 shrink-0 rounded-full object-cover" />
+                              : <span className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-sm font-bold text-white ${alreadyGreeted ? "bg-gray-400" : "bg-pink-500"}`}>{bm.name[0].toUpperCase()}</span>}
+                            <span className="flex-1 min-w-0">
+                              <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{bm.name}</span>
+                              <span className="block text-xs text-gray-500 dark:text-gray-400">🎂 {isToday ? "Tap to view birthday greetings" : "See all birthday wishes"}</span>
+                            </span>
                             {alreadyGreeted
-                              ? <CheckCircle2 size={15} className="text-gray-400 shrink-0" />
-                              : isToday && <Heart size={15} className="text-pink-400 shrink-0" />}
-                          </CardEl>
+                              ? <CheckCircle2 size={16} className="text-gray-400 shrink-0" />
+                              : isToday && <Heart size={16} className="text-pink-500 shrink-0" />}
+                          </button>
                         );
                       })}
-                    </div>
-                  );
-                })()}
-                {/* ── Add Another Event (view mode only, future dates) ── */}
-                {!isDatePast && (canWriteSchedule || leaderCanAddOnDate) && (
-                  <button
-                    onClick={() => openBlankEventForm(selectedScheduleDate!)}
-                    className="w-full flex items-center justify-center gap-2 mt-5 py-2.5 border-2 border-dashed border-indigo-300 dark:border-indigo-600/60 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm font-semibold transition-all"
-                  >
-                    <Plus size={16} /> Add Another Event
+                    </>
+                  )}
+
+                  {tab === "songs" && (
+                    songs.length === 0
+                      ? <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No songs in the line-up yet.</p>
+                      : <div className={`${DETAIL_CARD} mt-2 divide-y divide-gray-200 dark:divide-gray-700`}>
+                          {songs.map(([kind, song]) => {
+                            const inner = (
+                              <>
+                                <span className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-sm ${song.video_url ? "bg-indigo-600 text-white" : "bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-300"}`}>{song.video_url ? "▶" : "♪"}</span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block text-sm font-bold text-gray-900 dark:text-white">{toSafeTitle(song.title)}</span>
+                                  <span className="block text-xs text-gray-500 dark:text-gray-400">{kind}{song.artist ? ` · ${song.artist}` : ""}</span>
+                                </span>
+                              </>
+                            );
+                            return song.video_url
+                              ? <button key={kind} onClick={() => onOpenVideo?.(song.video_url!)} className="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700/60">{inner}</button>
+                              : <div key={kind} className="flex items-center gap-3 px-3.5 py-3">{inner}</div>;
+                          })}
+                        </div>
+                  )}
+
+                  {tab === "notes" && (
+                    <>
+                      <div className={`${DETAIL_CARD} mt-2 px-3.5 py-3`}>
+                        {editSchedNotes
+                          ? <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-gray-800 dark:text-gray-200">{editSchedNotes}</p>
+                          : <p className="text-sm text-gray-500 dark:text-gray-400">No notes for this event.</p>}
+                      </div>
+                      {author && (
+                        <div className="flex items-center gap-2 pt-1 text-xs text-gray-500 dark:text-gray-400">
+                          {authorPhoto && <img src={authorPhoto} alt="" className="w-5 h-5 rounded-full object-cover" />}
+                          Posted by {authorParts.length === 1 ? authorParts[0] : `${authorParts[0]} ${authorParts[authorParts.length - 1][0]}.`}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {!isDatePast && (canWriteSchedule || leaderCanAddOnDate) && (
+                    <button onClick={() => openBlankEventForm(selectedScheduleDate!)}
+                      className="w-full flex items-center justify-center gap-2 !mt-4 min-h-[46px] rounded-xl border border-dashed border-gray-300 dark:border-gray-600 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400">
+                      <Plus size={16} /> Add Another Event
+                    </button>
+                  )}
+                </div>
+
+                {(isDatePast || isAdmin || isLeader) && (
+                  <div className="shrink-0 px-4 py-3 border-t border-gray-200 dark:border-gray-700">
+                    {isDatePast ? (
+                      <div className="flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 text-sm font-semibold">
+                        <Lock size={14} className="shrink-0" /> This date has passed, view only
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex gap-2">
+                          <button onClick={() => setShowEmailPreview(true)} title="Preview email before sending" aria-label="Preview email"
+                            className={`w-12 min-h-[46px] shrink-0 ${TOOL_BTN} ${TOOL_IDLE} !px-0`}><Eye size={17} /></button>
+                          <button onClick={handleNotifyTeam} disabled={isNotifying || onCooldown}
+                            title={onCooldown ? `Already notified today at ${lastLabel} — wait 24h` : "Send schedule email to all team members"}
+                            className={`flex-1 flex items-center justify-center gap-2 min-h-[46px] rounded-xl text-sm font-bold ${onCooldown ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed" : "bg-indigo-600 hover:bg-indigo-700 text-white"}`}>
+                            {isNotifying
+                              ? <><span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />Sending…</>
+                              : <><Mail size={16} />{onCooldown ? `Notified at ${lastLabel}` : "Notify Team"}</>}
+                          </button>
+                        </div>
+                        {onCooldown && <p className="pt-1.5 text-center text-xs text-gray-500 dark:text-gray-400">Next notification available in {Math.ceil(24 - hoursSince)}h</p>}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          }
+          if (schedPanelMode !== "edit") return null;
+
+          // Add / edit form: one step at a time
+          const steps = [["event", "Event"], ["team", "Team"], ...(!editSchedEventName.trim() || isServiceEvent ? [["songs", "Songs"]] : []), ["notes", "Notes"]];
+          const stepIndex = Math.min(formStep, steps.length - 1);
+          const stepKey = steps[stepIndex][0];
+          const goStep = (i: number) => { setFormStep(i); setFormPick(""); };
+          const picked = new Date(selectedScheduleDate + "T00:00:00");
+          return (
+            // Bottom sheet on phones, side panel on larger screens
+            <div role="dialog" aria-label={editingExisting ? "Edit Event" : "New Event"}
+              className="fixed bottom-0 left-0 right-0 z-50 h-[92dvh] rounded-t-3xl md:static md:z-auto md:w-80 xl:w-96 md:shrink-0 md:rounded-2xl md:h-[calc(100dvh-140px)] md:self-start bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col">
+              <div className="md:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
+
+              <div className="shrink-0 flex items-center gap-1 px-3 pt-2">
+                {selectedDateEvents.length >= 1 && selectedEventId && (
+                  <button onClick={() => { setSelectedEventId(null); setSchedPanelMode("view"); }}
+                    className="flex items-center gap-1 min-h-[44px] text-xs font-bold whitespace-nowrap text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                    <ChevronLeft size={14} /> All events this day
                   </button>
                 )}
-                </>
-              ) : schedPanelMode === "edit" ? (
-                /* ── EDIT / NEW MODE ── */
-                <div className="space-y-4">
+                <span className="flex-1" />
+                {editingExisting && (
+                  <button onClick={copyShownEvent} title="Copy event details" aria-label="Copy event details" className={DETAIL_BTN}><Copy size={16} /></button>
+                )}
+                <button onClick={closeScheduleEditor} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
+              </div>
+
+              <div className="shrink-0 flex items-center gap-3 px-4 pt-2 pb-3">
+                <span className="min-w-[56px] h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-3xl leading-none font-extrabold">{picked.getDate()}</span>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-lg font-bold leading-tight text-gray-900 dark:text-white">{editingExisting ? "Edit Event" : "New Event"}</h3>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">{picked.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
+                </div>
+              </div>
+
+              <div className="shrink-0 flex gap-1.5 px-4">
+                {steps.map(([key, label], i) => (
+                  <button key={key} type="button" onClick={() => goStep(i)} aria-current={i === stepIndex ? "step" : undefined}
+                    className={`flex-1 min-h-[40px] border-t-4 text-left text-xs font-bold ${i <= stepIndex ? "border-indigo-600" : "border-gray-200 dark:border-gray-700"} ${i === stepIndex ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-gray-400"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div key={stepKey} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 border-t border-gray-200 dark:border-gray-700">
+                  {stepKey === "event" && (<>
                   {/* Event Name */}
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Event Name</label>
+                    <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Event Name</label>
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {(() => {
                         return presets.map(preset => (
                           <button key={preset} type="button" onClick={() => setEditSchedEventName(preset)}
-                            className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all border ${editSchedEventName === preset ? "bg-indigo-600 text-white border-indigo-600" : "border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500"}`}>
+                            className={`min-h-[40px] px-3.5 rounded-xl text-sm font-bold transition-colors border ${editSchedEventName === preset ? "bg-indigo-600 text-white border-indigo-600" : "border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500"}`}>
                             {eventEmoji(preset)} {preset}
                           </button>
                         ));
@@ -1692,10 +1500,19 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                     />
                   </div>
 
+                  </>)}
+
+                  {stepKey === "team" && !editSchedEventName.trim() && (
+                    <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Choose an event name first.</p>
+                  )}
+                  {stepKey === "songs" && !isServiceEvent && (
+                    <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Choose an event name first.</p>
+                  )}
+                  {stepKey === "team" && (<>
                   {/* Grouped Role Assignments — only for NON-service events */}
                   {editSchedEventName.trim() && !isServiceEvent && (
                     <div className="space-y-3">
-                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">
                         <Users size={12} /> Lead Facilitators
                       </label>
 
@@ -1820,8 +1637,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                     </div>
                   )}
 
+                  </>)}
+
                   {/* Service fields — only for Sunday/Midweek */}
-                  {isServiceEvent && (() => {
+                  {isServiceEvent && (stepKey === "team" || stepKey === "songs") && (() => {
                     // Role-based filtering using exact ROLE_CATEGORIES values
                     const INSTRUMENTALIST_ROLES = ["Drummer", "Bassist", "Rhythm Guitar", "Lead Guitar", "Keys / Pianist"];
                     const isWLRole = (m: typeof allMembers[0]) => m.roles.includes("Worship Leader");
@@ -1867,9 +1686,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                       : solemnBase;
                     return (
                       <>
+                        {stepKey === "team" && (<>
                         {/* ── WORSHIP LEADER ─────────────────────── */}
                         <div>
-                          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Worship Leader</p>
+                          <p className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Worship Leader</p>
                           {editSchedWorshipLeader && (
                             <div className="flex items-center gap-3 bg-indigo-500/10 dark:bg-indigo-900/30 border border-indigo-300 dark:border-indigo-700 rounded-xl px-3 py-2.5 mb-2">
                               {editSchedWorshipLeader.photo
@@ -1880,9 +1700,15 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                                 <p className="font-semibold text-sm text-gray-900 dark:text-white truncate">{editSchedWorshipLeader.name}</p>
                                 <p className="text-[11px] text-indigo-500 dark:text-indigo-400">Worship Leader</p>
                               </div>
-                              <button onClick={() => setEditSchedWorshipLeader(null)} className="text-gray-400 hover:text-red-400 transition-colors shrink-0"><X size={16} /></button>
+                              <button onClick={() => { setEditSchedWorshipLeader(null); setFormPick(""); }} className="text-gray-400 hover:text-red-400 transition-colors shrink-0"><X size={16} /></button>
                             </div>
                           )}
+                          {!editSchedWorshipLeader && (
+                            <>
+                            <button type="button" onClick={() => setFormPick(formPick === "wl" ? "" : "wl")} aria-expanded={formPick === "wl"} className={FORM_ADD}>
+                              {formPick === "wl" ? "Close list" : "+ Add worship leader"}
+                            </button>
+                            {formPick === "wl" && (
                           <div className="space-y-0.5 max-h-44 overflow-y-auto pr-1">
                             {wlCandidates.map(m => {
                               const memberRoles = ((m as any).roles || []).join(", ") || "Member";
@@ -1910,11 +1736,14 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                             })}
                             {wlCandidates.length === 0 && !editSchedWorshipLeader && <p className="text-xs text-gray-400 italic px-2">No members with Worship Leader role found</p>}
                           </div>
+                            )}
+                            </>
+                          )}
                         </div>
 
                         {/* ── BACKUP SINGERS ─────────────────────── */}
                         <div>
-                          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Backup Singers</p>
+                          <p className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Backup Singers</p>
                           {editSchedBackupSingers.length > 0 && (
                             <div className="space-y-1.5 mb-2">
                               {editSchedBackupSingers.map((bs, i) => (
@@ -1930,6 +1759,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                               ))}
                             </div>
                           )}
+                          <button type="button" onClick={() => setFormPick(formPick === "bs" ? "" : "bs")} aria-expanded={formPick === "bs"} className={FORM_ADD}>
+                              {formPick === "bs" ? "Done adding" : "+ Add backup singer"}
+                            </button>
+                          {formPick === "bs" && (
                           <div className="space-y-0.5 max-h-36 overflow-y-auto pr-1">
                             {bsCandidates.map(m => {
                               const memberRoles = ((m as any).roles || []).join(", ") || "Member";
@@ -1957,11 +1790,12 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                             })}
                             {bsCandidates.length === 0 && editSchedBackupSingers.length === 0 && <p className="text-xs text-gray-400 italic px-2">No members with Backup Singer role found</p>}
                           </div>
+                          )}
                         </div>
 
                         {/* ── MUSICIANS / INSTRUMENTS ─────────────── */}
                         <div>
-                          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Musicians / Instruments</p>
+                          <p className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Musicians / Instruments</p>
 
                           {/* ── Template picker row ── */}
                           <div className="mb-3 rounded-xl overflow-hidden border border-gray-100 dark:border-white/[0.08] bg-gray-50 dark:bg-gray-800/60">
@@ -2083,7 +1917,12 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
 
                           {/* Manual picker — shown only when Assign Manual is checked */}
                           {assignMusiciansManual && (
-                            <div className="space-y-0.5 max-h-44 overflow-y-auto pr-1">
+                            <>
+                            <button type="button" onClick={() => setFormPick(formPick === "mu" ? "" : "mu")} aria-expanded={formPick === "mu"} className={FORM_ADD}>
+                              {formPick === "mu" ? "Done adding" : "+ Add musician"}
+                            </button>
+                            {formPick === "mu" && (
+                            <div className="space-y-0.5 max-h-52 overflow-y-auto pr-1">
                             {muCandidates.map(m => {
                                 const allRoles: string[] = ((m as any).roles || []).filter((r: string) => r.trim());
                                 const instrumentRoles = allRoles.filter(r => INSTRUMENTALIST_ROLES.includes(r));
@@ -2141,22 +1980,41 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                               })}
                               {muCandidates.length === 0 && editSchedMusicians.length === 0 && <p className="text-xs text-gray-400 italic px-2">No members with instrument roles found</p>}
                             </div>
+                            )}
+                            </>
                           )}
                         </div>
 
+                        </>)}
                         {/* ── SONG LINE-UP ─────────────────────────── */}
+                        {stepKey === "songs" && (
                         <div>
-                          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Song Line-Up</p>
+                          <p className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Song Line-Up</p>
                           <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl px-3 py-2.5 mb-3 text-xs text-amber-700 dark:text-amber-400">
                             <BookOpen size={14} className="shrink-0" />
                             <span>Add new songs in <strong className="text-amber-800 dark:text-amber-300">Song Management</strong> before building the lineup, especially for new songs.</span>
                           </div>
 
-                          {/* Joyful — hidden for Midweek Service */}
-                          {!isMidweek && (
+                          {/* Joyful — optional for Midweek Service */}
                             <div className="mb-3">
-                              <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1.5 flex items-center gap-1.5"><Sun size={12} /> JOYFUL <span className="text-gray-400 font-normal normal-case">(pick one)</span></p>
-                              <input type="text" value={joyfulSearch} onChange={e => setJoyfulSearch(e.target.value)}
+                              <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1.5 flex items-center gap-1.5"><Sun size={12} /> JOYFUL <span className="text-gray-400 font-normal normal-case">{isMidweek ? "(optional)" : "(pick one)"}</span></p>
+                              {editSchedSongLineup.joyful ? (
+                              <div className={`${DETAIL_CARD} flex items-center gap-3 px-3.5 py-2.5`}>
+                                <span className="w-10 h-10 shrink-0 rounded-xl bg-indigo-600 text-white flex items-center justify-center">♪</span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{toSafeTitle(allSongs.find(sg => sg.id === editSchedSongLineup.joyful)?.title ?? "Unknown song")}</span>
+                                  <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{allSongs.find(sg => sg.id === editSchedSongLineup.joyful)?.artist}</span>
+                                </span>
+                                <button type="button" aria-label="Remove joyful song" onClick={() => { setEditSchedSongLineup(prev => ({ ...prev, joyful: undefined })); setFormPick(""); }} className="w-10 h-10 shrink-0 flex items-center justify-center text-gray-400 hover:text-red-400"><X size={16} /></button>
+                              </div>
+                            ) : (
+                              <>
+                                <button type="button" onClick={() => setFormPick(formPick === "joyful" ? "" : "joyful")} aria-expanded={formPick === "joyful"} className={FORM_ADD}>
+                              {formPick === "joyful" ? "Close list" : "+ Choose joyful song"}
+                            </button>
+                                {formPick === "joyful" && (
+                                  <div>
+                                    <input type="text" value={joyfulSearch} onChange={e => setJoyfulSearch(e.target.value)}
                                 placeholder="Search joyful songs…"
                                 className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/50 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 placeholder-gray-400 mb-2" />
                               <div className="space-y-0.5 max-h-40 overflow-y-auto pr-1">
@@ -2174,13 +2032,32 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                                   </button>
                                 ))}
                               </div>
-                            </div>
-                          )}
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
 
                           {/* Solemn */}
                           <div>
                             <p className="text-xs font-semibold text-indigo-500 dark:text-indigo-400 mb-1.5 flex items-center gap-1.5"><Music size={12} /> SOLEMN <span className="text-gray-400 font-normal normal-case">(pick one)</span></p>
-                            <input type="text" value={solemnSearch} onChange={e => setSolemnSearch(e.target.value)}
+                            {editSchedSongLineup.solemn ? (
+                              <div className={`${DETAIL_CARD} flex items-center gap-3 px-3.5 py-2.5`}>
+                                <span className="w-10 h-10 shrink-0 rounded-xl bg-indigo-600 text-white flex items-center justify-center">♪</span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{toSafeTitle(allSongs.find(sg => sg.id === editSchedSongLineup.solemn)?.title ?? "Unknown song")}</span>
+                                  <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{allSongs.find(sg => sg.id === editSchedSongLineup.solemn)?.artist}</span>
+                                </span>
+                                <button type="button" aria-label="Remove solemn song" onClick={() => { setEditSchedSongLineup(prev => ({ ...prev, solemn: undefined })); setFormPick(""); }} className="w-10 h-10 shrink-0 flex items-center justify-center text-gray-400 hover:text-red-400"><X size={16} /></button>
+                              </div>
+                            ) : (
+                              <>
+                                <button type="button" onClick={() => setFormPick(formPick === "solemn" ? "" : "solemn")} aria-expanded={formPick === "solemn"} className={FORM_ADD}>
+                              {formPick === "solemn" ? "Close list" : "+ Choose solemn song"}
+                            </button>
+                                {formPick === "solemn" && (
+                                  <div>
+                                    <input type="text" value={solemnSearch} onChange={e => setSolemnSearch(e.target.value)}
                               placeholder="Search solemn songs…"
                               className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 placeholder-gray-400 mb-2" />
                             <div className="space-y-0.5 max-h-40 overflow-y-auto pr-1">
@@ -2198,15 +2075,21 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                                 </button>
                               ))}
                             </div>
+                                  </div>
+                                )}
+                              </>
+                            )}
                           </div>
                         </div>
+                        )}
                       </>
                     );
                   })()}
 
+                  {stepKey === "notes" && (<>
                   {/* Notes */}
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Notes / Announcements</label>
+                    <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Notes / Announcements</label>
                     <AutoTextarea
                       value={editSchedNotes}
                       onChange={e => setEditSchedNotes(e.target.value)}
@@ -2217,27 +2100,36 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                     />
                   </div>
 
-                  {/* Save / Delete */}
-                  {!isDatePast && (
-                    <div className="flex flex-col gap-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                  </>)}
+              </div>
+
+              {!isDatePast && (
+                <div className="shrink-0 px-4 py-3 border-t border-gray-200 dark:border-gray-700">
+                  <div className="flex gap-2">
+                    {stepIndex > 0 && (
+                      <button type="button" onClick={() => goStep(stepIndex - 1)} className="w-24 min-h-[46px] shrink-0 rounded-xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700">Back</button>
+                    )}
+                    {stepIndex < steps.length - 1 ? (
+                      <button type="button" onClick={() => goStep(stepIndex + 1)} className="flex-1 min-h-[46px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+                        Next: {steps[stepIndex + 1][1]}
+                      </button>
+                    ) : (
                       <button
                         onClick={() => { setPreviewTab("summary"); setShowPreviewBeforeSave(true); }}
                         disabled={isSavingSchedule}
-                        className="w-full py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-sm font-semibold rounded-xl transition-all disabled:opacity-60 shadow-sm shadow-indigo-500/30 flex items-center justify-center gap-2"
-                      >
-                        <Eye size={15} />
+                        className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-60">
+                        <Eye size={16} />
                         {editingExisting ? "Review & Update" : "Review & Save"}
                       </button>
-                      {editingExisting && (
-                        <button onClick={handleDeleteSchedule} className="w-full py-2 text-red-500 hover:text-red-600 text-sm font-semibold rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 transition-all">
-                          Remove Event
-                        </button>
-                      )}
-                    </div>
+                    )}
+                  </div>
+                  {editingExisting && stepIndex === steps.length - 1 && (
+                    <button onClick={handleDeleteSchedule} className="w-full min-h-[40px] mt-1 text-red-500 hover:text-red-600 text-sm font-bold rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20">
+                      Remove Event
+                    </button>
                   )}
                 </div>
-              ) : null}
-              </div>
+              )}
             </div>
           );
         })()}
@@ -2257,173 +2149,84 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
       const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
       const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
       return (
-        <div className="fixed inset-0 z-[700] flex items-center justify-center bg-black/60 backdrop-blur-md px-4 py-8" style={{ touchAction: "none", overscrollBehavior: "none" }} onClick={() => setShowPreviewBeforeSave(false)}>
-          <div
-            className="relative w-full max-w-[460px] flex flex-col bg-white dark:bg-gray-900 rounded-2xl overflow-hidden shadow-2xl ring-1 ring-black/20"
-            onClick={e => e.stopPropagation()}
-            style={{ maxHeight: "min(80dvh, 680px)" }}
-          >
+        <div className={POPUP_WRAP + " z-[700]"} style={{ touchAction: "none", overscrollBehavior: "none" }} onClick={() => setShowPreviewBeforeSave(false)}>
+          <div role="dialog" aria-label="Review before saving" className={POPUP_BOX} onClick={e => e.stopPropagation()}>
+            <div className="sm:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
             {/* ── Header ── */}
-            <div className="shrink-0 bg-gradient-to-135 bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 px-5 py-4">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                    <Eye size={15} className="text-white" />
-                  </div>
-                  <div>
-                    <p className="text-white font-extrabold text-sm tracking-tight leading-tight">Review Before Saving</p>
-                    <p className="text-indigo-200 text-[11px] mt-0.5">Check everything looks right</p>
-                  </div>
-                </div>
-                <button onClick={() => setShowPreviewBeforeSave(false)} className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all">
-                  <X size={14} />
+            <div className="shrink-0 flex items-center gap-3 px-4 pt-3 pb-3">
+              <span className="min-w-[56px] h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-3xl leading-none font-extrabold">{_date ? Number(_date.slice(8)) : ""}</span>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-bold leading-tight text-gray-900 dark:text-white">Review before saving</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400 break-words">{_evName}, {dateLabel}</p>
+              </div>
+              <button onClick={() => setShowPreviewBeforeSave(false)} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
+            </div>
+
+            <div role="tablist" className="shrink-0 mx-4 mb-3 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60">
+              {(["summary", "email"] as const).map(tab => (
+                <button key={tab} role="tab" aria-selected={previewTab === tab} onClick={() => setPreviewTab(tab)}
+                  className={`min-h-[40px] rounded-xl text-sm font-bold transition-colors ${previewTab === tab ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+                  {tab === "summary" ? "Summary" : "Email"}
                 </button>
-              </div>
-              {/* Tabs */}
-              <div className="flex gap-1 bg-white/10 rounded-xl p-1">
-                {(["summary", "email"] as const).map(tab => (
-                  <button
-                    key={tab}
-                    onClick={() => setPreviewTab(tab)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      previewTab === tab ? "bg-white text-violet-700 shadow-sm" : "text-white/70 hover:text-white"
-                    }`}
-                  >
-                    {tab === "summary" ? "📋 Event Summary" : "📧 Email Preview"}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
 
             {/* ── Scrollable Body ── */}
-            <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", overscrollBehavior: "contain" }}>
+            <div key={previewTab} className="flex-1 min-h-0 overflow-y-auto border-t border-gray-200 dark:border-gray-700" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", overscrollBehavior: "contain" }}>
 
               {/* ── SUMMARY TAB ── */}
-              {previewTab === "summary" && (
-                <div className="p-4 space-y-3">
-                  {/* Event name + date */}
-                  <div className="rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 dark:from-violet-900/20 dark:to-indigo-900/20 border border-violet-100 dark:border-violet-700/30 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="inline-block text-[10px] font-bold text-violet-600 dark:text-violet-400 uppercase tracking-widest mb-1">{serviceLabel}</span>
-                        <h3 className="font-extrabold text-lg text-gray-900 dark:text-white leading-tight">{_evName}</h3>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5"><span>📅</span>{dateLabel}</p>
-                      </div>
-                      <div className="text-3xl shrink-0">{eventEmoji(_evName)}</div>
-                    </div>
-                  </div>
-
-                  {/* Worship Leader */}
-                  {editSchedWorshipLeader && (() => {
-                    const wlPhoto = editSchedWorshipLeader.photo || allMembers.find(m => m.id === editSchedWorshipLeader.memberId)?.photo || "";
-                    return (
-                      <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                        <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2">🎤 Worship Leader</p>
-                        <div className="flex items-center gap-3">
-                          {wlPhoto
-                            ? <img src={wlPhoto} className="w-10 h-10 rounded-full object-cover ring-2 ring-violet-300 dark:ring-violet-600" alt="" />
-                            : <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white font-bold text-sm ring-2 ring-violet-300 dark:ring-violet-600">{editSchedWorshipLeader.name[0]}</div>
-                          }
-                          <div>
-                            <span className="font-bold text-sm text-gray-900 dark:text-white block">{editSchedWorshipLeader.name}</span>
-                            <span className="text-[11px] text-violet-500 dark:text-violet-400">Worship Leader</span>
+              {previewTab === "summary" && (() => {
+                const people = (list: { name: string; role?: string }[], showRole: boolean) =>
+                  list.map((m, i) => (
+                    <span key={i} className="block break-words">
+                      {m.name}{showRole && m.role ? <span className="ml-1.5 text-xs font-normal text-gray-500 dark:text-gray-400">{m.role}</span> : null}
+                    </span>
+                  ));
+                type Row = [string, React.ReactNode];
+                const roles = editSchedAssignments.filter(a => a.members.length > 0);
+                const groups: [string, Row[]][] = [
+                  ["Team", [
+                    ["Worship leader", editSchedWorshipLeader?.name],
+                    ["Backup singers", editSchedBackupSingers.length > 0 && people(editSchedBackupSingers, false)],
+                    ["Musicians", editSchedMusicians.length > 0 && people(editSchedMusicians, true)],
+                  ]],
+                  ["Other roles", roles.map((a): Row => [a.role, people(a.members, false)])],
+                  ["Songs", [
+                    ["Solemn", sSong && toSafeTitle(sSong.title)],
+                    ["Joyful", jSong && toSafeTitle(jSong.title)],
+                  ]],
+                ];
+                return (
+                  <div className="px-4 py-3 space-y-3">
+                    {groups.map(([title, rows]) => {
+                      const filled = rows.filter(r => !!r[1]);
+                      if (!filled.length) return null;
+                      return (
+                        <div key={title}>
+                          <p className="pb-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">{title}</p>
+                          <div className={`${DETAIL_CARD} divide-y divide-gray-200 dark:divide-gray-700`}>
+                            {filled.map(([label, value], i) => (
+                              <div key={i} className="flex gap-3 px-3.5 py-2.5">
+                                <span className="w-28 shrink-0 pt-0.5 text-xs font-bold text-gray-500 dark:text-gray-400 break-words">{label}</span>
+                                <span className="flex-1 min-w-0 text-sm font-bold text-gray-900 dark:text-white">{value}</span>
+                              </div>
+                            ))}
                           </div>
                         </div>
+                      );
+                    })}
+                    {editSchedNotes?.trim() && (
+                      <div>
+                        <p className="pb-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">Notes</p>
+                        <p className={`${DETAIL_CARD} px-3.5 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words text-gray-800 dark:text-gray-200`}>{editSchedNotes.trim()}</p>
                       </div>
-                    );
-                  })()}
-
-                  {/* Backup Singers */}
-                  {editSchedBackupSingers.length > 0 && (
-                    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                      <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2.5">🎙️ Backup Singers</p>
-                      <div className="space-y-2">
-                        {editSchedBackupSingers.map((m, i) => {
-                          const bsPhoto = m.photo || allMembers.find(mb => mb.id === m.memberId)?.photo || "";
-                          return (
-                            <div key={i} className="flex items-center gap-2.5">
-                              {bsPhoto
-                                ? <img src={bsPhoto} className="w-8 h-8 rounded-full object-cover shrink-0 ring-1 ring-pink-200 dark:ring-pink-700" alt="" />
-                                : <div className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-500 to-rose-500 text-white flex items-center justify-center text-xs font-bold shrink-0">{m.name[0]}</div>
-                              }
-                              <div className="min-w-0">
-                                <span className="text-sm font-semibold text-gray-900 dark:text-white block truncate">{m.name}</span>
-                                {m.role && <span className="text-[11px] text-pink-500 dark:text-pink-400">{m.role}</span>}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Musicians */}
-                  {editSchedMusicians.length > 0 && (
-                    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                      <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2.5">🎸 Musicians</p>
-                      <div className="space-y-2">
-                        {editSchedMusicians.map((m, i) => {
-                          const muPhoto = m.photo || allMembers.find(mb => mb.id === m.memberId)?.photo || "";
-                          return (
-                            <div key={i} className="flex items-center gap-2.5">
-                              {muPhoto
-                                ? <img src={muPhoto} className="w-8 h-8 rounded-full object-cover shrink-0 ring-1 ring-indigo-200 dark:ring-indigo-700" alt="" />
-                                : <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">{m.name[0]}</div>
-                              }
-                              <span className="text-sm font-semibold text-gray-900 dark:text-white min-w-0 flex-1 truncate">{m.name}</span>
-                              <span className="text-[11px] font-medium text-indigo-500 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/40 px-2 py-0.5 rounded-full shrink-0">{m.role}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Other Assignments */}
-                  {editSchedAssignments.filter(a => a.members.length > 0).length > 0 && (
-                    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">👥 Other Roles</p>
-                      <div className="space-y-2">
-                        {editSchedAssignments.filter(a => a.members.length > 0).map((asgn, i) => (
-                          <div key={i}>
-                            <p className="text-[10px] font-bold text-violet-500 dark:text-violet-400 uppercase tracking-wide">{asgn.role}</p>
-                            <p className="text-sm text-gray-800 dark:text-gray-200">{asgn.members.map(m => m.name).join(", ")}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Song Lineup */}
-                  {(jSong || sSong) && (
-                    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">🎵 Song Lineup</p>
-                      <div className="space-y-1.5">
-                        {sSong && (
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 text-[10px] font-bold uppercase tracking-wide shrink-0">Solemn</span>
-                            <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">{toSafeTitle(sSong.title)}</span>
-                          </div>
-                        )}
-                        {jSong && (
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 text-[10px] font-bold uppercase tracking-wide shrink-0">Joyful</span>
-                            <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">{toSafeTitle(jSong.title)}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Notes */}
-                  {editSchedNotes?.trim() && (
-                    <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-700/30 p-3">
-                      <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-1.5">📝 Notes</p>
-                      <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">{editSchedNotes.trim()}</p>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                    {!editSchedNotes?.trim() && groups.every(g => g[1].every(r => !r[1])) && (
+                      <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Nothing added yet besides the event name and date.</p>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* ── EMAIL TAB ── */}
               {previewTab === "email" && (
@@ -2497,18 +2300,15 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
             </div>
 
             {/* ── Footer ── */}
-            <div className="shrink-0 border-t border-gray-100 dark:border-white/[0.08] bg-white dark:bg-gray-900 px-4 py-3 flex gap-3">
-              <button
-                onClick={() => setShowPreviewBeforeSave(false)}
-                className="flex-1 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all"
-              >
+            <div className="shrink-0 border-t border-gray-200 dark:border-gray-700 px-4 py-3 flex gap-2">
+              <button onClick={() => setShowPreviewBeforeSave(false)}
+                className="min-h-[46px] px-4 shrink-0 rounded-xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700">
                 Back to Edit
               </button>
               <button
                 onClick={() => { setShowPreviewBeforeSave(false); handleSaveSchedule(); }}
                 disabled={isSavingSchedule}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-sm font-bold hover:from-violet-500 hover:to-indigo-500 transition-all shadow-lg shadow-violet-500/20 flex items-center justify-center gap-2 disabled:opacity-60"
-              >
+                className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-60">
                 {isSavingSchedule
                   ? <><Loader2 size={15} className="animate-spin" /> Saving…</>
                   : editingExisting ? "Confirm Update" : "Confirm & Save"
@@ -2534,30 +2334,19 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
       const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
       const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
       return (
-        <div
-          className="fixed inset-0 z-[600] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-          onClick={() => setShowEmailPreview(false)}
-        >
-          <div
-            className="relative w-full max-w-[480px] max-h-[90dvh] flex flex-col rounded-2xl overflow-hidden shadow-2xl ring-1 ring-black/10"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* ─ Sticky top bar ─ */}
-            <div className="flex-shrink-0 flex items-center justify-between bg-white border-b border-slate-200 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Eye size={14} className="text-violet-600" />
-                <span className="text-xs font-semibold text-violet-600 tracking-wide">Email Preview</span>
-                <span className="text-xs text-slate-400">— what your team will receive</span>
+        <div className={POPUP_WRAP + " z-[600]"} onClick={() => setShowEmailPreview(false)}>
+          <div role="dialog" aria-label="Email preview" className={POPUP_BOX} onClick={e => e.stopPropagation()}>
+            <div className="sm:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
+            <div className="shrink-0 flex items-center gap-3 px-4 pt-3 pb-3 border-b border-gray-200 dark:border-gray-700">
+              <span className="min-w-[56px] h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-3xl leading-none font-extrabold">{Number(_ev.date.slice(8))}</span>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-bold leading-tight text-gray-900 dark:text-white">Email preview</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400">What your team will receive</p>
               </div>
-              <button
-                onClick={() => setShowEmailPreview(false)}
-                className="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 transition-all"
-              >
-                <X size={14} />
-              </button>
+              <button onClick={() => setShowEmailPreview(false)} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
             </div>
             {/* ─ Scrollable email body (light theme matching actual email) ─ */}
-            <div className="overflow-y-auto" style={{ background: "#f1f5f9", fontFamily: "'Segoe UI', Arial, sans-serif" }}>
+            <div className="flex-1 min-h-0 overflow-y-auto" style={{ background: "#f1f5f9", fontFamily: "'Segoe UI', Arial, sans-serif" }}>
               <div style={{ padding: "20px 14px" }}>
                 <div style={{ background: "#ffffff", borderRadius: 14, overflow: "hidden", border: "1px solid #e2e8f0", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
                   {/* Header gradient */}
@@ -2675,45 +2464,32 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
         bdaySending === "sent" ||
         (!bdayLoadingWishes && !!user?.uid && bdayWishers.includes(user.uid));
       return (
-      <div className="fixed inset-0 z-[700] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4" onClick={() => setBdayModal(null)}>
-        <div className="w-full max-w-sm bg-white dark:bg-gray-800 border border-pink-200 dark:border-pink-800/60 rounded-2xl shadow-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
-
+      <div className={POPUP_WRAP + " z-[700]"} onClick={() => setBdayModal(null)}>
+        <div role="dialog" aria-label="Birthday greetings" className={POPUP_BOX} onClick={e => e.stopPropagation()}>
+          <div className="sm:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
           {/* Header */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-2xl">🎂</span>
-              <div>
-                <p className="text-sm font-bold text-gray-800 dark:text-white">Birthday Greetings</p>
-                <p className="text-xs text-pink-500 font-medium">{bdayModal.member.name}</p>
-              </div>
-            </div>
-            <button onClick={() => setBdayModal(null)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 transition-colors">
-              <X size={16} />
-            </button>
-          </div>
-
-          {/* Celebrant avatar */}
-          <div className="flex justify-center">
+          <div className="shrink-0 flex items-center gap-3 px-4 pt-3 pb-3 border-b border-gray-200 dark:border-gray-700">
             {bdayModal.member.photo
-              ? <img src={bdayModal.member.photo} alt={bdayModal.member.name} className="w-16 h-16 rounded-full object-cover ring-4 ring-pink-300 dark:ring-pink-600" />
-              : <div className="w-16 h-16 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 flex items-center justify-center text-white text-2xl font-bold ring-4 ring-pink-300 dark:ring-pink-600">{bdayModal.member.name[0].toUpperCase()}</div>
+              ? <img src={bdayModal.member.photo} alt="" className="w-14 h-14 shrink-0 rounded-full object-cover ring-2 ring-pink-500" />
+              : <div className="w-14 h-14 shrink-0 rounded-full bg-pink-600 flex items-center justify-center text-white text-2xl font-bold">{bdayModal.member.name[0].toUpperCase()}</div>
             }
+            <div className="flex-1 min-w-0">
+              <h3 className="text-lg font-bold leading-tight break-words text-gray-900 dark:text-white">{bdayModal.member.name}</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                🎂 {bdayLoadingWishes || bdayWishes.length === 0 ? "Birthday greetings" : `${bdayWishes.length} birthday ${bdayWishes.length === 1 ? "greeting" : "greetings"}`}
+              </p>
+            </div>
+            <button onClick={() => setBdayModal(null)} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
           </div>
 
           {/* ── READ-ONLY: Birthday Wishes Wall ── */}
-          <div className="space-y-3">
-            {/* Wishes count header */}
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider text-center">
-              💖 Birthday Wishes {bdayLoadingWishes ? "" : bdayWishes.length > 0 ? `· ${bdayWishes.length} sent` : "· Be the first!"}
-            </p>
-
-            {/* Scrollable wishes list */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3">
             {bdayLoadingWishes ? (
-              <div className="flex justify-center py-6"><Loader2 size={20} className="animate-spin text-pink-400" /></div>
+              <div className="flex justify-center py-8"><Loader2 size={20} className="animate-spin text-pink-500" /></div>
             ) : bdayWishes.length === 0 ? (
-              <p className="text-xs text-gray-400 italic text-center py-6">No greetings yet.</p>
+              <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No greetings yet.</p>
             ) : (
-              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              <div className={`${DETAIL_CARD} divide-y divide-gray-200 dark:divide-gray-700`}>
                 {bdayWishes.map((w: any, i: number) => {
                   const isMe = w.userId === user?.uid;
                   // For the current user: fetch live photo from allMembers by email (most reliable)
@@ -2735,17 +2511,13 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                   const firstNameMatch = firstNameMatches.length === 1 ? firstNameMatches[0].photo : "";
                   const memberPhoto = myMemberPhoto || w.photo || fullNameMatch || firstNameMatch || "";
                   return (
-                    <div key={i} className={`flex items-start gap-2.5 rounded-xl p-2.5 border transition-all ${
-                      isMe
-                        ? "bg-pink-100/60 dark:bg-pink-900/20 border-pink-300 dark:border-pink-700/50"
-                        : "bg-pink-50 dark:bg-pink-900/10 border-pink-100 dark:border-pink-800/20"
-                    }`}>
+                    <div key={i} className={`flex items-start gap-3 px-3.5 py-3 ${isMe ? "bg-pink-100/70 dark:bg-pink-900/20" : ""}`}>
                       <WishAvatar photo={memberPhoto} name={w.name} isMe={isMe} />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[11px] font-semibold text-gray-700 dark:text-gray-300 leading-tight">
-                          {w.name}{isMe && <span className="ml-1 text-pink-400 text-[9px] font-bold">(you)</span>}
+                        <p className="text-sm font-bold break-words text-gray-900 dark:text-white">
+                          {w.name}{isMe && <span className="ml-1.5 text-xs font-bold text-pink-600 dark:text-pink-400">(you)</span>}
                         </p>
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed mt-0.5 break-words">{w.message || "Happy Birthday! 🎉"}</p>
+                        <p className="text-sm break-words text-gray-600 dark:text-gray-300">{w.message || "Happy Birthday! 🎉"}</p>
                       </div>
                       {isMe && (
                         <button
@@ -2767,9 +2539,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                             } catch { /* silent */ }
                           }}
                           title="Delete my greeting"
-                          className="shrink-0 p-1 rounded-lg text-gray-300 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors mt-0.5"
+                          aria-label="Delete my greeting"
+                          className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={15} />
                         </button>
                       )}
                     </div>
@@ -2778,7 +2551,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
               </div>
             )}
 
-            <button onClick={() => setBdayModal(null)} className="w-full py-2 text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors rounded-xl border border-gray-200 dark:border-gray-600">
+          </div>
+
+          <div className="shrink-0 border-t border-gray-200 dark:border-gray-700 px-4 py-3">
+            <button onClick={() => setBdayModal(null)} className="w-full min-h-[46px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
               Close
             </button>
           </div>
