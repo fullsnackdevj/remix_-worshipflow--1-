@@ -220,6 +220,14 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
     if (!infoSeen) { localStorage.setItem(INFO_KEY, "1"); setInfoSeen(true); }
   };
 
+  // Escape closes the book and chapter picker, and the note
+  useEffect(() => {
+    if (!showPicker && !showInfo) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") { setShowPicker(false); setShowInfo(false); } };
+    document.addEventListener("keydown", h);
+    return () => document.removeEventListener("keydown", h);
+  }, [showPicker, showInfo]);
+
   const [myVerses, setMyVerses]                 = useState<CollectedVerse[]>([]);
   const [versesLoading, setVersesLoading]       = useState(true);
 
@@ -374,13 +382,6 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
 
   useEffect(() => { setSelVerse(null); }, [translation, bookIdx, chapter]);
 
-  // Escape closes the book and chapter picker
-  useEffect(() => {
-    if (!showPicker) return;
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setShowPicker(false); };
-    document.addEventListener("keydown", h);
-    return () => document.removeEventListener("keydown", h);
-  }, [showPicker]);
 
   const handleSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
@@ -606,58 +607,32 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   return (
     <div className="flex h-full" style={{ background: "var(--wf-reader-bg)", fontFamily: "Inter, sans-serif" }}>
 
-      {/* ── INFO MODAL ── */}
+      {/* ── INFO NOTE: bottom sheet on phones, centred on larger screens ── */}
       {showInfo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)" }}
-          onClick={() => setShowInfo(false)}>
-          <div className="relative w-full max-w-sm overflow-hidden rounded-3xl"
-            style={{ background: "var(--wf-reader-bg)", border: "1px solid rgba(139,92,246,0.25)", boxShadow: "0 32px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(139,92,246,0.08)" }}
-            onClick={e => e.stopPropagation()}>
-
-            {/* ── Hero banner ── */}
-            <div className="relative overflow-hidden px-6 pt-8 pb-6 text-center"
-              style={{ background: "linear-gradient(135deg,rgba(109,40,217,0.35) 0%,rgba(16,185,129,0.12) 100%)" }}>
-              {/* Decorative orbs */}
-              <div className="absolute -top-6 -left-6 w-28 h-28 rounded-full pointer-events-none"
-                style={{ background: "radial-gradient(circle,rgba(139,92,246,0.35),transparent 70%)" }} />
-              <div className="absolute -bottom-4 -right-4 w-24 h-24 rounded-full pointer-events-none"
-                style={{ background: "radial-gradient(circle,rgba(16,185,129,0.25),transparent 70%)" }} />
-              {/* Icon badge */}
-              <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4 relative"
-                style={{ background: "linear-gradient(135deg,rgba(139,92,246,0.5),rgba(16,185,129,0.25))", border: "1px solid rgba(139,92,246,0.4)", boxShadow: "0 8px 24px rgba(139,92,246,0.3)" }}>
-                <Info size={26} style={{ color: "#c4b5fd" }} />
-              </div>
-              <h2 className="text-lg font-extrabold tracking-tight mb-1" style={{ color: "var(--wf-reader-text-1)" }}>A Quick Note</h2>
-              <p className="text-xs font-semibold tracking-widest uppercase" style={{ color: "var(--wf-reader-text-3)" }}>From the WorshipFlow team</p>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/70" onClick={() => setShowInfo(false)}>
+          <div role="dialog" aria-modal="true" aria-label="A Quick Note" onClick={e => e.stopPropagation()}
+            className="relative w-full sm:max-w-xl max-h-[85dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl p-6 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+            <button onClick={() => setShowInfo(false)} aria-label="Close"
+              className="absolute top-3 right-3 w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300">
+              <X size={18} />
+            </button>
+            <h2 className="pr-12 text-xl font-bold text-gray-900 dark:text-white">A Quick Note</h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400">From the WorshipFlow team</p>
+            <div className="mt-4 space-y-3.5 text-[15px] leading-relaxed text-gray-800 dark:text-gray-200">
+              <p>
+                Hello! I hope this helps with your spiritual growth. This module isn't intended to make you lazy or stop you from journaling and carrying your Bible. At the end of the day, <strong className="text-indigo-600 dark:text-indigo-300">these are just tools</strong> — we shouldn't become too dependent on them.
+              </p>
+              <p>
+                It's for a case-to-case basis — so you can read anywhere, with different translations and devotionals for those times you've forgotten your notebook.
+              </p>
+              <p className="p-3.5 rounded-xl font-bold bg-emerald-500/15">
+                The most important thing is that we remain <span className="text-indigo-600 dark:text-indigo-300">attentive to the Holy Spirit's leading</span> in our lives.
+              </p>
+              <p>That's all, thanks! 🙏</p>
             </div>
-
-            {/* ── Body ── */}
-            <div className="px-6 pt-5 pb-2 space-y-4">
-              <div className="pl-3 text-[14px] leading-[1.85]"
-                style={{ color: "var(--wf-reader-text-1)", borderLeft: "2px solid rgba(139,92,246,0.5)" }}>
-                Hello! I hope this helps with your spiritual growth. This module isn't intended to make you lazy or stop you from journaling and carrying your Bible. At the end of the day, <span style={{ color: "#c4b5fd", fontWeight: 600 }}>these are just tools</span> — we shouldn't become too dependent on them.
-              </div>
-              <div className="pl-3 text-[14px] leading-[1.85]"
-                style={{ color: "var(--wf-reader-text-1)", borderLeft: "2px solid rgba(16,185,129,0.5)" }}>
-                It's for a case-to-case basis — so you can read anywhere, with different translations and devotionals for those times you've forgotten your notebook. The most important thing is that we remain <span style={{ color: "#6ee7b7", fontWeight: 600 }}>attentive to the Holy Spirit's leading</span> in our lives. That's all, thanks! 🙏
-              </div>
-            </div>
-
-            {/* ── Footer ── */}
-            <div className="px-6 pb-6 pt-4">
-              <button onClick={() => setShowInfo(false)}
-                className="w-full py-3.5 rounded-2xl text-[14px] font-bold tracking-wide transition-all active:scale-95"
-                style={{ background: "linear-gradient(135deg,rgba(109,40,217,0.9),rgba(139,92,246,0.75))", color: "#fff", boxShadow: "0 4px 20px rgba(109,40,217,0.4)" }}>
-                Got it — keep it real 🙏
-              </button>
-            </div>
-
-            {/* Close X */}
             <button onClick={() => setShowInfo(false)}
-              className="absolute top-3.5 right-3.5 flex items-center justify-center rounded-xl transition-all active:scale-95"
-              style={{ width: 30, height: 30, background: "var(--wf-reader-surface-hi)", color: "var(--wf-reader-text-3)" }}>
-              <X size={14} />
+              className="w-full mt-5 min-h-[46px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+              Got it — keep it real 🙏
             </button>
           </div>
         </div>
