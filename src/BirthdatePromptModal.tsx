@@ -1,3 +1,5 @@
+import PopupCard, { popupTitle, popupText, popupPrimary } from "./PopupCard";
+import { Check } from "lucide-react";
 import React, { useState } from "react";
 import DatePicker from "./DatePicker";
 
@@ -61,83 +63,42 @@ export default function BirthdatePromptModal({ memberName, memberId, onSuccess }
 
   const firstName = memberName.split(" ")[0];
 
-  return (
-    // Fullscreen blocking overlay — no pointer-events on backdrop so nothing behind is reachable
-    <div className="fixed inset-0 z-[500] flex items-start sm:items-center justify-center bg-gray-950/80 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-3xl shadow-2xl my-auto">
-
-        {done ? (
-          /* ── Success state ── */
-          <div className="flex flex-col items-center justify-center py-14 px-8 text-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-3xl animate-bounce">
-              🎉
-            </div>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Thank you, {firstName}!</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Your birthday <span className="font-semibold text-indigo-500">{formatBirthdateDisplay(birthdate)}</span> has been saved successfully.
-            </p>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              <p className="text-xs text-emerald-500 dark:text-emerald-400 font-medium">Closing automatically…</p>
-            </div>
-          </div>
-        ) : (
-          /* ── Prompt state ── */
-          <>
-            {/* Header */}
-            <div className="bg-gradient-to-br from-indigo-600 to-violet-600 px-8 py-8 text-white text-center">
-              <div className="text-4xl mb-3">🎂</div>
-              <h2 className="text-xl font-bold leading-tight">One quick update, {firstName}!</h2>
-              <p className="text-indigo-200 text-sm mt-1.5 leading-relaxed">
-                WorshipFlow has been updated. Please enter your birthdate so we can celebrate with you!
-              </p>
-            </div>
-
-            {/* Body */}
-            <div className="px-8 py-6 space-y-5">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                  Your Birthdate <span className="text-red-500">*</span>
-                </label>
-                <DatePicker
-                  value={birthdate}
-                  onChange={v => { setBirthdate(v); setError(""); }}
-                  max={todayYMD}
-                  min="1920-01-01"
-                  placeholder="Select your birthdate"
-                  error={!!error}
-                />
-                {error && (
-                  <p className="mt-2 flex items-center gap-1.5 text-xs text-red-500 font-medium">
-                    <span>⚠️</span> {error}
-                  </p>
-                )}
-              </div>
-
-              <p className="text-[11px] text-gray-400 dark:text-gray-600 leading-relaxed">
-                This information is used only to celebrate your birthday within the team. It is kept private and only visible to administrators.
-              </p>
-
-              <button
-                onClick={handleSubmit}
-                disabled={saving || !birthdate}
-                className={`w-full py-3 rounded-2xl font-semibold text-sm transition-all shadow-md ${
-                  saving || !birthdate
-                    ? "bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed"
-                    : "bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white shadow-indigo-500/30"
-                }`}
-              >
-                {saving ? "Saving…" : "Save My Birthday"}
-              </button>
-
-              {/* Cannot skip notice */}
-              <p className="text-center text-[11px] text-gray-400 dark:text-gray-600">
-                This step is required to continue using WorshipFlow.
-              </p>
-            </div>
-          </>
-        )}
+  return done ? (
+    <PopupCard label="Birthday saved" z="z-[500]">
+      <span className="mx-auto mb-3 w-14 h-14 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+        <Check size={26} strokeWidth={2.6} />
+      </span>
+      <h2 className={popupTitle}>Thank you, {firstName}!</h2>
+      <p className={popupText} role="status">
+        Your birthday <span className="font-bold text-indigo-600 dark:text-indigo-400">{formatBirthdateDisplay(birthdate)}</span> has been saved.
+      </p>
+    </PopupCard>
+  ) : (
+    <PopupCard
+      label="Add your birthdate"
+      z="z-[500]"
+      footer={
+        <button type="button" onClick={handleSubmit} disabled={saving || !birthdate} className={popupPrimary}>
+          {saving ? "Saving…" : "Save my birthday"}
+        </button>
+      }
+    >
+      <h2 className={popupTitle}>One quick update, {firstName}!</h2>
+      <p className={popupText}>Please enter your birthdate so we can celebrate with you.</p>
+      <div className="mt-4 text-left">
+        <DatePicker
+          value={birthdate}
+          onChange={v => { setBirthdate(v); setError(""); }}
+          max={todayYMD}
+          min="1920-01-01"
+          placeholder="Select your birthdate"
+          error={!!error}
+        />
+        {error && <p role="alert" className="mt-1.5 text-xs font-bold text-red-500">{error}</p>}
       </div>
-    </div>
+      <p className="mt-3 text-[11.5px] leading-relaxed text-gray-500 dark:text-gray-400">
+        Only used to celebrate your birthday in the team. Kept private and visible only to administrators. This step is required.
+      </p>
+    </PopupCard>
   );
 }

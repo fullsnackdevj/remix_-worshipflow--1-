@@ -81,7 +81,8 @@ const LiveStageView       = lazy(() => import("./LiveStageView"));
 import AutoTextarea from "./AutoTextarea";
 import DatePicker from "./DatePicker";
 
-import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare, CircleX, Info } from "lucide-react";
+import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare, CircleX, Info, Megaphone } from "lucide-react";
+import PopupCard, { popupTitle, popupText, popupPrimary, popupSecondary } from "./PopupCard";
 import { Song, Tag, Member, ScheduleMember, Schedule } from "./types";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import LineupPlayer, { LineupTrack, CurrentUser } from "./LineupPlayer";
@@ -1172,127 +1173,75 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
       {/* 🔔 Push Notification Permission Banner — iOS-safe (requires user tap) */}
       {showPushPrompt && (
-        <div className="fixed top-0 left-0 right-0 z-[100] animate-slide-down">
-          <div className="mx-3 mt-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 shadow-2xl border border-indigo-500/30 overflow-hidden">
-            <div className="flex items-center gap-3 px-4 py-3.5">
-              <div className="shrink-0 w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
-                <Bell size={18} className="text-white" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white leading-tight">Stay notified!</p>
-                <p className="text-[11px] text-indigo-200 leading-tight mt-0.5">Get alerts for new songs & events directly on your phone.</p>
-              </div>
-              <button
-                onClick={requestPushPermission}
-                className="shrink-0 px-3.5 py-1.5 bg-white text-indigo-700 text-xs font-bold rounded-xl hover:bg-indigo-50 active:scale-95 transition-all shadow-md"
-              >
-                Enable
-              </button>
-              <button
-                onClick={dismissPushPrompt}
-                className="shrink-0 p-1.5 text-white/70 hover:text-white transition-colors rounded-lg hover:bg-white/10"
-                aria-label="Dismiss"
-              >
-                <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" /></svg>
-              </button>
+        <div className="fixed top-0 inset-x-0 z-[100] animate-slide-down">
+          <div className="mx-3 mt-[calc(env(safe-area-inset-top,0px)+12px)] sm:ml-auto sm:max-w-[420px] flex items-center gap-2.5 p-2.5 rounded-[20px] border border-white/15 shadow-2xl bg-[#030108] bg-cover"
+            style={{ backgroundImage: "linear-gradient(#030108b8,#030108b8), url(/signin-bg.webp)", backgroundPosition: "center 56%" }}>
+            <img src="/icon-192x192.png" alt="" className="shrink-0 w-11 h-11" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[13.5px] font-extrabold text-white leading-tight">Stay notified</p>
+              <p className="text-[11.5px] text-gray-300 leading-snug mt-0.5">Get alerts for new songs and events on your phone.</p>
             </div>
+            <button
+              onClick={requestPushPermission}
+              className="shrink-0 min-h-[36px] px-3.5 bg-white text-gray-900 text-[12.5px] font-extrabold rounded-xl hover:bg-gray-100"
+            >
+              Enable
+            </button>
+            <button
+              onClick={dismissPushPrompt}
+              className="shrink-0 p-1.5 text-gray-300 hover:text-white rounded-lg"
+              aria-label="Dismiss"
+            >
+              <X size={16} />
+            </button>
           </div>
         </div>
       )}
 
       {/* 🔔 Forced Push Notification Modal — shows after 2 skips, every session until enabled */}
       {showForcedPushModal && (
-        <div className="fixed inset-0 z-[500] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm px-4 pb-4 sm:pb-0">
-          <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-3xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
-            {/* Top gradient strip */}
-            <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-
-            <div className="px-6 pt-6 pb-7 space-y-5">
-              {/* Icon + heading */}
-              <div className="flex flex-col items-center text-center gap-3">
-                <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                  <Bell size={30} className="text-white" />
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 border-2 border-white dark:border-gray-900 animate-pulse" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900 dark:text-white">Enable Notifications</h2>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 leading-snug">
-                    Stay in sync with your team — don't miss a beat.
-                  </p>
-                </div>
-              </div>
-
-              {/* Benefit bullets */}
-              <ul className="space-y-2.5">
-                {[
-                  { icon: "📣", text: "Get instant alerts when an Assembly Call is triggered" },
-                  { icon: "🎵", text: "Know when new songs or setlists are added" },
-                  { icon: "📅", text: "Never miss schedule updates or event changes" },
-                  { icon: "📬", text: "Receive team broadcasts even when the app is closed" },
-                ].map(({ icon, text }) => (
-                  <li key={text} className="flex items-start gap-2.5">
-                    <span className="text-base shrink-0 mt-0.5">{icon}</span>
-                    <span className="text-sm text-gray-600 dark:text-gray-300 leading-snug">{text}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {/* CTA */}
-              <button
-                onClick={requestPushPermission}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
-              >
-                <Bell size={16} />
-                Enable Notifications
-              </button>
-
-              {/* Low-key skip */}
-              <button
-                onClick={dismissForcedPushModal}
-                className="w-full text-center text-xs text-gray-400 dark:text-gray-600 hover:text-gray-500 dark:hover:text-gray-500 transition-colors py-1"
-              >
-                Maybe later
-              </button>
-            </div>
-          </div>
-        </div>
+        <PopupCard
+          label="Enable notifications"
+          z="z-[500]"
+          footer={<>
+            <button onClick={requestPushPermission} className={popupPrimary}>Enable notifications</button>
+            <button onClick={dismissForcedPushModal} className="w-full min-h-[36px] text-[13px] font-extrabold text-gray-500 dark:text-gray-400">
+              Maybe later
+            </button>
+          </>}
+        >
+          <h2 className={popupTitle}>Enable notifications</h2>
+          <p className={popupText}>Stay in sync with your team.</p>
+          <ul className="mt-4 space-y-2.5 text-left">
+            {[
+              { Icon: Megaphone, text: "Instant alerts when an Assembly Call is triggered" },
+              { Icon: Music, text: "Know when new songs or setlists are added" },
+              { Icon: Calendar, text: "Never miss schedule updates or event changes" },
+              { Icon: Mail, text: "Get team broadcasts even when the app is closed" },
+            ].map(({ Icon, text }) => (
+              <li key={text} className="flex items-start gap-2.5">
+                <Icon size={18} className="shrink-0 text-indigo-500 dark:text-indigo-400" />
+                <span className="text-[13px] font-semibold leading-snug text-gray-700 dark:text-gray-200">{text}</span>
+              </li>
+            ))}
+          </ul>
+        </PopupCard>
       )}
 
-      {/* 👉 POKE RECEIVED — funny centered interrupt */}
+      {/* 👉 POKE RECEIVED — interrupt from a teammate */}
       {activePoke && (
-        <div className="fixed inset-0 z-[600] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
-          <div className="w-full max-w-xs bg-white dark:bg-gray-900 rounded-3xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-700 text-center">
-            {/* Rainbow top bar */}
-            <div className="h-2 w-full bg-gradient-to-r from-pink-500 via-yellow-400 to-indigo-500" />
-
-            <div className="px-6 pt-6 pb-7 space-y-4">
-              {/* Bouncing poke finger + sender avatar */}
-              <div className="flex flex-col items-center gap-3">
-                <span className="text-5xl select-none animate-bounce">👉</span>
-                {activePoke.fromPhoto
-                  ? <img src={activePoke.fromPhoto} alt={activePoke.fromName} className="w-14 h-14 rounded-full ring-4 ring-indigo-400 object-cover" />
-                  : <div className="w-14 h-14 rounded-full bg-indigo-200 dark:bg-indigo-800 flex items-center justify-center text-2xl font-bold text-indigo-700 dark:text-indigo-300">{activePoke.fromName?.[0]?.toUpperCase() ?? "?"}</div>
-                }
-              </div>
-
-              {/* Text */}
-              <div>
-                <p className="text-base font-bold text-gray-900 dark:text-white">
-                  {activePoke.fromName} poked you! 😳
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 leading-snug">{activePoke.message}</p>
-              </div>
-
-              {/* Dismiss */}
-              <button
-                onClick={() => setActivePoke(null)}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-indigo-500 text-white font-bold text-sm shadow-lg active:scale-95 transition-all"
-              >
-                😂 Got it!
-              </button>
-            </div>
-          </div>
-        </div>
+        <PopupCard
+          label="Poke"
+          z="z-[600]"
+          footer={<button onClick={() => setActivePoke(null)} className={popupPrimary}>Got it</button>}
+        >
+          {activePoke.fromPhoto
+            ? <img src={activePoke.fromPhoto} alt={activePoke.fromName} className="mx-auto mb-3 w-[60px] h-[60px] rounded-full object-cover" />
+            : <div className="mx-auto mb-3 w-[60px] h-[60px] rounded-full bg-indigo-600 text-white flex items-center justify-center text-xl font-extrabold">{activePoke.fromName?.[0]?.toUpperCase() ?? "?"}</div>
+          }
+          <h2 className={popupTitle}>{activePoke.fromName} poked you!</h2>
+          <p className={popupText}>{activePoke.message}</p>
+        </PopupCard>
       )}
 
       {/* 👤 Profile Setup — blocks UI for users who haven't created their Team Member profile yet */}
@@ -2205,64 +2154,37 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
       {/* ── Design Request Status Update Modal (3x/day for assigned designer) ── */}
       {designReminderOpen && myPendingDesigns.length > 0 && (
-        <div
-          className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4"
-          onClick={() => setDesignReminderOpen(false)}
+        <PopupCard
+          label="Design status update"
+          z="z-[9998]"
+          onBackdrop={() => setDesignReminderOpen(false)}
+          footer={<button onClick={() => setDesignReminderOpen(false)} className={popupSecondary}>Remind me later</button>}
         >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 border border-violet-200 dark:border-violet-500/30 shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 pt-5 pb-4 border-b border-gray-100 dark:border-white/10 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-500/20 border border-violet-200 dark:border-violet-400/30 flex items-center justify-center shrink-0">
-                <Palette size={18} className="text-violet-600 dark:text-violet-300" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  Design Request Status Update
-                </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
-                  If you&apos;ve already finished designing the slides below, please open the card and mark it as <strong>Slides Done</strong> so the team knows.
+          <h2 className={popupTitle}>Design status update</h2>
+          <p className={popupText}>
+            Finished these slides? Open the card and mark it <strong>Slides Done</strong> so the team knows.
+          </p>
+          {myPendingDesigns.map((d) => (
+            <div key={d.id} className="mt-2.5 flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl border border-gray-200 dark:border-gray-700 text-left">
+              <div className="min-w-0">
+                <p className="text-[13px] font-extrabold text-gray-900 dark:text-white truncate">{d.title || "Untitled Sermon"}</p>
+                <p className="text-[11.5px] font-bold text-violet-600 dark:text-violet-300 mt-0.5">
+                  In Design{d.scheduledDate ? `, ${d.scheduledDate}` : ""}
                 </p>
               </div>
-            </div>
-            <div className="p-4 space-y-2.5 max-h-[50vh] overflow-y-auto">
-              {myPendingDesigns.map((d) => (
-                <div
-                  key={d.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-white/[0.04] border border-gray-200 dark:border-white/10"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                      {d.title || "Untitled Sermon"}
-                    </p>
-                    <p className="text-[11px] text-violet-600 dark:text-violet-300 font-semibold mt-0.5">
-                      In Design {d.scheduledDate ? `• ${d.scheduledDate}` : ""}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setDesignReminderOpen(false);
-                      setPendingDesignDraftId(d.id);
-                      setCurrentView("design-requests");
-                    }}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition-all active:scale-95"
-                  >
-                    Mark Done &rarr;
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div className="px-5 py-3 border-t border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] flex justify-end">
               <button
-                onClick={() => setDesignReminderOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10"
+                onClick={() => {
+                  setDesignReminderOpen(false);
+                  setPendingDesignDraftId(d.id);
+                  setCurrentView("design-requests");
+                }}
+                className="shrink-0 min-h-[34px] px-3 rounded-[11px] bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold"
               >
-                Remind Me Later
+                Mark done
               </button>
             </div>
-          </div>
-        </div>
+          ))}
+        </PopupCard>
       )}
 
       {/* ── Floating Team Chat FAB — visible to all members ──────────────────── */}
