@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import { pollWhileVisible } from "./pollWhileVisible";
 import { useAuth } from "./AuthContext";
 import { useTheme } from "./ThemeContext";
@@ -956,46 +957,42 @@ export default function AdminPanel({
 
             {/* ── BROADCASTS TAB ─────────────────────────────────────────── */}
             {activeTab === "broadcasts" && (
-                <div className="space-y-4">
-                    {/* Create button */}
-                    <div className="flex items-center justify-between">
-                        <p className="text-sm text-gray-500 dark:text-gray-400">{broadcasts.length === 0 ? "No broadcasts yet." : `${broadcasts.length} broadcast${broadcasts.length !== 1 ? "s" : ""}`}</p>
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">{broadcasts.length === 0 ? "No broadcasts yet." : `${broadcasts.length} broadcast${broadcasts.length !== 1 ? "s" : ""}`}</h3>
                         <button
                             onClick={() => setShowForm(f => !f)}
                             disabled={showForm}
-                            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl transition-all"
+                            className="shrink-0 min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40"
                         >
-                            <Plus size={14} /> Create Broadcast
+                            <Plus size={15} /> Create
                         </button>
                     </div>
 
-                    {/* Create Form */}
-                    {showForm && (
-                        <div className="bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 space-y-4">
-                            <div className="flex items-center justify-between">
-                                <h3 className="text-sm font-bold text-gray-900 dark:text-white">Create Broadcast</h3>
+                    {/* Create / edit popup */}
+                    {showForm && createPortal(
+                        <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+                            <div role="dialog" aria-label={editingBroadcastId ? "Edit broadcast" : "Create broadcast"}
+                                className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto overflow-x-hidden no-scrollbar p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+                                <h3 className="text-[19px] font-extrabold text-gray-900 dark:text-white">{editingBroadcastId ? "Edit broadcast" : "Create broadcast"}</h3>
                                 <div className="flex items-center gap-2">
-                                    {/* 👁️ Preview — enabled only when there's content */}
-                                    <button
-                                        onClick={() => bTitle.trim() && setPreviewBroadcast({ type: bType, title: bTitle, message: bMessage, bulletPoints: bBullets })}
-                                        disabled={!bTitle.trim()}
-                                        title="Preview"
-                                        className="p-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-400 hover:text-indigo-500 hover:border-indigo-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                                    >
-                                        <Eye size={14} />
-                                    </button>
-                                    {/* ✨ Auto-generate — works for both types */}
                                     <button
                                         onClick={autoGenerate}
                                         disabled={bAutoGenerating}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-60 text-white transition-all active:scale-95"
+                                        className="min-h-[36px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
                                     >
                                         {bAutoGenerating
-                                            ? <><Loader2 size={12} className="animate-spin" /> Generating...</>
+                                            ? <><Loader2 size={13} className="animate-spin" /> Generating...</>
                                             : <>Auto-generate</>}
                                     </button>
+                                    <button
+                                        onClick={() => bTitle.trim() && setPreviewBroadcast({ type: bType, title: bTitle, message: bMessage, bulletPoints: bBullets })}
+                                        disabled={!bTitle.trim()}
+                                        className="min-h-[36px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 disabled:opacity-40"
+                                    >
+                                        <Eye size={14} /> Preview
+                                    </button>
                                 </div>
-                            </div>
 
                             {/* Type toggle */}
                             <div className="flex gap-2">
@@ -1003,16 +1000,16 @@ export default function AdminPanel({
                                     <button key={t.v} onClick={() => { setBType(t.v as any); setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); }}
                                         className={`flex-1 px-3 py-2 rounded-xl border text-left transition-all ${bType === t.v ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20" : "border-gray-200 dark:border-gray-700 hover:border-gray-300"}`}>
                                         <p className="text-xs font-semibold text-gray-900 dark:text-white flex items-center gap-1.5"><t.Icon size={11} /> {t.label}</p>
-                                        <p className="text-[10px] text-gray-400 mt-0.5">{t.desc}</p>
+                                        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{t.desc}</p>
                                     </button>
                                 ))}
                             </div>
 
                             {/* Title */}
-                            <input value={bTitle} onChange={e => setBTitle(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder={bType === "maintenance" ? "e.g. App Under Maintenance" : "e.g. Future Line-Up, Song Library Player…"} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <input value={bTitle} onChange={e => setBTitle(e.target.value)} onKeyDown={e => e.stopPropagation()} placeholder={bType === "maintenance" ? "e.g. App Under Maintenance" : "e.g. Future Line-Up, Song Library Player…"} className={`${FIELD} w-full`} />
 
                             {/* Message */}
-                            <AutoTextarea value={bMessage} onChange={e => setBMessage(e.target.value)} placeholder={bType === "whats_new" ? "Optional: add context or extra notes. Auto-generate uses the title above as the topic." : "Optional context message..."} minRows={2} className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <AutoTextarea value={bMessage} onChange={e => setBMessage(e.target.value)} placeholder={bType === "whats_new" ? "Optional: add context or extra notes. Auto-generate uses the title above as the topic." : "Optional context message..."} minRows={2} className={`${FIELD} w-full`} />
 
 
                             {/* Bullet points (What's New only) */}
@@ -1025,11 +1022,13 @@ export default function AdminPanel({
                                                 value={b}
                                                 onChange={e => { const arr = [...bBullets]; arr[i] = e.target.value; setBBullets(arr); }}
                                                 placeholder={`• Feature ${i + 1}`}
-                                                className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                aria-label={`Feature ${i + 1}`}
+                                                className={`${FIELD} flex-1`}
                                             />
                                             <button
                                                 onClick={() => setBBullets(prev => prev.filter((_, idx) => idx !== i))}
-                                                className="shrink-0 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                                                aria-label="Remove this bullet"
+                                                className={`${SQUARE} text-gray-500 dark:text-gray-300 hover:text-red-500`}
                                                 title="Remove this bullet"
                                             >
                                                 <X size={14} />
@@ -1066,7 +1065,7 @@ export default function AdminPanel({
                                     <Clock size={13} className="text-amber-500 shrink-0" />
                                     <p className="text-xs font-semibold text-gray-600 dark:text-gray-400">Scheduled Window <span className="font-normal text-gray-400">(optional)</span></p>
                                 </div>
-                                <div className="grid grid-cols-2 gap-2">
+                                <div className="grid grid-cols-1 gap-2">
                                     <DateTimePicker
                                         label="Start Time"
                                         value={bScheduleStart}
@@ -1089,42 +1088,48 @@ export default function AdminPanel({
                                 )}
                             </div>
 
-                            <div className="flex gap-2">
-                                <button onClick={createBroadcast} disabled={bCreating || !bTitle.trim()} className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-all flex items-center justify-center gap-2">
+                            <div className="flex gap-2 pt-1">
+                                <button onClick={createBroadcast} disabled={bCreating || !bTitle.trim()} className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
                                     {bCreating ? <Loader2 size={14} className="animate-spin" /> : <Megaphone size={14} />}
                                     {editingBroadcastId ? "Save Changes" : (bScheduleStart ? "Schedule Broadcast" : "Broadcast Now")}
                                 </button>
-                                <button onClick={() => { setShowForm(false); setEditingBroadcastId(null); setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); }} className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-xl transition-all">Cancel</button>
+                                <button onClick={() => { setShowForm(false); setEditingBroadcastId(null); setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); }}
+                                    className="min-h-[46px] px-4 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                    Cancel
+                                </button>
                             </div>
-                        </div>
+                            </div>
+                        </div>,
+                        document.body
                     )}
 
                     {/* Broadcasts list */}
                     {bLoading ? <div className="flex justify-center py-8"><Loader2 className="animate-spin text-gray-400" size={20} /></div> : (
-                        <div className="space-y-3">
-                            {broadcasts.length === 0 && !showForm && <div className="text-center py-10 text-gray-400 text-sm">No broadcasts yet. Create one to push a message to your team.</div>}
+                        <div className="space-y-2">
+                            {broadcasts.length === 0 && !showForm && <div className="text-center py-10 text-gray-400 text-sm">Create one to push a message to your team.</div>}
                             {broadcasts.map(b => (
-                                <div key={b.id} className={`rounded-2xl border p-4 ${b.active ? "border-green-500/30 bg-green-500/5" : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/30 opacity-60"}`}>
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                                {b.type === "maintenance" ? <Wrench size={14} className="shrink-0 text-amber-500" /> : <Sparkles size={14} className="shrink-0 text-indigo-400" />}
-                                                <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{b.title}</p>
-                                                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${b.active ? "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400" : "bg-gray-100 dark:bg-gray-700 text-gray-500"}`}>{b.active ? "LIVE" : "OFF"}</span>
-                                            </div>
-                                            {b.message && <p className="text-xs text-gray-400 mt-1 truncate">{b.message}</p>}
-                                            <p className="text-[10px] text-gray-400 mt-1">
-                                                {b.targetEmails?.includes("__all__") ? "→ All members" : `→ ${b.targetEmails?.length} selected`}
-                                                {b.type === "whats_new" && ` · ${b.dismissedBy?.length || 0} dismissed`}
-                                            </p>
-                                        </div>
-                                        <div className="flex items-center gap-1 shrink-0">
-                                            <button onClick={() => toggleBroadcast(b.id, !b.active)} title={b.active ? "Deactivate" : "Activate"} className={`p-1.5 rounded-lg transition-all ${b.active ? "text-green-500 hover:bg-green-50 dark:hover:bg-green-900/20" : "text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"}`}>
-                                                {b.active ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
-                                            </button>
-                                            <button onClick={() => openEditBroadcast(b)} title="Edit broadcast" className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-all"><Pencil size={14} /></button>
-                                            <button onClick={() => deleteBroadcast(b.id)} title="Delete" className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"><Trash2 size={14} /></button>
-                                        </div>
+                                <div key={b.id} className={`rounded-[18px] border p-3 ${b.active ? "border-emerald-500/40 bg-emerald-500/5" : "border-gray-200 dark:border-gray-700"}`}>
+                                    <div className="flex items-center gap-2">
+                                        {b.type === "maintenance" ? <Wrench size={15} className="shrink-0 text-amber-500" /> : <Sparkles size={15} className="shrink-0 text-indigo-400" />}
+                                        <p className="flex-1 min-w-0 text-sm font-bold text-gray-900 dark:text-white truncate">{b.title}</p>
+                                        <span className={`shrink-0 text-[11px] px-2.5 py-0.5 rounded-full font-bold ${b.active ? "bg-emerald-500 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"}`}>{b.active ? "Active" : "Off"}</span>
+                                    </div>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                        {b.type === "maintenance" ? "Maintenance" : "What's New"}
+                                        {b.targetEmails?.includes("__all__") ? " · All members" : ` · ${b.targetEmails?.length} selected`}
+                                        {b.type === "whats_new" && ` · ${b.dismissedBy?.length || 0} dismissed`}
+                                    </p>
+                                    {b.message && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">{b.message}</p>}
+                                    <div className="flex items-center gap-1.5 mt-2.5">
+                                        <button onClick={() => toggleBroadcast(b.id, !b.active)} className="min-h-[36px] px-3 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                            {b.active ? "Turn off" : "Turn on"}
+                                        </button>
+                                        <button onClick={() => openEditBroadcast(b)} className="min-h-[36px] px-3 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                            Edit
+                                        </button>
+                                        <button onClick={() => deleteBroadcast(b.id)} className="ml-auto min-h-[36px] px-3 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-700/60 text-red-500">
+                                            Delete
+                                        </button>
                                     </div>
                                 </div>
                             ))}
@@ -1909,7 +1914,7 @@ export default function AdminPanel({
             )}
 
             {/* ── What's New Preview Modal ─────────────────────────────────── */}
-            {previewBroadcast && (
+            {previewBroadcast && createPortal(
                 <div className="fixed inset-0 z-[400] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4" onClick={() => setPreviewBroadcast(null)}>
                     <div className="relative bg-gray-900 border border-gray-700/60 rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
                         {/* Header gradient strip */}
@@ -1981,7 +1986,8 @@ export default function AdminPanel({
                             <p className="text-center text-[10px] text-gray-600">Preview only — no action taken</p>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             {/* ── APPEARANCE TAB ─────────────────────────────────────────────── */}
