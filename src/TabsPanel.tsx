@@ -166,7 +166,8 @@ export function TabsEditorPanel({ tabs, onChange }: { tabs: SongTab[]; onChange:
     }
   }, [mode, active?.id, parsedForGrid, isPiano]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const unreadable = !isPiano && mode === "grid" && !!active && active.content.trim() !== "" && !parsedForGrid;
+  // checks the current text, so notes typed into a new tab are not reported as unreadable
+  const unreadable = !isPiano && mode === "grid" && !!active && active.content.trim() !== "" && !parseTab(active.content);
 
   const insertTemplate = (t: SongTab) => {
     if (t.instrument === "piano") {
