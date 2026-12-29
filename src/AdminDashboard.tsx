@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import { db } from "./firebase";
-import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
+import { collection, getDocs, onSnapshot, query, orderBy } from "firebase/firestore";
 import { Member, ScheduleMember, Schedule, WorshipLeaderScheduleItem } from "./types";
 import VerseOfTheDay from "./VerseOfTheDay";
 import BirthdayCard from "./BirthdayCard";
@@ -40,27 +40,7 @@ interface Props {
     isAdmin?: boolean;
 }
 
-const ROLE_STYLE: Record<string, { label: string; bg: string; text: string; border: string; glow: string }> = {
-    // text: light-mode value first (dark: pair for dark mode) — ensures WCAG AA 4.5:1 contrast in both modes
-    admin: { label: "Admin", bg: "bg-amber-500/15", text: "text-amber-700 dark:text-amber-300", border: "border-amber-400/30", glow: "rgba(245,158,11,0.28)" },
-    leader: { label: "Worship Leader", bg: "bg-indigo-500/15", text: "text-indigo-700 dark:text-indigo-300", border: "border-indigo-500/40", glow: "rgba(99,102,241,0.28)" },
-    planning_lead: { label: "Planning Lead", bg: "bg-rose-500/15", text: "text-rose-700 dark:text-rose-300", border: "border-rose-500/40", glow: "rgba(244,63,94,0.25)" },
-    musician: { label: "Musician", bg: "bg-purple-500/15", text: "text-purple-700 dark:text-purple-300", border: "border-purple-500/40", glow: "rgba(168,85,247,0.25)" },
-    audio_tech: { label: "Audio / Tech", bg: "bg-teal-500/15", text: "text-teal-700 dark:text-teal-300", border: "border-teal-500/40", glow: "rgba(20,184,166,0.25)" },
-    member: { label: "Member", bg: "bg-gray-500/10", text: "text-gray-600 dark:text-gray-400", border: "border-gray-500/20", glow: "none" },
-    qa_specialist: { label: "QA Specialist", bg: "bg-fuchsia-500/15", text: "text-fuchsia-700 dark:text-fuchsia-300", border: "border-fuchsia-500/40", glow: "rgba(217,70,239,0.25)" },
-};
 
-// Role → icon badge config (icon-only, gradient stroke ring — no glow)
-const ROLE_ICON: Record<string, { Icon: React.ElementType; iconColor: string; gradA: string; gradB: string }> = {
-    admin:        { Icon: Crown,         iconColor: "text-amber-300",  gradA: "#f59e0b", gradB: "#fde68a" },
-    leader:       { Icon: Mic2,          iconColor: "text-indigo-300", gradA: "#6366f1", gradB: "#a5b4fc" },
-    planning_lead:{ Icon: ClipboardCheck,iconColor: "text-rose-300",   gradA: "#f43f5e", gradB: "#fda4af" },
-    musician:     { Icon: Music2,        iconColor: "text-purple-300", gradA: "#a855f7", gradB: "#d8b4fe" },
-    audio_tech:   { Icon: Headphones,    iconColor: "text-teal-300",   gradA: "#14b8a6", gradB: "#5eead4" },
-    member:       { Icon: User,          iconColor: "text-slate-300",  gradA: "#64748b", gradB: "#cbd5e1" },
-    qa_specialist:{ Icon: Shield,        iconColor: "text-fuchsia-300",gradA: "#d946ef", gradB: "#f0abfc" },
-};
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function daysUntil(dateStr: string) {
@@ -143,30 +123,25 @@ function CardHeader({ icon, title, action, onAction, rightContent }: {
     );
 }
 
-// ── Metric tile — Design System v2.0: w-10 h-10 icon chip, 20px icon ─────────
-function MetricTile({ label, value, sub, iconBg, icon, onClick }: {
-    label: string; value: number; sub: string; iconBg: string; icon: React.ReactNode; onClick?: () => void;
-}) {
+// ── Stat strip ────────────────────────────────────────────────────────────────
+function StatStrip({ stats }: { stats: { label: string; value: number; hint: string; onClick?: () => void }[] }) {
     return (
-        <Tile className="p-5 sm:p-6 flex flex-col justify-between min-h-[120px]" onClick={onClick}>
-            <div className="flex items-start justify-between mb-3">
-                {/* Icon chip: w-10 h-10, 20px icon — standard for stat tiles */}
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${iconBg}`}>{icon}</div>
-                <ArrowUpRight size={16} className="text-gray-300 dark:text-gray-600 mt-0.5 transition-colors" />
-            </div>
-            <div>
-                <p className="text-4xl font-black text-gray-900 dark:text-white tracking-tight leading-none">{value}</p>
-                {/* H3 — Stat name: text-base bold, secondary */}
-                <h3 className="text-base font-bold text-gray-700 dark:text-gray-300 mt-2 tracking-tight">{label}</h3>
-                <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5 font-medium">{sub}</p>
-            </div>
-        </Tile>
+        <div className={`${CARD} grid grid-cols-4 overflow-hidden`}>
+            {stats.map(st => (
+                <button key={st.label} type="button" onClick={st.onClick} disabled={!st.onClick} title={st.hint}
+                    className="min-h-[76px] px-1 py-3 text-center enabled:hover:bg-gray-50 dark:enabled:hover:bg-gray-700/40 transition-colors">
+                    <span className="block text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{st.value}</span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">{st.label}</span>
+                </button>
+            ))}
+        </div>
     );
 }
 
-// ── Next service hero tile ────────────────────────────────────────────────────
-function NextServiceTile({ ev, songs, members, myMemberId, onClick }: {
-    ev: Schedule | null; songs: Song[]; members: Member[]; myMemberId: string | null; onClick: () => void;
+// ── Next service card ─────────────────────────────────────────────────────────
+function NextServiceCard({ ev, songs, members, myMemberId, onDetails, onPlayLineup, lineupDisabled }: {
+    ev: Schedule | null; songs: Song[]; members: Member[]; myMemberId: string | null;
+    onDetails: () => void; onPlayLineup?: () => void; lineupDisabled?: boolean;
 }) {
     // Resolve the best available photo for a ScheduleMember.
     // Priority: directPhoto (stored on record) → by Firestore doc ID → by full name → by first name
@@ -186,137 +161,90 @@ function NextServiceTile({ ev, songs, members, myMemberId, onClick }: {
         return "";
     }, [members]);
 
-
     if (!ev) return (
-        <Tile className="p-6 flex flex-col gap-3 h-full" onClick={onClick}>
-            <h2 className="flex items-center gap-2 text-base font-bold text-indigo-600 dark:text-indigo-400 mb-1">
-                <Calendar size={15} /> Church Events
-            </h2>
-            <div className="flex flex-col items-center justify-center flex-1 gap-3 py-4">
-                <div className="w-12 h-12 rounded-2xl bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
-                    <Calendar size={22} className="text-gray-400" />
-                </div>
-                <p className="text-sm text-gray-500 dark:text-gray-400 text-center">No upcoming services</p>
-            </div>
-        </Tile>
+        <div className={`${CARD} p-5`}>
+            <p className="text-base font-semibold text-gray-900 dark:text-white">No upcoming services</p>
+            <button type="button" onClick={onDetails} className="mt-3 min-h-[44px] px-4 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200">
+                Open schedule
+            </button>
+        </div>
     );
 
-    const du = daysUntil(ev.date);
-    const d = new Date(ev.date + "T00:00:00");
-    const isUrgent = du === "Today" || du === "Tomorrow";
-    const solemn = ev.songLineup?.solemn ? songs.find(s => s.id === ev.songLineup?.solemn) : null;
-    const joyful = ev.songLineup?.joyful ? songs.find(s => s.id === ev.songLineup?.joyful) : null;
-
     const myRoles: string[] = [];
-    if (ev.worshipLeader?.memberId === myMemberId) myRoles.push("Worship Leader");
-    if ((ev.backupSingers ?? []).some(m => m.memberId === myMemberId)) myRoles.push("Backup Singer");
-    if ((ev.musicians ?? []).some(m => m.memberId === myMemberId)) {
-        const mu = ev.musicians!.find(m => m.memberId === myMemberId);
-        myRoles.push(mu?.role || "Musician");
+    if (myMemberId) {
+        if (ev.worshipLeader?.memberId === myMemberId) myRoles.push("Worship Leader");
+        if ((ev.backupSingers ?? []).some(m => m.memberId === myMemberId)) myRoles.push("Backup Singer");
+        (ev.musicians ?? []).filter(m => m.memberId === myMemberId).forEach(m => myRoles.push(m.role || "Musician"));
+        (ev.assignments ?? []).forEach(a => { if (a.members.some(m => m.memberId === myMemberId)) myRoles.push(a.role); });
     }
-    (ev.assignments ?? []).forEach(a => { if (a.members.some(m => m.memberId === myMemberId)) myRoles.push(a.role); });
+
+    // One entry per person, even when they hold several roles
+    const team = Array.from(new Map(
+        [ev.worshipLeader, ...(ev.musicians ?? []), ...(ev.backupSingers ?? []), ...(ev.assignments ?? []).flatMap(a => a.members)]
+            .filter(Boolean)
+            .map(m => [m!.memberId || m!.name, m!] as const)
+    ).values());
+
+    const lineup = [
+        { label: "Solemn", song: songs.find(s => s.id === ev.songLineup?.solemn) },
+        { label: "Joyful", song: songs.find(s => s.id === ev.songLineup?.joyful) },
+    ].filter(l => l.song);
+
+    const dateText = new Date(ev.date + "T00:00:00").toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric" });
 
     return (
-        <Tile className="relative flex flex-col h-full" onClick={onClick}>
-            <CardHeader
-                icon={<Star size={14} className="text-indigo-500" />}
-                title="Church Events"
-                action="Full schedule"
-                onAction={onClick}
-            />
-            <div className="p-5 flex-1 flex flex-col gap-3">
-                {/* Date + event — compact header row */}
-                <div className="flex items-center gap-3">
-                    {/* Compact date chip */}
-                    <div className="flex flex-col items-center justify-center w-12 rounded-xl bg-indigo-600 text-white shrink-0 shadow-md py-1.5">
-                        <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-300 leading-none">{d.toLocaleDateString("en", { month: "short" })}</p>
-                        <p className="text-[26px] font-black leading-tight">{d.getDate()}</p>
-                        <p className="text-[10px] font-semibold text-indigo-300 leading-none">{d.toLocaleDateString("en", { weekday: "short" })}</p>
-                    </div>
-                    {/* Event info */}
-                    <div className="min-w-0 flex-1">
-                        <div className="flex items-center flex-wrap gap-x-1.5 gap-y-1 mb-0.5">
-                            <h3 className="text-[15px] font-bold text-gray-900 dark:text-white leading-snug">{ev.eventName ?? "Event"}</h3>
-                            <span className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${isUrgent ? "bg-red-500 text-white" : "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"}`}>{du}</span>
-                        </div>
-                        {ev.worshipLeader && (
-                            <p className="text-xs text-gray-400 flex items-center gap-1">
-                                <Mic2 size={10} className="shrink-0" />
-                                Leader: <span className="font-medium text-gray-600 dark:text-gray-300">{ev.worshipLeader.name}</span>
-                            </p>
-                        )}
-                    </div>
-                </div>
-
-                {/* Divider */}
-                <div className="border-t border-gray-100 dark:border-gray-700/60" />
-
-                {/* My role */}
+        <div className={`${CARD} p-5 flex flex-col gap-4`}>
+            <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Next service · {daysUntil(ev.date)}</span>
                 {myRoles.length > 0 && (
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-gray-500 shrink-0">My Role</span>
-                        {myRoles.map(r => (
-                            <span key={r} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">
-                                <Mic2 size={9} />{r}
-                            </span>
-                        ))}
-                    </div>
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 truncate">
+                        You: {myRoles.join(", ")}
+                    </span>
                 )}
-
-                {/* Songs to prepare */}
-                {(solemn || joyful) && (
-                    <div className="space-y-1.5">
-                        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500 flex items-center gap-1"><Music size={10} />Songs to Prepare</p>
-                        {solemn && (
-                            <div className="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/30 rounded-lg text-xs">
-                                <Music size={11} className="text-indigo-400 shrink-0" />
-                                <span className="text-gray-400 shrink-0">Solemn</span>
-                                <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">{toSafeTitle(solemn.title)}</span>
-                            </div>
-                        )}
-                        {joyful && (
-                            <div className="flex items-center gap-2 px-3 py-1.5 bg-violet-50 dark:bg-violet-900/20 border border-violet-100 dark:border-violet-800/30 rounded-lg text-xs">
-                                <Star size={11} className="text-violet-400 shrink-0" />
-                                <span className="text-gray-400 shrink-0">Joyful</span>
-                                <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">{toSafeTitle(joyful.title)}</span>
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* Avatar row — mt-auto pins to bottom of card */}
-                <div className="mt-auto pt-3 border-t border-gray-100 dark:border-gray-700/60 flex items-center gap-2">
-                    <div className="flex -space-x-1.5">
-                        {[
-                            ev.worshipLeader,
-                            ...(ev.musicians ?? []).slice(0, 2),
-                            ...(ev.backupSingers ?? []).slice(0, 1),
-                            ...(ev.assignments ?? []).flatMap(a => a.members).slice(0, 2),
-                        ].filter(Boolean).map((m, i) => {
-                            const photo = resolvePhoto(m!);
-                            const initials = (m!.name || "?")[0].toUpperCase();
-                            return photo ? (
-                                <img key={i} src={photo} alt={m!.name}
-                                    className="w-6 h-6 rounded-full object-cover border-2 border-gray-100 dark:border-gray-800"
-                                    onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                            ) : (
-                                <div key={i} className="w-6 h-6 rounded-full bg-indigo-500 border-2 border-gray-100 dark:border-gray-800 flex items-center justify-center text-[10px] font-bold text-white">
-                                    {initials}
-                                </div>
-                            );
+            </div>
+            <div>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{ev.eventName ?? "Event"}</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{dateText}</p>
+            </div>
+            {team.length > 0 && (
+                <div className="flex items-center gap-3">
+                    <div className="flex -space-x-2">
+                        {team.slice(0, 3).map((m, i) => {
+                            const photo = resolvePhoto(m);
+                            return photo
+                                ? <img key={i} src={photo} alt={m.name} className="w-8 h-8 rounded-full object-cover border-2 border-white dark:border-gray-800" />
+                                : <span key={i} className="w-8 h-8 rounded-full bg-indigo-500 border-2 border-white dark:border-gray-800 flex items-center justify-center text-xs font-bold text-white">{(m.name || "?")[0].toUpperCase()}</span>;
                         })}
+                        {team.length > 3 && <span className="w-8 h-8 rounded-full bg-gray-500 border-2 border-white dark:border-gray-800 flex items-center justify-center text-xs font-bold text-white">+{team.length - 3}</span>}
                     </div>
-                    <p className="text-xs text-gray-400 font-medium">
-                        {[
-                            ev.worshipLeader,
-                            ...(ev.musicians ?? []),
-                            ...(ev.backupSingers ?? []),
-                            ...(ev.assignments ?? []).flatMap(a => a.members),
-                        ].filter(Boolean).length} serving
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                        {ev.worshipLeader ? `${ev.worshipLeader.name.split(" ")[0]} leads worship` : `${team.length} serving`}
                     </p>
                 </div>
+            )}
+            {lineup.length > 0 && (
+                <ul className="divide-y divide-gray-100 dark:divide-gray-700/60">
+                    {lineup.map(l => (
+                        <li key={l.label} className="flex justify-between gap-3 py-2 text-sm">
+                            <span className="text-gray-500 dark:text-gray-400">{l.label}</span>
+                            <span className="font-semibold text-right text-gray-900 dark:text-white">{toSafeTitle(l.song!.title)}</span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <div className="flex gap-2">
+                {onPlayLineup && (
+                    <button type="button" onClick={onPlayLineup} disabled={lineupDisabled}
+                        className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <ListMusic size={16} /> Play lineup
+                    </button>
+                )}
+                <button type="button" onClick={onDetails}
+                    className="flex-1 min-h-[46px] flex items-center justify-center gap-1 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                    Details <ChevronRight size={15} />
+                </button>
             </div>
-        </Tile>
+        </div>
     );
 }
 
@@ -329,11 +257,10 @@ interface TaskItem {
 }
 
 function MyTasksCard({
-    userName, userEmail, members, onNavigate, onVisibilityChange,
+    userName, userEmail, members, onNavigate,
 }: {
     userName: string; userEmail: string; members: Member[];
     onNavigate: (view: string, opts?: { boardId?: string; cardId?: string }) => void;
-    onVisibilityChange?: (visible: boolean) => void;
 }) {
     const [tasks, setTasks] = useState<TaskItem[]>([]);
     const [loading, setLoading] = useState(true);
@@ -413,11 +340,8 @@ function MyTasksCard({
 
     // Hide the card entirely when still loading, no tasks, or all done
     if (loading || ordered.length === 0 || allDone) {
-        onVisibilityChange?.(false);
         return null;
     }
-
-    onVisibilityChange?.(true);
 
     return (
         <Tile className="flex flex-col h-full">
@@ -700,18 +624,11 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
         }
     };
 
-    // Pick next upcoming entry per unique role slot (so all active ministries appear, ordered by nearest date)
-    const nextBySlot: WorshipLeaderScheduleItem[] = [];
-    const seenSlots = new Set<string>();
-    for (const it of mergedUpcoming) {
-        const cat = it.category || "worship_leader";
-        const svc = it.preacherServiceType || "sunday";
-        const slotKey = ["preacher", "reminder", "ushers", "childrens_teachers"].includes(cat) ? `${cat}_${svc}` : cat;
-        if (!seenSlots.has(slotKey)) {
-            seenSlots.add(slotKey);
-            nextBySlot.push(it);
-        }
-    }
+    // One tab per upcoming date (the next three that have anyone assigned)
+    const dates = Array.from(new Set<string>(mergedUpcoming.map(it => String(it.date)))).slice(0, 3) as string[];
+    const [pickedDate, setPickedDate] = useState("");
+    const activeDate = dates.includes(pickedDate) ? pickedDate : dates[0];
+    const rows = mergedUpcoming.filter(it => it.date === activeDate);
 
     const handleCopyRoster = async (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -724,7 +641,7 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
         const weekEndStr = `${weekEnd.getFullYear()}-${String(weekEnd.getMonth() + 1).padStart(2, "0")}-${String(weekEnd.getDate()).padStart(2, "0")}`;
 
         const thisWeekItems = mergedUpcoming.filter(it => it.date >= todayStr && it.date <= weekEndStr);
-        const itemsToCopy = thisWeekItems.length > 0 ? thisWeekItems : nextBySlot;
+        const itemsToCopy = thisWeekItems.length > 0 ? thisWeekItems : rows;
 
         const text = formatMinistryScheduleForClipboard(itemsToCopy, {
             title: "📋 THIS WEEK'S MINISTRY SCHEDULE (MID-WEEK & SUNDAY)",
@@ -737,104 +654,64 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
         }
     };
 
-    const hasAnySchedule = nextBySlot.length > 0;
-
     const openMinistryRoster = () => {
         try { sessionStorage.setItem("wf_open_ministry_roster", "1"); } catch {}
         onNavigate("schedule");
     };
 
     return (
-        <Tile onClick={openMinistryRoster}>
-            <CardHeader
-                icon={<Calendar size={14} className="text-violet-500" />}
-                title="Ministry Schedule"
-                action="Roster"
-                onAction={openMinistryRoster}
-                rightContent={
-                    hasAnySchedule ? (
-                        <button
-                            type="button"
-                            onClick={handleCopyRoster}
-                            title="Copy this week's ministry schedule (Mid-week & Sunday)"
-                            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border active:scale-95 shadow-xs ${
-                                copied
-                                    ? "bg-emerald-500 text-white border-emerald-600 shadow-emerald-500/20"
-                                    : "bg-violet-50 hover:bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:hover:bg-violet-900/60 dark:text-violet-300 border-violet-200/70 dark:border-violet-700/50"
-                            }`}
-                        >
-                            {copied ? (
-                                <>
-                                    <Check size={12} className="shrink-0" />
-                                    <span className="text-[11px] font-extrabold whitespace-nowrap">Copied!</span>
-                                </>
-                            ) : (
-                                <>
-                                    <Copy size={12} className="shrink-0" />
-                                    <span className="text-[11px] whitespace-nowrap">Copy</span>
-                                </>
-                            )}
+        <div className={`${CARD} p-5`}>
+            <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-gray-900 dark:text-white">Who's serving</h2>
+                <div className="flex items-center gap-1">
+                    {dates.length > 0 && (
+                        <button type="button" onClick={handleCopyRoster} aria-label="Copy this week's ministry schedule"
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50">
+                            {copied ? <Check size={18} className="text-emerald-500" /> : <Copy size={18} />}
                         </button>
-                    ) : null
-                }
-            />
-            <div className="p-4 space-y-2 flex-1 overflow-y-auto max-h-[300px]" style={{ scrollbarWidth: "none" }}>
-                {nextBySlot.length === 0 ? (
-                    <div className="py-8 text-center">
-                        <p className="text-xs text-gray-400 dark:text-gray-500 italic">No upcoming ministry schedules</p>
-                    </div>
-                ) : nextBySlot.map((it) => {
-                    const style = getBadgeStyle(it);
-                    const displayNames =
-                        Array.isArray(it.assignedMembers) && it.assignedMembers.length > 0
-                            ? it.assignedMembers.join(", ")
-                            : it.worshipLeader;
-                    return (
-                        <div
-                            key={it.id}
-                            className="flex items-center justify-between p-2 rounded-xl bg-gray-50 dark:bg-gray-700/30 border border-gray-100 dark:border-gray-700/50 hover:border-violet-300/50 dark:hover:border-violet-600/40 transition-colors gap-2"
-                        >
-                            <div className="min-w-0 flex-1">
-                                <div className="flex items-center justify-between gap-1">
-                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${style.badgeBg}`}>
-                                        {style.icon}
-                                        {getRoleLabel(it)}
-                                    </span>
-                                    <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 shrink-0">
-                                        {formatDateBadge(it.date)}
-                                    </span>
-                                </div>
-                                <div className="mt-1 flex items-center gap-1.5 min-w-0">
-                                    <span className="text-xs font-black text-gray-900 dark:text-white truncate">
-                                        {displayNames}
-                                    </span>
-                                    {it.fromCalendar && (
-                                        <span className="px-1.5 py-0.2 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold rounded shrink-0">
-                                            Calendar
-                                        </span>
-                                    )}
-                                    {it.isGuestSpeaker && (
-                                        <span className="px-1.5 py-0.2 bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase rounded shrink-0">
-                                            Guest
-                                        </span>
-                                    )}
-                                </div>
-                                {(it.category || "worship_leader") === "worship_leader" && it.backupSingers && it.backupSingers.length > 0 && (
-                                    <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
-                                        Backups: {it.backupSingers.join(", ")}
-                                    </p>
-                                )}
-                                {(it.sermonTitle || it.topicSharing) && (
-                                    <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate italic mt-0.5">
-                                        "{it.sermonTitle || it.topicSharing}"
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    );
-                })}
+                    )}
+                    <button type="button" onClick={openMinistryRoster} className="min-h-[44px] px-2 flex items-center gap-1 text-sm font-semibold text-indigo-600 dark:text-indigo-300">
+                        Roster <ChevronRight size={14} />
+                    </button>
+                </div>
             </div>
-        </Tile>
+
+            {dates.length === 0 ? (
+                <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No upcoming ministry schedules</p>
+            ) : (
+                <>
+                    <div className="flex gap-1.5 p-1 mt-2 mb-1 rounded-xl bg-gray-100 dark:bg-gray-900/50">
+                        {dates.map(d => (
+                            <button key={d} type="button" onClick={() => setPickedDate(d)} aria-pressed={d === activeDate}
+                                className={`flex-1 min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${d === activeDate
+                                    ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
+                                    : "text-gray-500 dark:text-gray-400"}`}>
+                                {formatDateBadge(d)}
+                            </button>
+                        ))}
+                    </div>
+                    <ul className="divide-y divide-gray-100 dark:divide-gray-700/60">
+                        {rows.map(it => (
+                            <li key={it.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                                <span className="text-gray-500 dark:text-gray-400">{getRoleLabel(it)}</span>
+                                <span className="min-w-0 text-right">
+                                    <span className="block font-semibold text-gray-900 dark:text-white">
+                                        {it.assignedMembers?.length ? it.assignedMembers.join(", ") : it.worshipLeader}
+                                        {it.isGuestSpeaker && <span className="ml-1.5 text-xs text-amber-600 dark:text-amber-400">Guest</span>}
+                                    </span>
+                                    {(it.category || "worship_leader") === "worship_leader" && !!it.backupSingers?.length && (
+                                        <span className="block text-xs text-gray-500 dark:text-gray-400">Backups: {it.backupSingers.join(", ")}</span>
+                                    )}
+                                    {(it.sermonTitle || it.topicSharing) && (
+                                        <span className="block text-xs italic text-gray-500 dark:text-gray-400">"{it.sermonTitle || it.topicSharing}"</span>
+                                    )}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+        </div>
     );
 }
 
@@ -865,9 +742,6 @@ export default function AdminDashboard({
     const isDismissed = (n: Note) => (n.reactions?.nevermind?.length ?? 0) > 0;
     const openBugs = notes.filter(n => n.type === "bug" && !n.resolved && !isDismissed(n)).length;
     const openFeqs = notes.filter(n => n.type === "feature" && !n.resolved && !isDismissed(n)).length;
-    const [hasActiveTasks, setHasActiveTasks] = useState(true); // start true to avoid layout flash
-    const [roleBadgeExpanded, setRoleBadgeExpanded] = useState(false);
-    const roleBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const resolvedNotes = notes.filter(n => n.resolved).length;
     const totalNotes = notes.length;
@@ -990,161 +864,30 @@ export default function AdminDashboard({
 
     return (
         <div className="space-y-5 p-0">
-            {/* ── Hero Header ─────────────────────────────────────────────── */}
-            <div className="relative rounded-2xl overflow-hidden bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 shadow-[0_2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.35)]">
-                {/* Gradient accent line at top */}
-                <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-indigo-500 via-violet-500 to-purple-500" />
-                {/* Subtle glow wash */}
-                <div className="absolute inset-y-0 left-0 w-56 bg-gradient-to-r from-indigo-500/[0.04] to-transparent pointer-events-none" />
-
-                {/* Mobile layout: two rows stacked. Desktop: side-by-side */}
-                <div className="relative flex flex-col gap-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-5">
-
-                    {/* ── ROW 1 (mobile): Avatar + text. Role badge absolute top-right ── */}
-                    <div className="flex items-center gap-4 min-w-0 px-5 pt-5 pb-3 sm:p-0">
-                        {/* Circular avatar */}
-                        <div className="relative shrink-0">
-                            {userPhoto ? (
-                                <img src={userPhoto} alt={userName}
-                                    className="w-16 h-16 rounded-full object-cover ring-2 ring-indigo-500/40 shadow-lg" />
-                            ) : (
-                                <div className="w-16 h-16 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg ring-2 ring-indigo-500/40">
-                                    <span className="text-2xl font-black text-white">{first[0]}</span>
-                                </div>
-                            )}
-                            <span className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-gray-800" />
-                        </div>
-                        {/* Greeting / Name / Date */}
-                        <div className="min-w-0 pr-20 sm:pr-0">
-                            <p className="text-sm text-gray-500 dark:text-gray-400 font-medium mb-0.5">{greeting()}</p>
-                            <h1 className="text-2xl font-black text-gray-900 dark:text-white leading-tight tracking-tight">
-                                {first} 👋
-                            </h1>
-                            <p className="text-sm text-gray-400 dark:text-gray-500 mt-0.5 font-medium">
-                                {new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Role icon badge — mobile only, clickable smooth pill expand */}
-                    {(() => {
-                        const ri = ROLE_ICON[userRole] ?? ROLE_ICON.admin;
-                        const rs = ROLE_STYLE[userRole] ?? ROLE_STYLE.admin;
-                        const ease = "cubic-bezier(0.25, 0.46, 0.45, 0.94)";
-                        return (
-                            <div className="absolute top-3 right-3 sm:hidden">
-                                <button
-                                    style={{
-                                        display: "flex", alignItems: "center",
-                                        height: 36,
-                                        maxWidth: roleBadgeExpanded ? 200 : 36,
-                                        overflow: "hidden",
-                                        borderRadius: 999,
-                                        padding: "1.5px",
-                                        background: `linear-gradient(135deg, ${ri.gradA}, ${ri.gradB})`,
-                                        transition: `max-width 0.42s ${ease}`,
-                                        cursor: "pointer",
-                                        border: "none",
-                                        outline: "none",
-                                        whiteSpace: "nowrap",
-                                    }}
-                                    onClick={() => {
-                                        if (roleBadgeTimerRef.current) clearTimeout(roleBadgeTimerRef.current);
-                                        setRoleBadgeExpanded(prev => {
-                                            if (!prev) {
-                                                roleBadgeTimerRef.current = setTimeout(() => setRoleBadgeExpanded(false), 4000);
-                                                return true;
-                                            }
-                                            return false;
-                                        });
-                                    }}
-                                >
-                                    <div style={{
-                                        display: "flex", alignItems: "center", gap: 6,
-                                        width: "100%", height: "100%",
-                                        borderRadius: 999,
-                                        background: "#111827",
-                                        paddingLeft: 7,
-                                        paddingRight: roleBadgeExpanded ? 10 : 7,
-                                        transition: `padding-right 0.42s ${ease}`,
-                                        overflow: "hidden",
-                                    }}>
-                                        <span style={{ width: 20, height: 20, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                                            <ri.Icon size={14} className={ri.iconColor} strokeWidth={1.8} />
-                                        </span>
-                                        <span
-                                            className={`text-[11px] font-bold ${ri.iconColor}`}
-                                            style={{
-                                                opacity: roleBadgeExpanded ? 1 : 0,
-                                                transition: roleBadgeExpanded ? "opacity 0.28s ease 0.22s" : "opacity 0.12s ease",
-                                                overflow: "hidden",
-                                                flexShrink: 0,
-                                            }}
-                                        >{rs.label}</span>
-                                    </div>
-                                </button>
-                            </div>
-                        );
-                    })()}
-
-
-                    {/* ── ROW 2 (mobile): Full-width 50/50 buttons. Desktop: right section ── */}
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:shrink-0 sm:gap-3 px-5 pb-5 sm:p-0">
-
-
-                        {/* Buttons: dynamic grid on mobile (2-col with lineup, 1-col without), flex on desktop */}
-                        <div className={`grid gap-3 sm:flex sm:gap-2 ${onOpenLineup && lineupTrackCount > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
-
-                            {/* Lineup button — only rendered when available */}
-                            {onOpenLineup && lineupTrackCount > 0 && (
-                                <div className="relative">
-                                    {!isLineupOpen && !isLibraryOpen && (
-                                        <span className="absolute inset-0 rounded-2xl bg-indigo-500/30 animate-ping pointer-events-none" />
-                                    )}
-                                    <button
-                                        onClick={isLineupOpen || isLibraryOpen ? undefined : onOpenLineup}
-                                        disabled={isLineupOpen || isLibraryOpen}
-                                        title={isLineupOpen ? "Now Playing" : isLibraryOpen ? "Close Library Player first" : "Lineup Available"}
-                                        className={`relative w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-sm font-bold transition-all ${
-                                            isLineupOpen || isLibraryOpen
-                                                ? "bg-gray-100 dark:bg-gray-700 text-gray-400 cursor-not-allowed"
-                                                : "bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md hover:shadow-lg hover:scale-105 active:scale-95"
-                                        }`}
-                                    >
-                                        <ListMusic size={15} /><span>Lineup</span>
-                                    </button>
-                                </div>
-                            )}
-
-                            {/* Admin Panel (admin) OR Calendar (non-admin) — right half */}
-                            {isAdmin ? (
-                                <button
-                                    onClick={() => onNavigate("admin")}
-                                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-sm font-bold bg-gray-700/60 dark:bg-gray-700/70 border border-gray-600/40 dark:border-gray-600/50 text-gray-100 dark:text-gray-200 hover:bg-gray-600/60 dark:hover:bg-gray-700 transition-all relative"
-                                >
-                                    <Shield size={15} className="text-amber-400" /><span>Admin Panel</span>
-                                    {!loadingExtra && pendingUsers.length > 0 && (
-                                        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-black px-1 shadow">
-                                            {pendingUsers.length}
-                                        </span>
-                                    )}
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={() => onNavigate("schedule")}
-                                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-sm font-bold bg-gray-700/60 dark:bg-gray-700/70 border border-gray-600/40 dark:border-gray-600/50 text-gray-100 dark:text-gray-200 hover:bg-gray-600/60 dark:hover:bg-gray-700 transition-all"
-                                >
-                                    <Calendar size={15} className="text-indigo-400" /><span>Calendar</span>
-                                </button>
-                            )}
-
-                        </div>
-                    </div>
-
+            {/* ── Greeting ────────────────────────────────────────────────── */}
+            <div className="flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                        {new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}
+                    </p>
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white truncate">{greeting()}, {first}</h1>
                 </div>
+                {isAdmin && (
+                    <button type="button" onClick={() => onNavigate("admin")}
+                        className="shrink-0 min-h-[44px] px-3 flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                        <Shield size={15} /> Admin
+                    </button>
+                )}
             </div>
 
-
+            {isAdmin && !loadingExtra && pendingUsers.length > 0 && (
+                <button type="button" onClick={() => onNavigate("admin")}
+                    className="w-full min-h-[56px] px-4 flex items-center gap-3 rounded-2xl text-left text-sm font-semibold bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300">
+                    <UserPlus size={18} />
+                    <span className="flex-1">{pendingUsers.length} new {pendingUsers.length === 1 ? "member" : "members"} waiting for approval</span>
+                    <ChevronRight size={16} />
+                </button>
+            )}
 
             {/* ── Birthday Banner — static, informational only ─────────── */}
             {celebrants.length > 0 && (
@@ -1222,51 +965,27 @@ export default function AdminDashboard({
                 </div>
             )}
 
-            {/* ── Top section ── */}
-            {/* Mobile/Tablet: VotD full-width, then Tasks (if any) full-width, then stats 2×2 */}
-            {/* Large: [VotD (2fr) | Tasks (1.5fr) | 2×2 stats (1.5fr)] — tasks col collapses when empty */}
-            <div className={`grid gap-4 ${
-              hasActiveTasks
-                ? "grid-cols-1 lg:grid-cols-[2fr_1.5fr_1.5fr]"
-                : "grid-cols-1 lg:grid-cols-2"
-            }`}>
-                {/* Verse of the Day — always in left slot */}
-                <div className={hasActiveTasks ? "" : "lg:col-span-1"}>
-                  <VerseOfTheDay userId={userId} userName={userName.split(" ")[0] || userName} userPhoto="" compact={hasActiveTasks} />
+            {/* ── Main section: service first, then numbers and extras ── */}
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
+                <div className="lg:col-span-3 min-w-0 flex flex-col gap-5">
+                    <NextServiceCard ev={nextEvent} songs={songs} members={members} myMemberId={myMemberId}
+                        onDetails={() => onNavigate("schedule")}
+                        onPlayLineup={onOpenLineup && lineupTrackCount > 0 ? onOpenLineup : undefined}
+                        lineupDisabled={isLineupOpen || isLibraryOpen} />
+                    <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} />
+                    <MinistryScheduleCard onNavigate={onNavigate} schedules={schedules} />
                 </div>
-                {/* My Tasks — center col; renders null internally when no tasks */}
-                <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} onVisibilityChange={setHasActiveTasks} />
-                
-                {/* Mobile-only Ministry Schedule Card — comes after VotD & My Tasks, before 4 metric tiles */}
-                <div className="block lg:hidden">
-                  <MinistryScheduleCard onNavigate={onNavigate} schedules={schedules} />
-                </div>
-
-                {/* RIGHT — 2×2 metric tiles */}
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="stagger-1">
-                    <MetricTile label="Songs" value={songs.length} sub={`${songsUsed} in services`}
-                        iconBg="bg-indigo-100 dark:bg-indigo-900/40" icon={<Music size={16} className="text-indigo-600 dark:text-indigo-400" />}
-                        onClick={() => onNavigate("songs")} />
-                    </div>
-                    <div className="stagger-2">
-                    <MetricTile label="Members" value={members.length} sub={`${members.length} registered`}
-                        iconBg="bg-violet-100 dark:bg-violet-900/40" icon={<Users size={16} className="text-violet-600 dark:text-violet-400" />}
-                        onClick={() => onNavigate("members")} />
-                    </div>
-                    <div className="stagger-3">
-                    <MetricTile label="Events" value={totalEvents} sub={`${upcomingEvents.length} upcoming`}
-                        iconBg="bg-emerald-100 dark:bg-emerald-900/40" icon={<Zap size={16} className="text-emerald-600 dark:text-emerald-400" />}
-                        onClick={() => onNavigate("schedule")} />
-                    </div>
-                    <div className="stagger-4">
-                    <MetricTile label="Issues" value={openBugs + openFeqs} sub={`${openBugs} bugs · ${openFeqs} req`}
-                        iconBg="bg-amber-100 dark:bg-amber-900/40" icon={<AlertCircle size={16} className="text-amber-600 dark:text-amber-400" />} />
-                    </div>
+                <div className="lg:col-span-2 min-w-0 flex flex-col gap-5">
+                    <StatStrip stats={[
+                        { label: "Songs", value: songs.length, hint: `${songsUsed} in services`, onClick: () => onNavigate("songs") },
+                        { label: "Members", value: members.length, hint: `${members.length} registered`, onClick: () => onNavigate("members") },
+                        { label: "Events", value: upcomingEvents.length, hint: `${upcomingEvents.length} upcoming, ${totalEvents} in total`, onClick: () => onNavigate("schedule") },
+                        { label: "Issues", value: openBugs + openFeqs, hint: `${openBugs} bugs · ${openFeqs} requests` },
+                    ]} />
+                    <VerseOfTheDay userId={userId} userName={userName.split(" ")[0] || userName} userPhoto="" compact />
+                    <TopListenersCard currentUserId={userId} />
                 </div>
             </div>
-
-
 
             {/*
              * BENTO GRID — Design System v2.0 responsive breakpoints:
@@ -1275,18 +994,9 @@ export default function AdminDashboard({
              * Desktop (1024–1279px): 2-col grid (lg:grid-cols-2)
              * Wide    (1280px+):   3-col grid (xl:grid-cols-3)
              */}
-            <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 items-start">
 
                 {/* ── ROW 1 ─────────────────────────── */}
-
-                {/* Ministry Schedule Card (Desktop & Tablet) */}
-                <div className="hidden lg:block stagger-3"><MinistryScheduleCard onNavigate={onNavigate} schedules={schedules} /></div>
-
-                {/* Top Song Lineup Listeners — height is self-managed (collapses when empty) */}
-                <div className="stagger-3"><TopListenersCard currentUserId={userId} /></div>
-
-                {/* Church Events */}
-                <div className="stagger-4 h-[360px]"><NextServiceTile ev={nextEvent} songs={songs} members={members} myMemberId={myMemberId} onClick={() => onNavigate("schedule")} /></div>
 
                 {/* Upcoming Events — current + next month, including birthdays */}
                 {(() => {
@@ -1322,7 +1032,7 @@ export default function AdminDashboard({
                     const overflow = merged.slice(5);
 
                     return (
-                        <div className="h-[360px]"><Tile className="">
+                        <div className="max-h-[360px] flex flex-col"><Tile className="">
                             <CardHeader icon={<Clock size={14} className="text-indigo-500" />} title="Upcoming Events" action="Full calendar" onAction={() => onNavigate("schedule")} />
                             <div className="divide-y divide-gray-100 dark:divide-gray-700 flex-1 overflow-y-auto scrollbar-hide">
                                 {first5.length === 0 ? (
@@ -1371,7 +1081,7 @@ export default function AdminDashboard({
                 {/* ── ROW 2 ─────────────────────────── */}
 
                 {/* Recently Added Songs */}
-                <div className="h-[360px]"><Tile className="" onClick={() => onNavigate("songs")}>
+                <div className="max-h-[360px] flex flex-col"><Tile className="" onClick={() => onNavigate("songs")}>
                     <CardHeader icon={<TrendingUp size={16} className="text-violet-500" />} title="Recently Added Songs" action="Library" onAction={() => onNavigate("songs")} />
                     {recentSongs.length === 0 ? (
                         <div className="flex flex-col items-center py-10 gap-3">
@@ -1400,7 +1110,7 @@ export default function AdminDashboard({
                 </Tile></div>
 
                 {/* Team by Role */}
-                <div className="h-[360px]"><Tile className="" onClick={() => onNavigate("members")}>
+                <div className="max-h-[360px] flex flex-col"><Tile className="" onClick={() => onNavigate("members")}>
                     <CardHeader icon={<Users size={16} className="text-violet-500" />} title="Team by Role" action="All members" onAction={() => onNavigate("members")} />
                     <div className="flex-1 overflow-y-auto scrollbar-hide px-6 py-5 space-y-4">
                         {roleGroups.length === 0 ? (
@@ -1424,7 +1134,7 @@ export default function AdminDashboard({
                 </Tile></div>
 
                 {/* What's New */}
-                <div className="h-[360px]"><Tile className="">
+                <div className="max-h-[360px] flex flex-col"><Tile className="">
                     <div className="flex items-start justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700/60 shrink-0 gap-3">
                         <div className="flex items-center gap-2.5 min-w-0">
                             {/* STANDARD icon chip w-8 h-8 */}
