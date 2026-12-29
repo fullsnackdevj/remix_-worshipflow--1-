@@ -42,6 +42,28 @@ interface Props {
 
 
 
+const ROLE_STYLE: Record<string, { label: string; bg: string; text: string; border: string; glow: string }> = {
+    // text: light-mode value first (dark: pair for dark mode) — ensures WCAG AA 4.5:1 contrast in both modes
+    admin: { label: "Admin", bg: "bg-amber-500/15", text: "text-amber-700 dark:text-amber-300", border: "border-amber-400/30", glow: "rgba(245,158,11,0.28)" },
+    leader: { label: "Worship Leader", bg: "bg-indigo-500/15", text: "text-indigo-700 dark:text-indigo-300", border: "border-indigo-500/40", glow: "rgba(99,102,241,0.28)" },
+    planning_lead: { label: "Planning Lead", bg: "bg-rose-500/15", text: "text-rose-700 dark:text-rose-300", border: "border-rose-500/40", glow: "rgba(244,63,94,0.25)" },
+    musician: { label: "Musician", bg: "bg-purple-500/15", text: "text-purple-700 dark:text-purple-300", border: "border-purple-500/40", glow: "rgba(168,85,247,0.25)" },
+    audio_tech: { label: "Audio / Tech", bg: "bg-teal-500/15", text: "text-teal-700 dark:text-teal-300", border: "border-teal-500/40", glow: "rgba(20,184,166,0.25)" },
+    member: { label: "Member", bg: "bg-gray-500/10", text: "text-gray-600 dark:text-gray-400", border: "border-gray-500/20", glow: "none" },
+    qa_specialist: { label: "QA Specialist", bg: "bg-fuchsia-500/15", text: "text-fuchsia-700 dark:text-fuchsia-300", border: "border-fuchsia-500/40", glow: "rgba(217,70,239,0.25)" },
+};
+
+// Role → icon badge config (icon-only, gradient stroke ring — no glow)
+const ROLE_ICON: Record<string, { Icon: React.ElementType; iconColor: string; gradA: string; gradB: string }> = {
+    admin:        { Icon: Crown,         iconColor: "text-amber-300",  gradA: "#f59e0b", gradB: "#fde68a" },
+    leader:       { Icon: Mic2,          iconColor: "text-indigo-300", gradA: "#6366f1", gradB: "#a5b4fc" },
+    planning_lead:{ Icon: ClipboardCheck,iconColor: "text-rose-300",   gradA: "#f43f5e", gradB: "#fda4af" },
+    musician:     { Icon: Music2,        iconColor: "text-purple-300", gradA: "#a855f7", gradB: "#d8b4fe" },
+    audio_tech:   { Icon: Headphones,    iconColor: "text-teal-300",   gradA: "#14b8a6", gradB: "#5eead4" },
+    member:       { Icon: User,          iconColor: "text-slate-300",  gradA: "#64748b", gradB: "#cbd5e1" },
+    qa_specialist:{ Icon: Shield,        iconColor: "text-fuchsia-300",gradA: "#d946ef", gradB: "#f0abfc" },
+};
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function daysUntil(dateStr: string) {
     try {
@@ -84,8 +106,8 @@ function greeting() { const h = new Date().getHours(); return h < 12 ? "Good mor
 const CARD = "bg-white dark:bg-gray-800/90 rounded-2xl border border-gray-200 dark:border-gray-700/60 shadow-[0_2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.35)]";
 
 // ── Card shell ────────────────────────────────────────────────────────────────
-function Tile({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-    return <div className={`${CARD} flex flex-col overflow-hidden ${className}`}>{children}</div>;
+function Tile({ children, className = "", onClick }: { children: React.ReactNode; className?: string; onClick?: () => void }) {
+    return <div onClick={onClick} className={`${CARD} flex flex-col overflow-hidden ${onClick ? "cursor-pointer hover:border-indigo-300/60 dark:hover:border-indigo-600/50 transition-colors" : ""} ${className}`}>{children}</div>;
 }
 
 // Muted text that stays readable in both light and dark mode
@@ -102,7 +124,7 @@ function CardHeader({ title, action, onAction, rightContent }: {
             <div className="flex items-center shrink-0">
                 {rightContent}
                 {action && onAction && (
-                    <button type="button" onClick={onAction} className={LINK}>
+                    <button type="button" onClick={e => { e.stopPropagation(); onAction(); }} className={LINK}>
                         {action}<ChevronRight size={14} />
                     </button>
                 )}
@@ -112,14 +134,15 @@ function CardHeader({ title, action, onAction, rightContent }: {
 }
 
 // ── Stat strip ────────────────────────────────────────────────────────────────
-function StatStrip({ stats }: { stats: { label: string; value: number; hint: string; onClick?: () => void }[] }) {
+function StatStrip({ stats }: { stats: { label: string; value: number; sub: string; onClick?: () => void }[] }) {
     return (
         <div className={`${CARD} grid grid-cols-4 overflow-hidden`}>
             {stats.map(st => (
-                <button key={st.label} type="button" onClick={st.onClick} disabled={!st.onClick} title={st.hint}
+                <button key={st.label} type="button" onClick={st.onClick} disabled={!st.onClick}
                     className="min-h-[76px] px-1 py-3 text-center enabled:hover:bg-gray-50 dark:enabled:hover:bg-gray-700/40 transition-colors">
                     <span className="block text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{st.value}</span>
-                    <span className="block text-xs text-gray-500 dark:text-gray-400">{st.label}</span>
+                    <span className="block text-xs text-gray-700 dark:text-gray-200 font-semibold">{st.label}</span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">{st.sub}</span>
                 </button>
             ))}
         </div>
@@ -127,9 +150,9 @@ function StatStrip({ stats }: { stats: { label: string; value: number; hint: str
 }
 
 // ── Next service card ─────────────────────────────────────────────────────────
-function NextServiceCard({ ev, songs, members, myMemberId, onDetails, onPlayLineup, lineupDisabled }: {
+function NextServiceCard({ ev, songs, members, myMemberId, onDetails, onPlayLineup, lineupDisabled, lineupTitle }: {
     ev: Schedule | null; songs: Song[]; members: Member[]; myMemberId: string | null;
-    onDetails: () => void; onPlayLineup?: () => void; lineupDisabled?: boolean;
+    onDetails: () => void; onPlayLineup?: () => void; lineupDisabled?: boolean; lineupTitle?: string;
 }) {
     // Resolve the best available photo for a ScheduleMember.
     // Priority: directPhoto (stored on record) → by Firestore doc ID → by full name → by first name
@@ -152,6 +175,12 @@ function NextServiceCard({ ev, songs, members, myMemberId, onDetails, onPlayLine
     if (!ev) return (
         <div className={`${CARD} p-5`}>
             <p className="text-base font-semibold text-gray-900 dark:text-white">No upcoming services</p>
+            {onPlayLineup && (
+                <button type="button" onClick={onPlayLineup} disabled={lineupDisabled} title={lineupTitle}
+                    className="mt-3 mr-2 min-h-[44px] px-4 rounded-xl bg-indigo-600 text-white text-sm font-semibold disabled:opacity-50">
+                    Play lineup
+                </button>
+            )}
             <button type="button" onClick={onDetails} className="mt-3 min-h-[44px] px-4 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200">
                 Open schedule
             </button>
@@ -181,7 +210,7 @@ function NextServiceCard({ ev, songs, members, myMemberId, onDetails, onPlayLine
     const dateText = new Date(ev.date + "T00:00:00").toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric" });
 
     return (
-        <div className={`${CARD} p-5 flex flex-col gap-4`}>
+        <div onClick={onDetails} className={`${CARD} p-5 flex flex-col gap-4 cursor-pointer hover:border-indigo-300/60 dark:hover:border-indigo-600/50 transition-colors`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Next service · {daysUntil(ev.date)}</span>
                 {myRoles.length > 0 && (
@@ -206,7 +235,7 @@ function NextServiceCard({ ev, songs, members, myMemberId, onDetails, onPlayLine
                         {team.length > 3 && <span className="w-8 h-8 rounded-full bg-gray-500 border-2 border-white dark:border-gray-800 flex items-center justify-center text-xs font-bold text-white">+{team.length - 3}</span>}
                     </div>
                     <p className="text-sm text-gray-500 dark:text-gray-400">
-                        {ev.worshipLeader ? `${ev.worshipLeader.name.split(" ")[0]} leads worship` : `${team.length} serving`}
+                        {ev.worshipLeader && `${ev.worshipLeader.name.split(" ")[0]} leads worship · `}{team.length} serving
                     </p>
                 </div>
             )}
@@ -222,12 +251,12 @@ function NextServiceCard({ ev, songs, members, myMemberId, onDetails, onPlayLine
             )}
             <div className="flex gap-2">
                 {onPlayLineup && (
-                    <button type="button" onClick={onPlayLineup} disabled={lineupDisabled}
+                    <button type="button" onClick={e => { e.stopPropagation(); onPlayLineup(); }} disabled={lineupDisabled} title={lineupTitle}
                         className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed">
                         <ListMusic size={16} /> Play lineup
                     </button>
                 )}
-                <button type="button" onClick={onDetails}
+                <button type="button" onClick={e => { e.stopPropagation(); onDetails(); }}
                     className="flex-1 min-h-[46px] flex items-center justify-center gap-1 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/40">
                     Details <ChevronRight size={15} />
                 </button>
@@ -611,11 +640,18 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
         }
     };
 
-    // One tab per upcoming date (the next three that have anyone assigned)
-    const dates = Array.from(new Set<string>(mergedUpcoming.map(it => String(it.date)))).slice(0, 3) as string[];
-    const [pickedDate, setPickedDate] = useState("");
-    const activeDate = dates.includes(pickedDate) ? pickedDate : dates[0];
-    const rows = mergedUpcoming.filter(it => it.date === activeDate);
+    // Pick next upcoming entry per unique role slot (so all active ministries appear, ordered by nearest date)
+    const nextBySlot: WorshipLeaderScheduleItem[] = [];
+    const seenSlots = new Set<string>();
+    for (const it of mergedUpcoming) {
+        const cat = it.category || "worship_leader";
+        const svc = it.preacherServiceType || "sunday";
+        const slotKey = ["preacher", "reminder", "ushers", "childrens_teachers"].includes(cat) ? `${cat}_${svc}` : cat;
+        if (!seenSlots.has(slotKey)) {
+            seenSlots.add(slotKey);
+            nextBySlot.push(it);
+        }
+    }
 
     const handleCopyRoster = async (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -628,7 +664,7 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
         const weekEndStr = `${weekEnd.getFullYear()}-${String(weekEnd.getMonth() + 1).padStart(2, "0")}-${String(weekEnd.getDate()).padStart(2, "0")}`;
 
         const thisWeekItems = mergedUpcoming.filter(it => it.date >= todayStr && it.date <= weekEndStr);
-        const itemsToCopy = thisWeekItems.length > 0 ? thisWeekItems : rows;
+        const itemsToCopy = thisWeekItems.length > 0 ? thisWeekItems : nextBySlot;
 
         const text = formatMinistryScheduleForClipboard(itemsToCopy, {
             title: "📋 THIS WEEK'S MINISTRY SCHEDULE (MID-WEEK & SUNDAY)",
@@ -647,51 +683,46 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
     };
 
     return (
-        <Tile>
+        <Tile onClick={openMinistryRoster}>
             <CardHeader title="Who's serving" action="Roster" onAction={openMinistryRoster}
-                rightContent={dates.length > 0 ? (
+                rightContent={nextBySlot.length > 0 ? (
                     <button type="button" onClick={handleCopyRoster} aria-label="Copy this week's ministry schedule"
                         className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50">
                         {copied ? <Check size={18} className="text-emerald-500" /> : <Copy size={18} />}
                     </button>
                 ) : null}
             />
-            <div className="px-5 pt-3 pb-2">
-            {dates.length === 0 ? (
-                <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No upcoming ministry schedules</p>
-            ) : (
-                <>
-                    <div className="flex gap-1.5 p-1 mb-1 rounded-xl bg-gray-100 dark:bg-gray-900/50">
-                        {dates.map(d => (
-                            <button key={d} type="button" onClick={() => setPickedDate(d)} aria-pressed={d === activeDate}
-                                className={`flex-1 min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${d === activeDate
-                                    ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
-                                    : "text-gray-500 dark:text-gray-400"}`}>
-                                {formatDateBadge(d)}
-                            </button>
-                        ))}
-                    </div>
+            <div className="px-5 py-1">
+                {nextBySlot.length === 0 ? (
+                    <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No upcoming ministry schedules</p>
+                ) : (
                     <ul className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                        {rows.map(it => (
-                            <li key={it.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
-                                <span className="text-gray-500 dark:text-gray-400">{getRoleLabel(it)}</span>
-                                <span className="min-w-0 text-right">
-                                    <span className="block font-semibold text-gray-900 dark:text-white">
+                        {nextBySlot.map(it => {
+                            const style = getBadgeStyle(it);
+                            return (
+                                <li key={it.id} className="py-3">
+                                    <div className="flex items-center justify-between gap-3">
+                                        <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold ${style.badgeBg}`}>
+                                            {style.icon}{getRoleLabel(it)}
+                                        </span>
+                                        <span className="text-xs shrink-0 text-gray-500 dark:text-gray-400">{formatDateBadge(it.date)}</span>
+                                    </div>
+                                    <p className="mt-1.5 text-sm font-semibold text-gray-900 dark:text-white">
                                         {it.assignedMembers?.length ? it.assignedMembers.join(", ") : it.worshipLeader}
-                                        {it.isGuestSpeaker && <span className="ml-1.5 text-xs text-amber-600 dark:text-amber-400">Guest</span>}
-                                    </span>
+                                        {it.fromCalendar && <span className="ml-2 text-xs text-emerald-700 dark:text-emerald-300">Calendar</span>}
+                                        {it.isGuestSpeaker && <span className="ml-2 text-xs text-amber-700 dark:text-amber-300">Guest</span>}
+                                    </p>
                                     {(it.category || "worship_leader") === "worship_leader" && !!it.backupSingers?.length && (
-                                        <span className="block text-xs text-gray-500 dark:text-gray-400">Backups: {it.backupSingers.join(", ")}</span>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">Backups: {it.backupSingers.join(", ")}</p>
                                     )}
                                     {(it.sermonTitle || it.topicSharing) && (
-                                        <span className="block text-xs italic text-gray-500 dark:text-gray-400">"{it.sermonTitle || it.topicSharing}"</span>
+                                        <p className="text-xs italic text-gray-500 dark:text-gray-400">"{it.sermonTitle || it.topicSharing}"</p>
                                     )}
-                                </span>
-                            </li>
-                        ))}
+                                </li>
+                            );
+                        })}
                     </ul>
-                </>
-            )}
+                )}
             </div>
         </Tile>
     );
@@ -725,6 +756,14 @@ export default function AdminDashboard({
     const openBugs = notes.filter(n => n.type === "bug" && !n.resolved && !isDismissed(n)).length;
     const openFeqs = notes.filter(n => n.type === "feature" && !n.resolved && !isDismissed(n)).length;
 
+    const [roleBadgeExpanded, setRoleBadgeExpanded] = useState(false);
+    const roleBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const toggleRoleBadge = () => {
+        if (roleBadgeTimerRef.current) clearTimeout(roleBadgeTimerRef.current);
+        if (!roleBadgeExpanded) roleBadgeTimerRef.current = setTimeout(() => setRoleBadgeExpanded(false), 4000);
+        setRoleBadgeExpanded(!roleBadgeExpanded);
+    };
+
     const resolvedNotes = notes.filter(n => n.resolved).length;
     const totalNotes = notes.length;
     // Only events literally named "Sunday Service" or "Midweek Service" require a worship leader.
@@ -733,7 +772,13 @@ export default function AdminDashboard({
     const coverageIssues = upcomingEvents.filter(e => isServiceEvent(e) && !e.worshipLeader).length;
     const recentSongs = [...songs].filter(s => s.created_at)
         .sort((a, b) => { try { return new Date(b.created_at!).getTime() - new Date(a.created_at!).getTime(); } catch { return 0; } })
-        .slice(0, 3);
+        .slice(0, 5);
+
+    const roleGroups = useMemo(() => {
+        const g: Record<string, number> = {};
+        members.forEach(m => { const r = m.roles?.[0] || "Member"; g[r] = (g[r] ?? 0) + 1; });
+        return Object.entries(g).sort((a, b) => b[1] - a[1]);
+    }, [members]);
 
     const myMember = useMemo(() => members.find(m => m.email?.toLowerCase().trim() === userEmail?.toLowerCase().trim()), [members, userEmail]);
     const myMemberId = myMember?.id ?? null;
@@ -849,12 +894,23 @@ export default function AdminDashboard({
                     </p>
                     <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{greeting()}, {first}</h1>
                 </div>
-                {isAdmin && (
-                    <button type="button" onClick={() => onNavigate("admin")}
-                        className="shrink-0 min-h-[44px] px-3 flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/40">
-                        <Shield size={15} /> Admin
+                <div className="flex items-center gap-2 shrink-0">
+                    {(() => {
+                        const ri = ROLE_ICON[userRole] ?? ROLE_ICON.admin;
+                        const rs = ROLE_STYLE[userRole] ?? ROLE_STYLE.admin;
+                        return (
+                            <button type="button" onClick={toggleRoleBadge} aria-label={`Your role: ${rs.label}`}
+                                className={`sm:hidden min-w-[44px] min-h-[44px] px-3 flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-700 ${rs.text}`}>
+                                <ri.Icon size={16} />
+                                {roleBadgeExpanded && <span className="text-xs font-semibold">{rs.label}</span>}
+                            </button>
+                        );
+                    })()}
+                    <button type="button" onClick={() => onNavigate(isAdmin ? "admin" : "schedule")}
+                        className="min-h-[44px] px-3 flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                        {isAdmin ? <><Shield size={15} /> Admin</> : <><Calendar size={15} /> Calendar</>}
                     </button>
-                )}
+                </div>
             </div>
 
             {isAdmin && !loadingExtra && pendingUsers.length > 0 && (
@@ -948,16 +1004,17 @@ export default function AdminDashboard({
                     <NextServiceCard ev={nextEvent} songs={songs} members={members} myMemberId={myMemberId}
                         onDetails={() => onNavigate("schedule")}
                         onPlayLineup={onOpenLineup && lineupTrackCount > 0 ? onOpenLineup : undefined}
-                        lineupDisabled={isLineupOpen || isLibraryOpen} />
+                        lineupDisabled={isLineupOpen || isLibraryOpen}
+                        lineupTitle={isLineupOpen ? "Now Playing" : isLibraryOpen ? "Close Library Player first" : "Lineup Available"} />
                     <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} />
                     <MinistryScheduleCard onNavigate={onNavigate} schedules={schedules} />
                 </div>
                 <div className="lg:col-span-2 min-w-0 flex flex-col gap-5">
                     <StatStrip stats={[
-                        { label: "Songs", value: songs.length, hint: `${songsUsed} in services`, onClick: () => onNavigate("songs") },
-                        { label: "Members", value: members.length, hint: `${members.length} registered`, onClick: () => onNavigate("members") },
-                        { label: "Events", value: upcomingEvents.length, hint: `${upcomingEvents.length} upcoming, ${totalEvents} in total`, onClick: () => onNavigate("schedule") },
-                        { label: "Issues", value: openBugs + openFeqs, hint: `${openBugs} bugs · ${openFeqs} requests` },
+                        { label: "Songs", value: songs.length, sub: `${songsUsed} in services`, onClick: () => onNavigate("songs") },
+                        { label: "Members", value: members.length, sub: `${members.length} registered`, onClick: () => onNavigate("members") },
+                        { label: "Events", value: totalEvents, sub: `${upcomingEvents.length} upcoming`, onClick: () => onNavigate("schedule") },
+                        { label: "Issues", value: openBugs + openFeqs, sub: `${openBugs} bugs · ${openFeqs} req` },
                     ]} />
                     <VerseOfTheDay userId={userId} userName={userName.split(" ")[0] || userName} userPhoto="" compact />
                     <TopListenersCard currentUserId={userId} />
@@ -1005,8 +1062,8 @@ export default function AdminDashboard({
                     const merged = [...windowEvents, ...(bdayItems as any[])]
                         .sort((a, b) => a.date.localeCompare(b.date));
 
-                    const first5 = merged.slice(0, 3);
-                    const overflow = merged.length - first5.length;
+                    const first5 = merged.slice(0, 5);
+                    const overflow = merged.slice(5);
 
                     return (
                         <Tile>
@@ -1032,9 +1089,22 @@ export default function AdminDashboard({
                                     );
                                 })}
                             </div>
-                            {overflow > 0 && (
+                            {overflow.length > 0 && (
                                 <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-700/60">
-                                    <p className={`text-xs ${MUTED}`}>+{overflow} more in the calendar</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">+{overflow.length} more</p>
+                                    <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+                                        {overflow.map(ev => {
+                                            const d = new Date(ev.date + "T00:00:00");
+                                            const isBday = ev.kind === "birthday";
+                                            return (
+                                                <div key={ev.id} className={`shrink-0 flex flex-col items-center px-3 py-2 rounded-xl border text-center min-w-[68px] ${isBday ? "bg-pink-500/10 border-pink-400/30" : "bg-indigo-50 dark:bg-indigo-900/20 border-indigo-100 dark:border-indigo-800/30"}`}>
+                                                    <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">{d.toLocaleDateString("en", { month: "short" })}</p>
+                                                    <p className={`text-base font-black leading-tight ${isBday ? "text-pink-500" : "text-indigo-600 dark:text-indigo-400"}`}>{d.getDate()}</p>
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[60px]">{ev.label.replace("🎂 ", "").split("'")[0]}</p>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
                                 </div>
                             )}
                         </Tile>
@@ -1045,7 +1115,7 @@ export default function AdminDashboard({
                 {/* ── ROW 2 ─────────────────────────── */}
 
                 {/* Recently Added Songs */}
-                <Tile>
+                <Tile onClick={() => onNavigate("songs")}>
                     <CardHeader title="Recently Added Songs" action="Library" onAction={() => onNavigate("songs")} />
                     {recentSongs.length === 0 ? (
                         <div className="flex flex-col items-center py-10 gap-3">
@@ -1060,7 +1130,7 @@ export default function AdminDashboard({
                                         <Music size={14} className="text-indigo-600 dark:text-indigo-400" />
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-semibold text-gray-900 dark:text-white break-words">{toSafeTitle(s.title)}</p>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-white break-words">{s.title}</p>
                                         <p className="text-sm text-gray-500 dark:text-gray-400 truncate mt-0.5">{s.artist}</p>
                                     </div>
                                     {s.created_at && <p className="text-sm text-gray-500 dark:text-gray-400 shrink-0 font-medium">{relDate(s.created_at)}</p>}
@@ -1073,26 +1143,70 @@ export default function AdminDashboard({
                     </div>
                 </Tile>
 
-                {/* What's New — only when there is an announcement */}
-                {latestBroadcast && (
-                    <Tile className="md:col-span-2">
-                        <CardHeader title={latestBroadcast.title ?? "What's New in WorshipFlow"} action="Manage" onAction={() => onNavigate("admin")} />
-                        <div className="px-5 py-5">
-                            {latestBroadcast.createdAt && (
-                                <span className={`text-xs block mb-2 ${MUTED}`}>Updated {formatBroadcastDate(latestBroadcast.createdAt)}</span>
-                            )}
-                            <p className={`text-sm mb-3 ${MUTED}`}>{latestBroadcast.message}</p>
-                            <ul className="space-y-2.5">
-                                {(latestBroadcast.bulletPoints ?? []).filter(Boolean).map((h: string, i: number) => (
-                                    <li key={i} className="flex items-start gap-2.5 text-sm text-gray-700 dark:text-gray-200">
-                                        <span className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 shrink-0" />
-                                        {h}
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    </Tile>
-                )}
+                {/* Team by Role */}
+                <Tile onClick={() => onNavigate("members")}>
+                    <CardHeader title="Team by Role" action="All members" onAction={() => onNavigate("members")} />
+                    <div className="flex-1 overflow-y-auto scrollbar-hide px-5 py-5 space-y-4">
+                        {roleGroups.length === 0 ? (
+                            <p className="text-sm text-gray-500 dark:text-gray-400">No members yet</p>
+                        ) : roleGroups.slice(0, 5).map(([role, count]) => (
+                            <div key={role}>
+                                <div className="flex justify-between items-center mb-2">
+                                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300 truncate tracking-tight">{role}</span>
+                                    <span className="text-sm font-black text-gray-900 dark:text-white shrink-0 ml-2 tabular-nums">{count}</span>
+                                </div>
+                                <div className="h-1.5 bg-gray-100 dark:bg-gray-700/80 rounded-full overflow-hidden">
+                                    <div className="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-500"
+                                        style={{ width: members.length > 0 ? `${Math.round(count / members.length * 100)}%` : "0%" }} />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-700/60">
+                        <p className={`text-xs ${MUTED}`}>{members.length} total team members</p>
+                    </div>
+                </Tile>
+
+                {/* What's New */}
+                <Tile>
+                    <CardHeader title={latestBroadcast?.title ?? "What's New in WorshipFlow"} action="Manage" onAction={() => onNavigate("admin")} />
+                    <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5">
+                        {loadingExtra ? (
+                            <div className="animate-pulse space-y-3 pt-1">
+                                <div className="h-3 w-24 bg-gray-200 dark:bg-gray-700 rounded" />
+                                <div className="h-3 w-full bg-gray-200 dark:bg-gray-700 rounded" />
+                                <div className="h-3 w-5/6 bg-gray-200 dark:bg-gray-700 rounded" />
+                                <div className="space-y-2 pt-2">
+                                    {[1,2,3].map(i => (
+                                        <div key={i} className="flex items-start gap-2">
+                                            <div className="w-2 h-2 rounded-full bg-gray-200 dark:bg-gray-700 mt-1.5 shrink-0" />
+                                            <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded flex-1" />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : latestBroadcast ? (
+                            <>
+                                {latestBroadcast.createdAt && (
+                                    <span className="text-sm text-gray-500 dark:text-gray-400 font-medium block mb-2">Updated {formatBroadcastDate(latestBroadcast.createdAt)}</span>
+                                )}
+                                <p className={`text-sm mb-3 ${MUTED}`}>{latestBroadcast.message}</p>
+                                <ul className="space-y-2.5">
+                                    {(latestBroadcast.bulletPoints ?? []).filter(Boolean).map((h: string, i: number) => (
+                                        <li key={i} className="flex items-start gap-2.5 text-sm text-gray-700 dark:text-gray-200">
+                                            <span className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 shrink-0" />
+                                            {h}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
+                        ) : (
+                            <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-sm py-2">
+                                <Megaphone size={16} className="opacity-40" /> No announcements yet
+                            </div>
+                        )}
+                    </div>
+                </Tile>
 
 
             </div>
