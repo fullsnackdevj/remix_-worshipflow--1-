@@ -1,3 +1,4 @@
+import { pollWhileVisible } from "./pollWhileVisible";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { Sparkles, Wrench, ThumbsUp, Loader2 } from "lucide-react";
@@ -49,8 +50,7 @@ export default function BroadcastOverlay() {
         Promise.all([poll(), minDelay]).finally(() => setIsChecking(false));
 
         // ── Poll every 5 minutes — broadcasts only change when admin manually toggles them ──
-        const interval = setInterval(poll, 5 * 60_000);
-        return () => clearInterval(interval);
+        return pollWhileVisible(poll, 5 * 60_000);
     }, [user?.email, isAdmin]);
 
     // ── Still loading: render an opaque overlay so dashboard never flashes ──

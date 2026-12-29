@@ -1,3 +1,4 @@
+import { pollWhileVisible } from "./pollWhileVisible";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { X, ListMusic, Shuffle, Repeat, Repeat1, Music2, Sun, Music } from "lucide-react";
@@ -266,8 +267,7 @@ export default function LineupPlayer({ tracks, currentUser, onClose }: Props) {
 
   useEffect(() => {
     fetchListens();
-    const timer = setInterval(fetchListens, 60_000);
-    return () => clearInterval(timer);
+    return pollWhileVisible(fetchListens, 60_000);
   }, [fetchListens]);
 
   // ESC: full → medium → mini → close

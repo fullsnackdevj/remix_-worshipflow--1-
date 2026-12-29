@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense, Component } from "react";
 
 import { useAuth } from "./AuthContext";
+import { pollWhileVisible } from "./pollWhileVisible";
 import { getAuth } from "firebase/auth";
 import { usePushNotifications } from "./usePushNotifications";
 import { useRealtimeNotifications } from "./useRealtimeNotifications";
@@ -478,8 +479,7 @@ export default function App() {
       } catch { /* silent */ }
     };
     checkPokes();
-    const id = setInterval(checkPokes, 60_000); // 60s — aligned with notification poll (was 15s, 4× more calls)
-    return () => clearInterval(id);
+    return pollWhileVisible(checkPokes, 60_000); // 60s — aligned with notification poll (was 15s, 4× more calls)
   }, [user?.uid]);
 
   // 📊 Session tracking — writes presence + session history for Admin Activity Monitor

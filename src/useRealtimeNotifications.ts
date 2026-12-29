@@ -24,7 +24,7 @@ export interface RealtimeNotification {
  *   The server admin SDK bypasses rules via /api/notifications — always works.
  *
  * STRATEGY:
- *   • 10s background poll always running (near-live for everyone)
+ *   • 60s background poll while the tab is visible
  *   • Immediate re-fetch on window focus (user switches tabs → instant update)
  *   • Immediate re-fetch after marking read/delete (UI stays consistent)
  *   • hasNewArrival flag for bell ring animation on count increase
@@ -67,7 +67,7 @@ export function useRealtimeNotifications(
   // ── Background 60s poll — tab focus/visibility listeners give instant updates on switch ──
   // Reduced from 10s to 60s to cut Netlify function invocations by ~83%
   useEffect(() => {
-    const id = setInterval(fetchNotifications, 60_000);
+    const id = setInterval(() => { if (!document.hidden) fetchNotifications(); }, 60_000);
     return () => clearInterval(id);
   }, [fetchNotifications]);
 

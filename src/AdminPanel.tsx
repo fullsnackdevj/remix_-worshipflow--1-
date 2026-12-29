@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { pollWhileVisible } from "./pollWhileVisible";
 import { useAuth } from "./AuthContext";
 import { useTheme } from "./ThemeContext";
 import { UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Palette, CheckCircle2, Ticket } from "lucide-react";
@@ -643,8 +644,7 @@ export default function AdminPanel({
 
     useEffect(() => {
         if (activeTab !== "team") return;
-        const id = setInterval(refreshPending, 30_000);
-        return () => clearInterval(id);
+        return pollWhileVisible(refreshPending, 30_000);
     }, [activeTab]);
 
     const fetchPlannerMembers = async () => {
@@ -741,7 +741,6 @@ export default function AdminPanel({
     // ── Activity Monitor state ────────────────────────────────────────────────
     const [activityData, setActivityData] = useState<{ online: any[]; lastLogins: any[] }>({ online: [], lastLogins: [] });
     const [activityLoading, setActivityLoading] = useState(false);
-    const activityIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const fetchActivity = useCallback(async () => {
         try {
@@ -766,10 +765,7 @@ export default function AdminPanel({
     }, []);
 
     useEffect(() => {
-        if (activeTab !== "activity") {
-            if (activityIntervalRef.current) clearInterval(activityIntervalRef.current);
-            return;
-        }
+        if (activeTab !== "activity") return;
         setActivityLoading(true);
         // Load both in parallel on tab open
         Promise.all([
@@ -777,11 +773,10 @@ export default function AdminPanel({
             fetchPushStatus(),
         ]);
         // Auto-refresh both every 30 seconds
-        activityIntervalRef.current = setInterval(() => {
+        return pollWhileVisible(() => {
             fetchActivity();
             fetchPushStatus();
         }, 30_000);
-        return () => { if (activityIntervalRef.current) clearInterval(activityIntervalRef.current); };
     }, [activeTab, fetchActivity, fetchPushStatus]);
 
 
