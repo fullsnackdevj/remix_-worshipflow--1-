@@ -628,9 +628,10 @@ export default function AdminPanel({
         setLoading(true);
         try {
             const [usersRes] = await Promise.all([
-                fetch("/api/auth/users"),
+                authFetch("/api/auth/users"),
                 refreshPending(),
             ]);
+            if (!usersRes.ok) throw new Error();
             setUsers(await usersRes.json());
         } catch { setUsers([]); }
         finally { setLoading(false); }
@@ -639,7 +640,7 @@ export default function AdminPanel({
     // New sign-ups arrive while the panel is open, so keep the pending list fresh
     const refreshPending = async () => {
         try {
-            const res = await fetch("/api/auth/pending");
+            const res = await authFetch("/api/auth/pending");
             const data = await res.json();
             if (!res.ok || !Array.isArray(data)) throw new Error(`HTTP ${res.status}`);
             setPending(data);
@@ -796,11 +797,12 @@ export default function AdminPanel({
         if (fromPending) setApprovingEmail(email);
         else setAdding(true);
         try {
-            await fetch("/api/auth/approve", {
+            const res = await authFetch("/api/auth/approve", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email, role }),
             });
+            if (!res.ok) throw new Error();
             if (!fromPending) { setNewEmail(""); setNewRole("member"); }
             onToast?.("success", `${email} approved as ${role}.`);
             fetchAll();
@@ -811,11 +813,12 @@ export default function AdminPanel({
     const revokeUser = async (email: string) => {
         const doRevoke = async () => {
             try {
-                await fetch("/api/auth/revoke", {
+                const res = await authFetch("/api/auth/revoke", {
                     method: "DELETE",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ email }),
                 });
+                if (!res.ok) throw new Error();
                 onToast?.("success", `${email} access removed.`);
                 fetchAll();
             } catch { onToast?.("error", "Failed to revoke. Try again."); }
@@ -826,11 +829,12 @@ export default function AdminPanel({
 
     const dismissPending = async (email: string) => {
         try {
-            await fetch("/api/auth/revoke-pending", {
+            const res = await authFetch("/api/auth/revoke-pending", {
                 method: "DELETE",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email }),
             });
+            if (!res.ok) throw new Error();
             setPending(p => p.filter(u => u.email !== email));
         } catch { onToast?.("error", "Failed to dismiss request."); }
     };
@@ -848,7 +852,7 @@ export default function AdminPanel({
     const saveRole = async (email: string) => {
         setSavingRole(true);
         try {
-            const res = await fetch("/api/auth/update-role", {
+            const res = await authFetch("/api/auth/update-role", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email, role: pendingRole }),
@@ -869,7 +873,7 @@ export default function AdminPanel({
         if (isSendingBlast) return;
         setIsSendingBlast(true);
         try {
-            const res = await fetch("/api/welcome-blast", { method: "POST" });
+            const res = await authFetch("/api/welcome-blast", { method: "POST" });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed");
             onToast?.("success", `🎉 Welcome email sent to ${data.sent} members!`);
