@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { ChevronLeft, ChevronRight, ChevronDown, Plus, CalendarOff, Trash2, X, Loader2, CheckCircle2, AlertCircle, List, Calendar as CalendarIcon, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, Plus, CalendarOff, Trash2, X, Loader2, CheckCircle2, AlertCircle, List, Calendar as CalendarIcon, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { Member } from "./types";
 import DatePicker from "./DatePicker";
 
@@ -47,6 +47,7 @@ export default function LeaveCalendarView({
   // Filter & View state
   const [selectedMemberFilter, setSelectedMemberFilter] = useState<string>("all");
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [viewMode, setViewMode] = useState<"calendar" | "list">(isAdmin ? "list" : "calendar");
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected">(isAdmin ? "pending" : "all");
 
@@ -279,64 +280,100 @@ export default function LeaveCalendarView({
   };
 
   return (
-    <div className="max-w-7xl mx-auto h-full flex flex-col pb-20 sm:pb-8">
+    <div className="max-w-7xl mx-auto h-full flex flex-col pb-24">
       {/* ── Toolbar ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white mr-1">
-          {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
-        </h2>
-        <button onClick={() => setCalendarMonth(new Date(year, month - 1, 1))} aria-label="Previous month" className={`${TOOL} w-10`}><ChevronLeft size={18} /></button>
-        <button onClick={() => setCalendarMonth(new Date(year, month + 1, 1))} aria-label="Next month" className={`${TOOL} w-10`}><ChevronRight size={18} /></button>
-        <button onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} className={`${TOOL} px-3.5`}>Today</button>
+      {(() => {
+        const activeFilters = (selectedMemberFilter !== "all" ? 1 : 0) + (viewMode === "list" && statusFilter !== "all" ? 1 : 0);
+        return (
+          <div className={`w-full mb-3 ${viewMode === "list" ? "max-w-3xl mx-auto" : ""}`}>
+            <div className="flex items-stretch gap-2">
+              <div className="flex-1 sm:max-w-xs grid grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60">
+                {([["calendar", "Calendar", CalendarIcon], ["list", "List", List]] as const).map(([mode, label, Icon]) => (
+                  <button key={mode} onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode}
+                    className={`min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl text-sm font-bold transition-colors ${viewMode === mode ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+                    <Icon size={14} /> {label}
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => { setShowFilters(v => !v); setIsFilterDropdownOpen(false); }} aria-expanded={showFilters}
+                className={`${TOOL} shrink-0 gap-1.5 px-4 rounded-2xl sm:ml-auto`}>
+                <SlidersHorizontal size={15} /> Filter
+                {activeFilters > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center">{activeFilters}</span>}
+              </button>
+            </div>
 
-        <div className="flex gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60">
-          {([["calendar", "Calendar", CalendarIcon], ["list", "List", List]] as const).map(([mode, label, Icon]) => (
-            <button key={mode} onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode}
-              className={`min-h-[32px] px-3 flex items-center gap-1.5 rounded-xl text-[13px] font-bold transition-colors ${viewMode === mode ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
-              <Icon size={14} /> {label}
-            </button>
-          ))}
-        </div>
+            {showFilters && (
+              <div className="mt-2 p-3 rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700">
+                <p className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-1.5">Member</p>
+                {/* Custom Dropdown to force opening downwards */}
+                <div className="relative sm:max-w-xs">
+                  <button onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)} className={`${TOOL} w-full px-3.5 justify-between gap-2`}>
+                    <span className="block truncate flex-1 text-left">
+                      {selectedMemberFilter === "all"
+                        ? "All Members"
+                        : allMembers.find(m => m.id === selectedMemberFilter)?.name || "Unknown"}
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+                  </button>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-          {/* Custom Dropdown to force opening downwards */}
-          <div className="relative flex-1 sm:w-48">
-            <button onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)} className={`${TOOL} w-full px-3.5 justify-between gap-2`}>
-              <span className="block truncate flex-1 text-left">
-                {selectedMemberFilter === "all"
-                  ? "All Members"
-                  : allMembers.find(m => m.id === selectedMemberFilter)?.name || "Unknown"}
-              </span>
-              <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
-            </button>
-
-            {isFilterDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsFilterDropdownOpen(false)} />
-                <div className="absolute top-full mt-2 left-0 right-0 z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1 custom-scrollbar">
-                  {[{ id: "all", name: "All Members" }, ...allMembers].map(m => (
-                    <button
-                      key={m.id}
-                      onClick={() => { setSelectedMemberFilter(m.id); setIsFilterDropdownOpen(false); }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-sm ${selectedMemberFilter === m.id ? "bg-indigo-600 text-white font-bold" : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
-                    >
-                      {m.name}
-                    </button>
-                  ))}
+                  {isFilterDropdownOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setIsFilterDropdownOpen(false)} />
+                      <div className="absolute top-full mt-2 left-0 right-0 z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1 custom-scrollbar">
+                        {[{ id: "all", name: "All Members" }, ...allMembers].map(m => (
+                          <button
+                            key={m.id}
+                            onClick={() => { setSelectedMemberFilter(m.id); setIsFilterDropdownOpen(false); }}
+                            className={`w-full text-left px-3 py-2 rounded-xl text-sm ${selectedMemberFilter === m.id ? "bg-indigo-600 text-white font-bold" : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"}`}
+                          >
+                            {m.name}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
-              </>
+
+                {viewMode === "list" && (
+                  <>
+                    <p className="text-xs font-bold text-gray-500 dark:text-gray-400 mt-3 mb-1.5">Status</p>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+                      {([["all", "All"], ["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"]] as const).map(([value, label]) => (
+                        <button key={value} onClick={() => setStatusFilter(value)} aria-pressed={statusFilter === value}
+                          className={`min-h-[36px] px-3.5 rounded-full text-[13px] font-bold ${statusFilter === value ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"}`}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <button onClick={() => fetchLeaves()} className={`${TOOL} gap-1.5 px-3.5 mt-3`}>
+                      <RefreshCw size={15} className={isLoading ? "animate-spin" : ""} /> Refresh
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Month arrows only matter on the calendar */}
+            {viewMode === "calendar" && (
+              <div className="mt-3 flex items-center justify-between sm:max-w-xs p-0.5 rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700">
+                <button onClick={() => setCalendarMonth(new Date(year, month - 1, 1))} aria-label="Previous month" className="w-10 h-10 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><ChevronLeft size={18} /></button>
+                <button onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} title="Back to this month" className="min-h-[40px] px-3 rounded-xl text-[15px] font-extrabold text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700">
+                  {calendarMonth.toLocaleDateString("en", { month: "long", year: "numeric" })}
+                </button>
+                <button onClick={() => setCalendarMonth(new Date(year, month + 1, 1))} aria-label="Next month" className="w-10 h-10 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><ChevronRight size={18} /></button>
+              </div>
             )}
           </div>
+        );
+      })()}
 
-          <button
-            onClick={() => handleOpenForm()}
-            className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
-          >
-            <Plus size={15} />
-            <span className="whitespace-nowrap">Request Leave</span>
-          </button>
-        </div>
-      </div>
+      {/* Request Leave floats within thumb reach */}
+      <button
+        onClick={() => handleOpenForm()}
+        className="fixed right-4 sm:right-6 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-30 flex items-center gap-1.5 min-h-[50px] px-5 rounded-full text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-black/30"
+      >
+        <Plus size={16} /> Request Leave
+      </button>
 
       {/* ── Calendar Grid ───────────────────────────────────────────────────── */}
       {viewMode === "calendar" && (
@@ -460,20 +497,6 @@ export default function LeaveCalendarView({
 
         return (
           <div className="w-full max-w-3xl mx-auto">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <div className="flex-1 max-w-md grid grid-cols-4 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60" role="group" aria-label="Filter by status">
-                {([["all", "All"], ["pending", "Pending"], ["approved", "Approved"], ["rejected", "Rejected"]] as const).map(([value, label]) => (
-                  <button key={value} onClick={() => setStatusFilter(value)} aria-pressed={statusFilter === value}
-                    className={`min-h-[40px] rounded-xl text-[13px] font-bold transition-colors ${statusFilter === value ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <button onClick={() => fetchLeaves()} title="Refresh leaves" aria-label="Refresh leaves" className={`${TOOL} w-10 shrink-0`}>
-                <RefreshCw size={16} className={isLoading ? "animate-spin" : ""} />
-              </button>
-            </div>
-
             {listViewLeaves.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
                 {isLoading ? "Loading…" : "No leave requests found."}
