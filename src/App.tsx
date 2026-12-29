@@ -2057,7 +2057,11 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                     : "overflow-y-auto p-4 sm:p-6"
               }`}>
               <ModuleErrorBoundary>
-              <Suspense fallback={null}>
+              <Suspense fallback={
+                <div role="status" className="flex items-center justify-center gap-2 py-24 text-sm font-semibold text-gray-500 dark:text-gray-400">
+                  <Loader2 size={22} className="animate-spin text-indigo-500" /> Loading…
+                </div>
+              }>
 
 
               {/* ══════════════════════════════════════════════════════════════
