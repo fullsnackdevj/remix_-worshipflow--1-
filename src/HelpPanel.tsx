@@ -1,10 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
-  X, HelpCircle, ChevronRight, ChevronLeft, Bell, BookOpen,
-  Calendar, Users, Shield, Smartphone, Search, LayoutGrid,
-  Mic2, Palette, Dumbbell, Gift, UserCircle, BarChart2,
-  Lightbulb, CheckCircle2, Circle, Send, Loader2, ChevronDown,
-  Pencil, Trash2, Radio, MessageSquare
+  X, HelpCircle, ChevronRight, ChevronLeft, Bell, BookOpen, Calendar, Users, Shield, Smartphone, Search, LayoutGrid, Mic2, Palette, Dumbbell, Gift, UserCircle, BarChart2, Lightbulb, CheckCircle2, Circle, Send, Loader2, ChevronDown, Pencil, Trash2, Radio, MessageSquare, AlertTriangle, Feather
 } from "lucide-react";
 import type { Member } from "./types";
 
@@ -21,27 +17,29 @@ interface Article {
 // ── Tiny UI helpers ───────────────────────────────────────────────────────────
 const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
   <div className="flex gap-2.5 items-start">
-    <span className="shrink-0 w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 text-[10px] font-black flex items-center justify-center mt-0.5">
+    <span className="shrink-0 w-6 h-6 rounded-[9px] bg-indigo-600 text-white text-[11.5px] font-extrabold flex items-center justify-center">
       {n}
     </span>
-    <span className="text-gray-500 dark:text-gray-400 text-xs leading-relaxed">{children}</span>
+    <span className="min-w-0 pt-0.5 text-gray-600 dark:text-gray-300 text-[13px] leading-relaxed">{children}</span>
   </div>
 );
 const B = ({ children }: { children: React.ReactNode }) => (
-  <strong className="text-gray-900 dark:text-white font-semibold">{children}</strong>
+  <strong className="text-gray-900 dark:text-white font-bold">{children}</strong>
 );
 const Tip = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-xs text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 rounded-lg px-3 py-2">
-    💡 {children}
+  <p className="flex gap-2.5 rounded-2xl p-3 text-[12.5px] font-semibold leading-relaxed text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15">
+    <Lightbulb size={16} className="shrink-0 mt-0.5" />
+    <span className="min-w-0">{children}</span>
   </p>
 );
 const Warn = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-400/10 border border-amber-200 dark:border-amber-400/20 rounded-lg px-3 py-2">
-    ⚠️ {children}
+  <p className="flex gap-2.5 rounded-2xl p-3 text-[12.5px] font-semibold leading-relaxed text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-400/10">
+    <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+    <span className="min-w-0">{children}</span>
   </p>
 );
 const Sh = ({ children }: { children: React.ReactNode }) => (
-  <h3 className="text-gray-900 dark:text-white font-semibold text-sm mb-2 mt-1">{children}</h3>
+  <h3 className="text-gray-900 dark:text-white font-extrabold text-sm mb-2 mt-1">{children}</h3>
 );
 
 // ── Articles ──────────────────────────────────────────────────────────────────
@@ -310,7 +308,7 @@ const ARTICLES: Article[] = [
   // 8. Freedom Wall
   {
     id: "freedom-wall",
-    icon: <span style={{ fontSize: 16 }}>🕊️</span>,
+    icon: <Feather size={16} />,
     title: "Freedom Wall — Anonymous Posts",
     summary: "Share thoughts and encouragement anonymously with the team.",
     content: (
@@ -618,7 +616,14 @@ function timeAgoShort(iso: string) {
 
 type HelpTab = "guides";
 
-// ── Props ─────────────────────────────────────────────────────────────────────
+// How the guide list is grouped. A guide missing from this list shows under "More".
+const GUIDE_GROUPS: { title: string; ids: string[] }[] = [
+  { title: "Getting started", ids: ["profile-setup", "push-notifications"] },
+  { title: "Songs and services", ids: ["songs", "schedule", "future-line-up", "rehearsal", "live-stage"] },
+  { title: "Team", ids: ["birthdays", "chat-widget", "design-requests", "ministry-hub", "freedom-wall"] },
+  { title: "Access and admin", ids: ["roles", "access", "broadcasts"] },
+];
+
 interface HelpPanelProps {
   isAdmin: boolean;
   userRole?: string;
@@ -918,7 +923,7 @@ export default function HelpPanel({
 
       {/* Panel */}
       {open && (
-        <div className="fixed inset-x-0 top-[64px] bottom-0 sm:bottom-auto sm:inset-x-auto sm:absolute sm:top-full sm:mt-2 sm:left-auto sm:right-0 z-[200] sm:w-[480px] sm:max-h-[640px] bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700/60 sm:border sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+        <div className="fixed inset-x-0 top-[64px] bottom-0 sm:bottom-auto sm:inset-x-auto sm:absolute sm:top-full sm:mt-2 sm:left-auto sm:right-0 z-[200] sm:w-[460px] sm:h-[640px] sm:max-h-[calc(100dvh-84px)] bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700/60 sm:border sm:rounded-[22px] shadow-2xl overflow-hidden flex flex-col">
 
           {/* ── Toast stack ─────────────────────────────────────────────────── */}
           {toasts.length > 0 && (
@@ -940,25 +945,23 @@ export default function HelpPanel({
           )}
 
           {/* ── Header ─────────────────────────────────────────────────────── */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700/60 shrink-0">
+          <div className="flex items-center justify-between gap-2 px-3.5 py-3 shrink-0">
             {activeArticle ? (
               <button
                 onClick={() => setActiveArticle(null)}
-                className="flex items-center gap-1.5 text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-medium transition-colors"
+                className="flex items-center gap-1 min-h-[34px] pl-2 pr-3 rounded-xl bg-gray-100 dark:bg-gray-800 text-[13px] font-extrabold text-gray-700 dark:text-gray-200"
               >
-                <ChevronLeft size={14} /> Back to Guides
+                <ChevronLeft size={18} /> Guides
               </button>
             ) : (
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <HelpCircle size={14} className="text-indigo-500 dark:text-indigo-400" />
-                Help & Knowledge Base
-              </h3>
+              <h3 className="text-[17px] font-extrabold text-gray-900 dark:text-white">Help guide</h3>
             )}
             <button
               onClick={() => { setOpen(false); setActiveArticle(null); }}
-              className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
+              aria-label="Close help guide"
+              className="w-[34px] h-[34px] shrink-0 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"
             >
-              <X size={14} />
+              <X size={18} />
             </button>
           </div>
 
@@ -966,19 +969,20 @@ export default function HelpPanel({
 
           {/* ── Search bar (guides tab, list view only, non-guests) ─────────── */}
           {!activeArticle && tab === "guides" && !isGuest && (
-            <div className="px-3 py-2.5 border-b border-gray-200 dark:border-gray-700/60 shrink-0">
-              <div className="relative">
-                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <div className="px-3.5 pb-2 shrink-0">
+              <div className="flex items-center gap-2 min-h-[44px] px-3.5 rounded-[14px] bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 focus-within:ring-2 focus-within:ring-indigo-500">
+                <Search size={17} className="shrink-0" />
                 <input
                   type="text"
                   value={query}
                   onChange={e => setQuery(e.target.value)}
-                  placeholder="Search guides..."
-                  className="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700/60 text-gray-700 dark:text-gray-200 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-colors"
+                  placeholder="Search guides"
+                  aria-label="Search guides"
+                  className="flex-1 min-w-0 bg-transparent text-sm font-semibold text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none"
                 />
                 {query && (
-                  <button onClick={() => setQuery("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
-                    <X size={12} />
+                  <button onClick={() => setQuery("")} aria-label="Clear search" className="shrink-0">
+                    <X size={16} />
                   </button>
                 )}
               </div>
@@ -991,46 +995,50 @@ export default function HelpPanel({
             {/* ── GUIDES TAB ─────────────────────────────────────────────── */}
             {tab === "guides" && (
               activeArticle ? (
-                <div className="px-5 py-4">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-indigo-500 dark:text-indigo-400">{activeArticle.icon}</span>
-                    <h2 className="text-base font-bold text-gray-900 dark:text-white leading-tight">{activeArticle.title}</h2>
-                  </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-500 mb-4">{activeArticle.summary}</p>
+                <div className="px-4 pt-1 pb-6">
+                  <span className="w-[38px] h-[38px] rounded-[13px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                    {activeArticle.icon}
+                  </span>
+                  <h2 className="mt-3 text-[21px] font-extrabold leading-tight text-gray-900 dark:text-white">{activeArticle.title}</h2>
+                  <p className="mt-1.5 mb-4 text-[13px] leading-relaxed text-gray-500 dark:text-gray-400">{activeArticle.summary}</p>
                   {activeArticle.content}
                 </div>
               ) : (
-                <div className="py-2">
+                <div className="px-3.5 pb-4">
                   {filteredArticles.length === 0 ? (
-                    <div className="px-4 py-10 text-center">
-                      <Search size={24} className="text-gray-400 dark:text-gray-700 mx-auto mb-2" />
-                      <p className="text-sm text-gray-500 dark:text-gray-500">No guides found for</p>
-                      <p className="text-xs text-gray-400 dark:text-gray-600 mt-0.5">"{query}"</p>
-                    </div>
+                    <p className="py-12 px-4 text-center text-[13.5px] font-bold text-gray-500 dark:text-gray-400 break-words">
+                      No guides found for “{query}”
+                    </p>
                   ) : (
-                    filteredArticles.map(article => (
-                      <button
-                        key={article.id}
-                        onClick={() => { setActiveArticle(article); setQuery(""); }}
-                        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800/60 transition-colors text-left group"
-                      >
-                        <span className="shrink-0 w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 flex items-center justify-center text-indigo-500 dark:text-indigo-400 group-hover:bg-indigo-100 dark:group-hover:bg-indigo-500/20 transition-colors">
-                          {article.icon}
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-gray-800 dark:text-gray-200 leading-tight">{article.title}</p>
-                          <p className="text-xs text-gray-500 mt-0.5 truncate">{article.summary}</p>
-                        </div>
-                        <ChevronRight size={14} className="shrink-0 text-gray-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors" />
-                      </button>
-                    ))
-                  )}
-                  {!query && (
-                    <div className="px-4 pt-3 pb-2 border-t border-gray-200 dark:border-gray-800 mt-1">
-                      <p className="text-[11px] text-gray-400 dark:text-gray-600 text-center">
-                        {visibleArticles.length} guides · WorshipFlow Help
-                      </p>
-                    </div>
+                    [...GUIDE_GROUPS, { title: "More", ids: [] as string[] }].map(group => {
+                      const inGroup = group.ids.length
+                        ? filteredArticles.filter(a => group.ids.includes(a.id))
+                        : filteredArticles.filter(a => !GUIDE_GROUPS.some(g => g.ids.includes(a.id)));
+                      if (!inGroup.length) return null;
+                      return (
+                        <section key={group.title}>
+                          <p className="px-1 pt-3 pb-1.5 text-xs font-extrabold text-gray-500 dark:text-gray-400">{group.title}</p>
+                          <div className="rounded-[20px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
+                            {inGroup.map(article => (
+                              <button
+                                key={article.id}
+                                onClick={() => { setActiveArticle(article); setQuery(""); }}
+                                className="w-full flex items-center gap-3 p-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors"
+                              >
+                                <span className="shrink-0 w-[34px] h-[34px] rounded-[11px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                                  {article.icon}
+                                </span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block text-[13.5px] font-extrabold leading-snug text-gray-900 dark:text-white">{article.title}</span>
+                                  <span className="block mt-0.5 text-[11.5px] leading-snug text-gray-500 dark:text-gray-400">{article.summary}</span>
+                                </span>
+                                <ChevronRight size={16} className="shrink-0 text-gray-400" />
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      );
+                    })
                   )}
                 </div>
               )
