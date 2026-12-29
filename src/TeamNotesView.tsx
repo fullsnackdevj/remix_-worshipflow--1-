@@ -5,6 +5,7 @@ import {
   FileText, Users, Megaphone, NotebookPen, Loader2, Search, Lock, Heart, Copy,
 } from "lucide-react";
 import AutoTextarea from "./AutoTextarea";
+import NoteDeleteConfirm from "./NoteDeleteConfirm";
 import PersonalNotesTab from "./PersonalNotesTab";
 import { renderTextWithLinks } from "./utils/linkify";
 
@@ -878,41 +879,17 @@ export default function TeamNotesView({
       )}
 
       {/* ── Delete Confirmation (portaled to body to escape parent clipping) ── */}
-      {deleteConfirm && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 overflow-hidden">
-            <div className="px-6 py-5">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
-                  <Trash2 size={18} className="text-red-500" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-gray-900 dark:text-white">Delete this note?</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">This action cannot be undone.</p>
-                </div>
-              </div>
-              <p className="text-xs text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-white/5 rounded-xl px-3 py-2 mt-2">
-                The note will be permanently removed and cannot be recovered.
-              </p>
-            </div>
-            <div className="flex items-center justify-end gap-2 px-6 pb-5">
-              <button
-                onClick={() => setDeleteConfirm(null)}
-                className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmDelete}
-                className="px-4 py-2 text-sm font-semibold text-white bg-red-500 hover:bg-red-400 rounded-xl transition-all"
-              >
-                Yes, Delete
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {deleteConfirm && (() => {
+        const n = notes.find(x => x.id === deleteConfirm);
+        return (
+          <NoteDeleteConfirm
+            title={n?.title}
+            detail={n ? [n.authorName, relTime(n.createdAt)].join(" · ") : undefined}
+            onCancel={() => setDeleteConfirm(null)}
+            onConfirm={confirmDelete}
+          />
+        );
+      })()}
     </div>
   );
 }
