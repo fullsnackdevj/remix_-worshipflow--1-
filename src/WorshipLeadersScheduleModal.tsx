@@ -1231,6 +1231,7 @@ export default function WorshipLeadersScheduleModal({
           {Object.entries(groupedByMonth).map(([monthName, monthList]) => {
             const days: { key: string; date: string; service: string; items: WorshipLeaderScheduleItem[] }[] = [];
             monthList.forEach((item) => {
+              const isMidweek = item.preacherServiceType === "midweek" || item.category === "prayer_leader";
               const service = isMidweek ? "Mid-week Service" : item.category === "youth_facilitator" ? "Youth Fellowship" : "Sunday Service";
               const key = `${item.date}|${service}`;
               const day = days.find(d => d.key === key);
