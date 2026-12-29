@@ -1030,8 +1030,8 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
               return (
                 <div className="max-w-3xl mx-auto">
                   {[...weeks].map(([weekStart, weekItems]) => (
-                    <section key={weekStart} data-week>
-                      <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 mt-4 first:mt-0 mb-1">Week of {weekStart}</h3>
+                    <section key={weekStart} data-week className="mt-5 first:mt-0">
+                      <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-1.5">Week of {weekStart}</h3>
                       <div className="ml-[7px] pl-5 border-l-2 border-gray-200 dark:border-gray-700">
                         {weekItems.map(item => {
                           const d = new Date(item.date + "T00:00:00");
