@@ -98,111 +98,79 @@ function TeamNoteViewModal({
     };
   }, [onClose]);
   const [copied, setCopied] = useState(false);
+  const likes = note.likes ?? [];
+  const liked = likes.includes(userId);
+  const edited = !!note.updatedAt && new Date(note.updatedAt).getTime() - new Date(note.createdAt).getTime() > 2000;
+  const canManage = isAuthor || isAdmin;
+  const BTN = "flex-1 min-w-0 h-[54px] flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold bg-gray-100 dark:bg-gray-700/60";
   const modal = (
-    <div className="fixed inset-0 z-[600] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 overflow-hidden" onClick={e => e.stopPropagation()}>
-        {/* Header — gradient strip + avatar + meta */}
-        <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 px-5 py-4 flex items-center gap-3">
-          {/* Avatar */}
+    <div className="fixed inset-0 z-[600] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-label={note.title}
+        className="w-full sm:max-w-lg max-h-[94dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl"
+        onClick={e => e.stopPropagation()}>
+        <div className="shrink-0 flex items-center gap-2.5 px-5 py-3.5 border-b border-gray-200 dark:border-gray-700">
           {note.authorPhoto ? (
-            <img src={note.authorPhoto} className="w-10 h-10 rounded-full object-cover shrink-0 ring-2 ring-white/40 ring-offset-1 ring-offset-indigo-600" alt="" />
+            <img src={note.authorPhoto} alt="" className="w-9 h-9 shrink-0 rounded-full object-cover" />
           ) : (
-            <div className="w-10 h-10 rounded-full shrink-0 bg-white/20 flex items-center justify-center text-white text-xs font-bold">
+            <span className="w-9 h-9 shrink-0 rounded-full bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center">
               {note.authorName?.[0]?.toUpperCase()}
-            </div>
-          )}
-
-          {/* Name + date — takes remaining space, truncate on narrow screens */}
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-white leading-tight truncate">{note.authorName}</p>
-            <p className="text-[11px] text-white/70 mt-0.5 truncate">
-              {relTime(note.createdAt)}
-              {note.updatedAt && (new Date(note.updatedAt).getTime() - new Date(note.createdAt).getTime() > 2000) ? " · edited" : ""}
-            </p>
-          </div>
-
-          {/* Tags — icon-only pills, pushed right */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span title={cfg.label} className="shrink-0 aspect-square flex items-center justify-center w-7 h-7 rounded-full bg-white/20 text-white border border-white/20">
-              {cfg.icon}
             </span>
-            {note.pinned && (
-              <span title="Pinned" className="shrink-0 aspect-square flex items-center justify-center w-7 h-7 rounded-full bg-white/20 text-white border border-white/20">
-                <Pin size={12} />
-              </span>
-            )}
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{note.authorName}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{relTime(note.createdAt)}{edited ? " · edited" : ""}</p>
           </div>
+          <span className="hidden sm:inline shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+            {note.pinned ? "Pinned · " : ""}{cfg.label}
+          </span>
+          <button onClick={onClose} title="Close" aria-label="Close"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+            <X size={16} />
+          </button>
+        </div>
 
-          {/* Close — breathing space from tags */}
-          <button onClick={onClose} className="ml-auto w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all shrink-0" title="Close">
-            <X size={15} />
-          </button>
+        <div className="no-scrollbar flex-1 min-h-0 overflow-y-auto px-5 py-4">
+          <span className="sm:hidden inline-block mb-2 px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+            {note.pinned ? "Pinned · " : ""}{cfg.label}
+          </span>
+          <h2 className="text-xl font-extrabold leading-snug mb-2.5 text-gray-900 dark:text-white break-words">{note.title}</h2>
+          <p className="text-[14.5px] leading-relaxed whitespace-pre-wrap break-words text-gray-700 dark:text-gray-200">{renderTextWithLinks(note.body)}</p>
         </div>
-        {/* Body */}
-        <div className="px-5 py-4 overflow-y-auto max-h-[60vh]" style={{ scrollbarWidth: "thin" }}>
-          <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-3 leading-snug tracking-tight">{note.title}</h2>
-          <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-words leading-relaxed">{renderTextWithLinks(note.body)}</p>
-        </div>
-        {/* Footer — icon-only, bigger on mobile: [❤️ count] spacer [copy][pin][edit][delete] */}
-        <div className="flex items-center gap-1 px-4 py-3 border-t border-gray-100 dark:border-white/10 bg-gray-50 dark:bg-white/5">
-          {/* Like button — icon + count only, no text */}
-          <button
-            onClick={() => onLike(note.id, !(note.likes ?? []).includes(userId))}
-            title={(note.likes ?? []).includes(userId) ? "Unlike" : "Like this note"}
-            className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border transition-all shrink-0 ${
-              (note.likes ?? []).includes(userId)
-                ? "text-rose-600 bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-700"
-                : "text-gray-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 border-gray-200 dark:border-gray-700"
-            }`}
-          >
-            <Heart size={18} className={(note.likes ?? []).includes(userId) ? "fill-rose-500 text-rose-500" : ""} />
-            {(note.likes ?? []).length > 0 && (
-              <span className="text-sm font-bold">{(note.likes ?? []).length}</span>
-            )}
+
+        <div className="shrink-0 flex gap-1 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-gray-200 dark:border-gray-700">
+          <button onClick={() => onLike(note.id, !liked)} title={liked ? "Unlike" : "Like this note"} aria-pressed={liked}
+            className={`${BTN} ${liked ? "text-rose-500" : "text-gray-700 dark:text-gray-200"}`}>
+            <Heart size={17} className={liked ? "fill-rose-500" : ""} />
+            {likes.length > 0 ? `${likes.length} ${likes.length === 1 ? "like" : "likes"}` : "Like"}
           </button>
-          <div className="flex-1" />
-          {/* Copy */}
           <button
             onClick={() => {
               navigator.clipboard.writeText(`${note.title}\n\n${note.body}`);
               setCopied(true);
               setTimeout(() => setCopied(false), 2000);
             }}
-            title={copied ? "Copied!" : "Copy note"}
-            className={`p-2 rounded-xl transition-all ${
-              copied
-                ? "text-green-500 bg-green-50 dark:bg-green-900/20"
-                : "text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-white/10"
-            }`}
-          >
-            <Copy size={18} />
+            className={`${BTN} ${copied ? "text-green-500" : "text-gray-700 dark:text-gray-200"}`}>
+            {copied ? <Check size={17} /> : <Copy size={17} />}
+            {copied ? "Copied" : "Copy"}
           </button>
-          {/* Pin/Unpin */}
-          {(isAuthor || isAdmin) && (
-            <button onClick={() => { onPin(note.id, !note.pinned); onClose(); }}
-              title={note.pinned ? "Unpin" : "Pin to top"}
-              className="p-2 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-xl transition-all">
-              {note.pinned ? <PinOff size={18} /> : <Pin size={18} />}
-            </button>
-          )}
-          {/* Edit */}
-          {(isAuthor || isAdmin) && (
-            <button onClick={() => { onClose(); onEdit(note); }}
-              title="Edit"
-              className="p-2 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-xl transition-all">
-              <Pencil size={18} />
-            </button>
-          )}
-          {/* Delete */}
-          {(isAuthor || isAdmin) && (
-            <button onClick={() => { onDelete(note.id); onClose(); }}
-              title="Delete"
-              className="p-2 text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all">
-              <Trash2 size={18} />
-            </button>
+          {canManage && (
+            <>
+              <button onClick={() => { onPin(note.id, !note.pinned); onClose(); }} title={note.pinned ? "Unpin" : "Pin to top"}
+                className={`${BTN} ${note.pinned ? "text-indigo-500 dark:text-indigo-300" : "text-gray-700 dark:text-gray-200"}`}>
+                {note.pinned ? <PinOff size={17} /> : <Pin size={17} />}
+                {note.pinned ? "Unpin" : "Pin"}
+              </button>
+              <button onClick={() => { onClose(); onEdit(note); }} className={`${BTN} text-gray-700 dark:text-gray-200`}>
+                <Pencil size={17} />
+                Edit
+              </button>
+              <button onClick={() => { onDelete(note.id); onClose(); }} className={`${BTN} text-red-500`}>
+                <Trash2 size={17} />
+                Delete
+              </button>
+            </>
           )}
         </div>
-
       </div>
     </div>
   );
