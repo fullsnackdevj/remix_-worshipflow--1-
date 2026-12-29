@@ -209,6 +209,8 @@ const cleanText = (raw: string) =>
 
 const HEAD_BTN = "shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center gap-2 px-3 rounded-xl text-sm font-semibold transition-colors";
 const HEAD_IDLE = "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700";
+const RESULT_GROUP = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60";
+const RESULT_BTN = "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200";
 const PICK_LABEL = "text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1.5";
 const PICK_BTN = "min-h-[42px] rounded-lg text-sm font-semibold";
 const PICK_ON = "bg-indigo-600 text-white";
@@ -774,7 +776,9 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
               )}
               {globalMode && (
                 <div className="flex items-center gap-2 mt-2">
-                  <p className="flex-1 min-w-0 truncate text-sm font-semibold" style={{ color: "var(--wf-reader-text-2)" }}>Results for "{lastGlobalQuery}" · {translation.label}</p>
+                  <p className="flex-1 min-w-0 text-sm" style={{ color: "var(--wf-reader-text-2)" }}>
+                    <span className="font-bold">{globalLoading ? "Searching" : globalError ? "Search" : `${globalTotal.toLocaleString()} ${globalTotal === 1 ? "match" : "matches"}`}</span> for "{lastGlobalQuery}" in {translation.label}
+                  </p>
                   <button onClick={clearGlobalSearch} className="flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"><X size={14} /> Clear</button>
                 </div>
               )}
@@ -784,33 +788,28 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
           {/* Verse list */}
           <div className="flex-1 overflow-y-auto pb-20" style={{ scrollbarWidth: "thin", scrollbarColor: "var(--wf-reader-border) transparent" }}>
             {globalMode ? (
-              <div className="px-4 sm:px-6 pt-2">
+              <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-2">
                 {globalLoading && (
-                  <div className="py-4 space-y-4">
+                  <div className="py-2 space-y-2">
                     {[1,2,3,4].map(i => (
-                      <div key={i} className="rounded-2xl p-4 animate-pulse" style={{ background: "var(--wf-reader-surface-f)", border: "1px solid var(--wf-reader-surface-hi)" }}>
-                        <div className="rounded h-2.5 w-1/3 mb-3" style={{ background: "rgba(var(--wf-c1),0.15)" }} />
-                        <div className="rounded h-3 w-full mb-1.5" style={{ background: "var(--wf-reader-surface-hi)" }} />
-                        <div className="rounded h-3 w-4/5" style={{ background: "var(--wf-reader-surface-f)" }} />
+                      <div key={i} className={`${RESULT_GROUP} p-4 space-y-2 animate-pulse`}>
+                        <div className="h-3 w-1/3 rounded bg-gray-200 dark:bg-gray-700" />
+                        <div className="h-3 w-4/5 rounded bg-gray-200 dark:bg-gray-700" />
                       </div>
                     ))}
                   </div>
                 )}
                 {globalError && !globalLoading && (
                   <div className="flex flex-col items-center py-10">
-                    <p className="text-[12px] font-semibold mb-2" style={{ color: "rgba(239,68,68,0.8)" }}>Search failed</p>
+                    <p className="text-sm font-semibold mb-3 text-red-500">Search failed</p>
                     <button onClick={() => doGlobalSearch(lastGlobalQuery, globalPage)}
-                      className="flex items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-semibold"
-                      style={{ background: "rgba(var(--wf-c1),0.15)", border: "1px solid rgba(var(--wf-c1),0.3)", color: "var(--wf-at2)" }}>
-                      <RefreshCw size={12} /> Try again
+                      className="flex items-center gap-1.5 px-4 min-h-[40px] rounded-xl text-sm font-semibold bg-indigo-600 text-white">
+                      <RefreshCw size={14} /> Try again
                     </button>
                   </div>
                 )}
                 {!globalLoading && !globalError && globalResults.length === 0 && (
-                  <div className="flex flex-col items-center py-12">
-                    <p className="text-3xl mb-3">📭</p>
-                    <p className="text-[13px] font-semibold" style={{ color: "var(--wf-reader-text-3)" }}>No results found</p>
-                  </div>
+                  <p className="py-12 text-center text-sm font-semibold" style={{ color: "var(--wf-reader-text-3)" }}>No results found</p>
                 )}
                 {!globalLoading && (() => {
                   const byBook: Record<string, { reference: string; text: string }[]> = {};
@@ -828,95 +827,50 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
                       const n = new Set(prev); isOpen ? n.delete(bookName) : n.add(bookName); return n;
                     });
                     return (
-                      <div key={bookName} className="mb-2 rounded-2xl overflow-hidden" style={{ border: "1px solid var(--wf-reader-border)" }}>
-                        <button onClick={toggle} className="w-full flex items-center justify-between px-4 py-3 transition-all"
-                          style={{ background: isOpen ? "rgba(var(--wf-c1),0.12)" : "var(--wf-reader-surface-f)", borderBottom: isOpen ? "1px solid rgba(var(--wf-c1),0.2)" : "none" }}>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-bold" style={{ color: isOpen ? "var(--wf-at2)" : "var(--wf-reader-text-1)" }}>{bookName}</span>
-                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full" style={{ background: "rgba(var(--wf-c1),0.2)", color: "var(--wf-at2)" }}>
-                              {results.length} {results.length === 1 ? "match" : "matches"}
-                            </span>
-                          </div>
-                          <ChevronDown size={14} style={{ color: "var(--wf-reader-text-3)", transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
+                      <div key={bookName} className={`${RESULT_GROUP} mb-2 overflow-hidden`}>
+                        <button onClick={toggle} aria-expanded={isOpen} className="w-full flex items-center gap-2.5 px-4 min-h-[52px] text-left">
+                          <span className="flex-1 min-w-0 truncate text-sm font-bold text-gray-900 dark:text-white">{bookName}</span>
+                          <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">{results.length} {results.length === 1 ? "match" : "matches"}</span>
+                          <ChevronDown size={16} className={`shrink-0 text-gray-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                         </button>
-                        {isOpen && (
-                          <div>
-                            {results.map((result, idx) => {
-                              const ref = result.reference || "";
-                              const isAdded = addedSet.has(ref);
-                              const hlText = hlReg
-                                ? result.text.replace(hlReg, '<mark style="background:rgba(var(--wf-c1),0.3);color:inherit;border-radius:3px;padding:0 2px">$1</mark>')
-                                : result.text;
-                              return (
-                                <div key={`${ref}-${idx}`} style={{ borderTop: "1px solid var(--wf-reader-surface)" }}>
-                                  <div className="group flex gap-3 py-3.5 px-3 transition-all"
-                                    style={{ background: isAdded ? "rgba(16,185,129,0.06)" : "transparent", border: isAdded ? "1px solid rgba(16,185,129,0.12)" : "1px solid transparent" }}
-                                    onMouseEnter={e => !isAdded && (e.currentTarget.style.background = "var(--wf-reader-surface-f)")}
-                                    onMouseLeave={e => !isAdded && (e.currentTarget.style.background = "transparent")}>
-                                    {/* Left: verse reference chip */}
-                                    <span className="text-[11px] font-black shrink-0 mt-1 min-w-[52px]"
-                                      style={{ color: isAdded ? "#10b981" : "rgba(var(--wf-c1),0.85)" }}>
-                                      {ref.match(/\d+:\d+$/)?.[0] ?? ""}
-                                    </span>
-                                    {/* Middle: text + ref label */}
-                                    <div className="flex-1 min-w-0">
-                                      <p className="text-lg sm:text-xl leading-relaxed" style={{ color: "var(--wf-reader-text-1)" }} dangerouslySetInnerHTML={{ __html: hlText }} />
-                                      <div className="flex items-center justify-between mt-1.5">
-                                        <p className="text-[11px] font-semibold" style={{ color: "var(--wf-reader-text-3)" }}>{ref} · {translation.label}</p>
-                                        {/* Mobile buttons inline */}
-                                        <div className="flex items-center gap-2 sm:hidden">
-                                          <button onClick={() => handleCollect(ref, result.text)}
-                                            className="flex items-center justify-center rounded-full"
-                                            title={isAdded ? "Saved!" : "Save verse"}
-                                            style={{ width: 36, height: 36, background: isAdded ? "rgba(16,185,129,0.18)" : "rgba(var(--wf-c1),0.12)", border: isAdded ? "1px solid rgba(16,185,129,0.4)" : "1px solid rgba(var(--wf-c1),0.25)", color: isAdded ? "#10b981" : "rgba(var(--wf-c1),0.9)" }}>
-                                            {isAdded ? <Check size={16} /> : <PlusCircle size={16} />}
-                                          </button>
-                                          <button onClick={() => handleCopy(ref, result.text, translation.label)}
-                                            className="flex items-center justify-center rounded-full"
-                                            title="Copy verse"
-                                            style={{ width: 36, height: 36, background: copiedRef === ref ? "rgba(16,185,129,0.1)" : "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border)", color: copiedRef === ref ? "#10b981" : "var(--wf-reader-text-3)" }}>
-                                            {copiedRef === ref ? <Check size={15} /> : <Copy size={15} />}
-                                          </button>
-                                        </div>
-                                      </div>
-                                    </div>
-                                    {/* Desktop: stacked circular buttons on right */}
-                                    <div className="hidden sm:flex flex-col gap-2 shrink-0 self-start pt-0.5">
-                                      <button onClick={() => handleCollect(ref, result.text)}
-                                        className="flex items-center justify-center rounded-full"
-                                        title={isAdded ? "Saved!" : "Save verse"}
-                                        style={{ width: 36, height: 36, background: isAdded ? "rgba(16,185,129,0.18)" : "rgba(var(--wf-c1),0.12)", border: isAdded ? "1px solid rgba(16,185,129,0.4)" : "1px solid rgba(var(--wf-c1),0.25)", color: isAdded ? "#10b981" : "rgba(var(--wf-c1),0.9)" }}>
-                                        {isAdded ? <Check size={16} /> : <PlusCircle size={16} />}
-                                      </button>
-                                      <button onClick={() => handleCopy(ref, result.text, translation.label)}
-                                        className="flex items-center justify-center rounded-full"
-                                        title="Copy verse"
-                                        style={{ width: 36, height: 36, background: copiedRef === ref ? "rgba(16,185,129,0.1)" : "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border)", color: copiedRef === ref ? "#10b981" : "var(--wf-reader-text-3)" }}>
-                                        {copiedRef === ref ? <Check size={15} /> : <Copy size={15} />}
-                                      </button>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
+                        {isOpen && results.map((result, idx) => {
+                          const ref = result.reference || "";
+                          const isAdded = addedSet.has(`${ref}||${translation.slug}`) || myVerses.some(c => c.ref === ref && c.translation === translation.label);
+                          const hlText = hlReg
+                            ? result.text.replace(hlReg, '<mark style="background:rgba(var(--wf-c1),0.3);color:inherit;border-radius:3px;padding:0 2px">$1</mark>')
+                            : result.text;
+                          return (
+                            <div key={`${ref}-${idx}`} className={`p-4 border-t border-gray-200 dark:border-gray-700/60 ${isAdded ? "bg-emerald-500/10" : ""}`}>
+                              <p className="text-lg sm:text-[19px] leading-relaxed text-gray-900 dark:text-gray-100" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+                                dangerouslySetInnerHTML={{ __html: hlText }} />
+                              <div className="flex items-center flex-wrap gap-2 mt-3">
+                                <span className="flex-1 min-w-0 text-xs font-bold text-indigo-500 dark:text-indigo-300">{ref}</span>
+                                <button onClick={() => handleCollect(ref, result.text)}
+                                  className={`flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold ${isAdded ? "bg-emerald-600 text-white" : RESULT_BTN}`}>
+                                  {isAdded ? <Check size={15} /> : <PlusCircle size={15} />} {isAdded ? "Saved" : "Save"}
+                                </button>
+                                <button onClick={() => handleCopy(ref, result.text, translation.label)}
+                                  className={`flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold ${RESULT_BTN}`}>
+                                  {copiedRef === ref ? <Check size={15} className="text-emerald-500" /> : <Copy size={15} />} {copiedRef === ref ? "Copied" : "Copy"}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     );
                   });
                 })()}
                 {!globalLoading && globalResults.length > 0 && (
-                  <div className="flex items-center justify-between py-4">
+                  <div className="flex items-center justify-between gap-2 py-4">
                     <button disabled={globalPage <= 1} onClick={() => doGlobalSearch(lastGlobalQuery, globalPage - 1)}
-                      className="flex items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-semibold disabled:opacity-30"
-                      style={{ background: "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border-s)", color: "var(--wf-reader-text-2)" }}>
-                      ← Prev
+                      className={`flex items-center gap-1 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold disabled:opacity-30 ${RESULT_BTN}`}>
+                      <ChevronLeft size={16} /> Prev
                     </button>
-                    <span className="text-xs" style={{ color: "var(--wf-reader-text-4)" }}>Page {globalPage} · {globalTotal.toLocaleString()} results</span>
+                    <span className="text-xs text-center" style={{ color: "var(--wf-reader-text-3)" }}>Page {globalPage}, 25 per page</span>
                     <button disabled={globalPage * 25 >= globalTotal} onClick={() => doGlobalSearch(lastGlobalQuery, globalPage + 1)}
-                      className="flex items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-semibold disabled:opacity-30"
-                      style={{ background: "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border-s)", color: "var(--wf-reader-text-2)" }}>
-                      Next →
+                      className={`flex items-center gap-1 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold disabled:opacity-30 ${RESULT_BTN}`}>
+                      Next <ChevronRight size={16} />
                     </button>
                   </div>
                 )}
