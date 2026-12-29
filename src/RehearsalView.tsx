@@ -202,7 +202,8 @@ export default function RehearsalView({
     const FONT_SIZES = [11, 12, 13, 14, 15, 16, 18, 20, 22, 24];
     const [fontSizeIdx, setFontSizeIdx] = useState<number>(() => {
         try {
-            const saved = Number(localStorage.getItem("wf_rehearsal_font_idx"));
+            const raw = localStorage.getItem("wf_rehearsal_font_idx");
+            const saved = raw === null ? NaN : Number(raw); // nothing saved yet → 14px
             if (!isNaN(saved) && saved >= 0 && saved < FONT_SIZES.length) return saved;
         } catch { /* noop */ }
         return 3; // default → 14px
