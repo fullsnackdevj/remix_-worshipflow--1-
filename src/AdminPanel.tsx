@@ -108,74 +108,48 @@ function fmtBirthdate(ymd: string): string {
 }
 
 function BirthdayTab({ members }: { members: any[] }) {
+    const [section, setSection] = useState<"submitted" | "waiting">("submitted");
     const withBday    = members.filter(m => m.birthdate);
     const withoutBday = members.filter(m => !m.birthdate);
+    const list = section === "submitted" ? withBday : withoutBday;
     return (
-        <div className="space-y-5">
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-3">
-                <div className="bg-pink-50 dark:bg-pink-900/20 border border-pink-200 dark:border-pink-800/40 rounded-2xl px-4 py-3 text-center">
-                    <p className="text-2xl font-bold text-pink-600 dark:text-pink-400">{withBday.length}</p>
-                    <p className="text-xs text-pink-500 dark:text-pink-400 mt-0.5">Submitted birthdays</p>
-                </div>
-                <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl px-4 py-3 text-center">
-                    <p className="text-2xl font-bold text-gray-500 dark:text-gray-400">{withoutBday.length}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">Pending submission</p>
-                </div>
+        <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-800">
+                {(["submitted", "waiting"] as const).map(id => (
+                    <button key={id} type="button" onClick={() => setSection(id)} aria-pressed={section === id}
+                        className={`min-h-[36px] rounded-xl text-[13px] font-bold ${section === id ? "bg-indigo-600 text-white" : "text-gray-600 dark:text-gray-300"}`}>
+                        {id === "submitted" ? `Submitted (${withBday.length})` : `Waiting (${withoutBday.length})`}
+                    </button>
+                ))}
             </div>
 
-            {/* Submitted */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">🎂 Birthday Submissions</h3>
-                    <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full">{withBday.length}</span>
-                </div>
-                {withBday.length === 0 ? (
-                    <p className="text-center py-8 text-sm text-gray-400">No birthdays submitted yet.</p>
-                ) : (
-                    <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-                        {withBday.map(m => (
-                            <li key={m.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                                {m.photo
-                                    ? <img src={m.photo} alt={m.name} className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-pink-300 dark:ring-pink-700" />
-                                    : <div className="w-9 h-9 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-pink-600 dark:text-pink-400 font-bold text-sm shrink-0">{(m.name||"?")[0].toUpperCase()}</div>
-                                }
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{m.name}</p>
-                                    <p className="text-xs text-gray-400 truncate">{m.email}</p>
-                                </div>
+            {list.length === 0 ? (
+                <p className="text-center py-10 text-sm text-gray-400">
+                    {section === "submitted" ? "No birthdays submitted yet." : "No one is waiting. Everyone has submitted."}
+                </p>
+            ) : (
+                <ul className="rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
+                    {list.map(m => (
+                        <li key={m.id} className="flex items-center gap-2.5 px-3 py-2.5">
+                            {m.photo
+                                ? <img src={m.photo} alt={m.name} className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                                : <div className="shrink-0 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">{(m.name || "?")[0].toUpperCase()}</div>
+                            }
+                            <div className="flex-1 min-w-0">
+                                <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{m.name}</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{m.email}</p>
+                            </div>
+                            {section === "submitted" ? (
                                 <div className="text-right shrink-0">
-                                    <p className="text-sm font-semibold text-pink-600 dark:text-pink-400">{fmtBirthdate(m.birthdate)}</p>
-                                    {m.updated_at && <p className="text-[10px] text-gray-400">Saved {new Date(m.updated_at).toLocaleDateString("en", { month:"short", day:"numeric", year:"numeric" })}</p>}
+                                    <p className="text-[13px] font-bold text-indigo-600 dark:text-indigo-300">{fmtBirthdate(m.birthdate)}</p>
+                                    {m.updated_at && <p className="text-[11px] text-gray-500 dark:text-gray-400">Saved {new Date(m.updated_at).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}</p>}
                                 </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
-
-            {/* Pending */}
-            {withoutBday.length > 0 && (
-                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-                        <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400">⏳ Awaiting Birthday</h3>
-                    </div>
-                    <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-                        {withoutBday.map(m => (
-                            <li key={m.id} className="flex items-center gap-3 px-4 py-2.5">
-                                {m.photo
-                                    ? <img src={m.photo} alt={m.name} className="w-7 h-7 rounded-full object-cover shrink-0 opacity-60" />
-                                    : <div className="w-7 h-7 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-400 font-bold text-xs shrink-0">{(m.name||"?")[0].toUpperCase()}</div>
-                                }
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm text-gray-600 dark:text-gray-400 truncate">{m.name}</p>
-                                    <p className="text-xs text-gray-400 truncate">{m.email}</p>
-                                </div>
-                                <span className="text-[10px] text-amber-500 bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded-full font-semibold">Pending</span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
+                            ) : (
+                                <span className="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-amber-600 dark:text-amber-400">Pending</span>
+                            )}
+                        </li>
+                    ))}
+                </ul>
             )}
         </div>
     );
