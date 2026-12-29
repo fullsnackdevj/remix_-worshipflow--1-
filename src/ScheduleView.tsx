@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { SHOW_MINISTRY_HUB } from "./features";
 import { toSafeTitle } from "./utils/textFormatting";
 import { getAuth } from "firebase/auth";
 import { db } from "./firebase";
@@ -720,7 +721,7 @@ showToast("error", "Could not save acknowledgment. Try again.");
   // We also pass userEmail as a secondary key in case some cards were stored with email.
   useEffect(() => {
     const email = user?.email?.trim().toLowerCase();
-    if (!email) return;
+    if (!SHOW_MINISTRY_HUB || !email) return;
     // myMemberProfile.name is the display name stored in cards' members[] array
     const memberName = myMemberProfile?.name?.trim() ?? "";
     const params = new URLSearchParams();

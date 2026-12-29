@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { SHOW_MINISTRY_HUB } from "./features";
 import { gsap } from "gsap";
 import { db } from "./firebase";
 import { collection, getDocs, onSnapshot, query, orderBy } from "firebase/firestore";
@@ -1100,7 +1101,7 @@ export default function AdminDashboard({
                         { label: "Events", icon: <Calendar size={18} />, tone: "bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300", value: totalEvents, sub: `${upcomingEvents.length} upcoming`, onClick: () => onNavigate("schedule") },
                         { label: "Issues", icon: <AlertCircle size={18} />, tone: "bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300", value: openBugs + openFeqs, sub: `${openBugs} bugs · ${openFeqs} req` },
                     ]} />
-                    <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} />
+                    {SHOW_MINISTRY_HUB && <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} />}
                     <TabbedCard labels={["Events", "Songs", "Team", "News"]}>
                 {/* Upcoming Events — current + next month, including birthdays */}
                 {(() => {

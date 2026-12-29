@@ -74,6 +74,10 @@ const EventsView          = lazy(() => import("./EventsView"));
 const PlaylistView        = lazy(() => import("./PlaylistView"));
 // Set to true to bring the Playlist module back (sidebar item and "Add to Playlist" on songs).
 const SHOW_PLAYLIST: boolean = false;
+// Hidden modules. Set to true to bring one back (Ministry Hub: see features.ts).
+const SHOW_EVENTS: boolean = false;
+const SHOW_FREEDOM_WALL: boolean = false;
+const SHOW_LIVE_STAGE: boolean = false; // Guests keep it: it is their only screen
 const LiveStageView       = lazy(() => import("./LiveStageView"));
 // AutoTextarea & DatePicker are tiny UI primitives — import statically to avoid extra chunk round-trips
 import AutoTextarea from "./AutoTextarea";
@@ -81,6 +85,7 @@ import DatePicker from "./DatePicker";
 
 import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, ChevronDown, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare } from "lucide-react";
 import { Song, Tag, Member, ScheduleMember, Schedule } from "./types";
+import { SHOW_MINISTRY_HUB } from "./features";
 import LineupPlayer, { LineupTrack, CurrentUser } from "./LineupPlayer";
 import SongsLibraryPlayer, { LibraryTrack } from "./SongsLibraryPlayer";
 
@@ -413,7 +418,7 @@ export default function App() {
   // 📱 Auto-open mobile sidebar when there are unseen new modules
   // Only on mobile (< 1024px). Stops once all modules are seen.
   useEffect(() => {
-    const hasUnseen = unseenPlanner || unseenFreedomWall || unseenPreaching || unseenDesignRequests || unseenEvents || unseenBible || (SHOW_PLAYLIST && unseenPlaylist);
+    const hasUnseen = (SHOW_MINISTRY_HUB && unseenPlanner) || (SHOW_FREEDOM_WALL && unseenFreedomWall) || unseenPreaching || unseenDesignRequests || (SHOW_EVENTS && unseenEvents) || unseenBible || (SHOW_PLAYLIST && unseenPlaylist);
     if (hasUnseen && window.innerWidth < 1024) {
       // Small delay so the app finishes the initial render before sliding the drawer open
       const t = setTimeout(() => setIsMobileMenuOpen(true), 400);
@@ -1528,7 +1533,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
           </div>
 
           {/* ── Events — Admin + Event Lead ────────────────────────────────────── */}
-          {(isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) && (
+          {SHOW_EVENTS && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) && (
           <div className="relative group/tip">
             <button
               onClick={() => { markEventsSeen(); setCurrentView("events"); setIsMobileMenuOpen(false); }}
@@ -1591,70 +1596,74 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
           </div>
 
           {/* Planner — open to all users */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("planner"); setIsMobileMenuOpen(false); markPlannerSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                currentView === "planner"
-                  ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                  : unseenPlanner
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenPlanner && currentView !== "planner" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Ministry Hub"
-            >
-              <span className="relative shrink-0">
-                <SquareKanban size={18} />
-                {unseenPlanner && currentView !== "planner" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
+          {SHOW_MINISTRY_HUB && (
+            <div className="relative group/tip">
+              <button
+                onClick={() => { setCurrentView("planner"); setIsMobileMenuOpen(false); markPlannerSeen(); }}
+                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
+                  currentView === "planner"
+                    ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
+                    : unseenPlanner
+                      ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
+                      : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
+                } ${isSidebarCollapsed ? "justify-center" : ""}`}
+                style={unseenPlanner && currentView !== "planner" ? {
+                  boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
+                  animation: "newModulePulse 2s ease-in-out infinite",
+                } : {}}
+                title="Ministry Hub"
+              >
+                <span className="relative shrink-0">
+                  <SquareKanban size={18} />
+                  {unseenPlanner && currentView !== "planner" && (
+                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
+                  )}
+                </span>
+                {!isSidebarCollapsed && <span>Ministry Hub</span>}
+                {!isSidebarCollapsed && unseenPlanner && currentView !== "planner" && (
+                  <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
                 )}
-              </span>
-              {!isSidebarCollapsed && <span>Ministry Hub</span>}
-              {!isSidebarCollapsed && unseenPlanner && currentView !== "planner" && (
-                <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Ministry Hub</span>}
-          </div>
+              </button>
+              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Ministry Hub</span>}
+            </div>
+          )}
 
           {/* Freedom Wall — anonymous thoughts board */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("freedom-wall"); setIsMobileMenuOpen(false); markFreedomWallSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                currentView === "freedom-wall"
-                  ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                  : unseenFreedomWall
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenFreedomWall && currentView !== "freedom-wall" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Freedom Wall"
-            >
-              <span className="relative shrink-0">
-                <Feather size={18} />
-                {unseenFreedomWall && currentView !== "freedom-wall" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
+          {SHOW_FREEDOM_WALL && (
+            <div className="relative group/tip">
+              <button
+                onClick={() => { setCurrentView("freedom-wall"); setIsMobileMenuOpen(false); markFreedomWallSeen(); }}
+                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
+                  currentView === "freedom-wall"
+                    ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
+                    : unseenFreedomWall
+                      ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
+                      : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
+                } ${isSidebarCollapsed ? "justify-center" : ""}`}
+                style={unseenFreedomWall && currentView !== "freedom-wall" ? {
+                  boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
+                  animation: "newModulePulse 2s ease-in-out infinite",
+                } : {}}
+                title="Freedom Wall"
+              >
+                <span className="relative shrink-0">
+                  <Feather size={18} />
+                  {unseenFreedomWall && currentView !== "freedom-wall" && (
+                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
+                  )}
+                </span>
+                {!isSidebarCollapsed && <span>Freedom Wall</span>}
+                {!isSidebarCollapsed && unseenFreedomWall && currentView !== "freedom-wall" && (
+                  <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
                 )}
-              </span>
-              {!isSidebarCollapsed && <span>Freedom Wall</span>}
-              {!isSidebarCollapsed && unseenFreedomWall && currentView !== "freedom-wall" && (
-                <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Freedom Wall</span>}
-          </div>
+              </button>
+              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Freedom Wall</span>}
+            </div>
+          )}
           </>)}
 
           {/* Live Stage — Admin OR members with liveStageAccess OR Guest role */}
-          {(isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && (
+          {(SHOW_LIVE_STAGE ? (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) : isGuest) && (
             <div className="relative group/tip">
               <button
                 onClick={() => { setCurrentView("live-stage"); setIsMobileMenuOpen(false); }}
@@ -2021,7 +2030,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
         <main className="flex-1 overflow-y-auto overflow-x-hidden wf-page-bg">
           <div className="flex flex-col h-full">
             {/* ── Keep-alive LiveStageView — always mounted, shown/hidden via CSS ── */}
-            {(isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && (
+            {(SHOW_LIVE_STAGE ? (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) : isGuest) && (
               <div
                 style={{
                   display: currentView === "live-stage" ? "flex" : "none",
