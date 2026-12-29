@@ -451,6 +451,11 @@ function SongTags({ tags, className = "" }: { tags?: Tag[]; className?: string }
   );
 }
 
+const FIELD = "w-full min-h-[44px] px-3 rounded-xl border text-sm outline-none bg-gray-50 dark:bg-gray-900/60 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white focus:border-indigo-500";
+const FIELD_LABEL = "text-sm font-semibold text-gray-900 dark:text-white";
+const BTN_QUIET = "flex-1 sm:flex-none sm:min-w-[130px] min-h-[44px] rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700";
+const BTN_MAIN = "flex-1 sm:flex-none sm:min-w-[130px] min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-semibold text-white";
+
 const songDate = (d?: string) => d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
 
 const CHROMATIC = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -573,6 +578,8 @@ export default function SongsView({
   // Detail tab: "lyrics" (default), "chords", or "tabs"
   const [detailTab, setDetailTab] = useState<"lyrics" | "chords" | "tabs">("lyrics");
   // Edit form content tab
+  // Add / Edit form step: 1 = song details, 2 = lyrics and chords
+  const [editStep, setEditStep] = useState<1 | 2>(1);
   const [editContentTab, setEditContentTab] = useState<"lyrics" | "chords" | "tabs">("lyrics");
   // Opening a different song returns to Lyrics/Chords (an empty Tabs view would be confusing)
   useEffect(() => { setDetailTab(t => (t === "tabs" ? "lyrics" : t)); }, [selectedSong?.id]);
@@ -1026,10 +1033,15 @@ export default function SongsView({
       if (errors.tags)   missing.push("At least one Tag");
       if (errors.lyrics) missing.push("Lyrics");
 showToast("error", `Please fill in: ${missing.join(", ")}.`);
-      // Focus the first empty field
-      if (errors.title)       { songTitleRef.current?.focus(); }
-      else if (errors.artist) { songArtistRef.current?.focus(); }
-      else if (errors.lyrics) { songLyricsWrapRef.current?.querySelector("textarea")?.focus(); }
+      // Show the step holding the first problem, then focus its field
+      const inDetails = !!(errors.title || errors.artist || errors.tags);
+      setEditStep(inDetails ? 1 : 2);
+      if (!inDetails) setEditContentTab("lyrics");
+      setTimeout(() => {
+        if (errors.title)       { songTitleRef.current?.focus(); }
+        else if (errors.artist) { songArtistRef.current?.focus(); }
+        else if (errors.lyrics && !inDetails) { songLyricsWrapRef.current?.querySelector("textarea")?.focus(); }
+      }, 0);
       return;
     }
     setFormErrors({});
@@ -1216,6 +1228,7 @@ showToast("error", "Failed to delete tag.");
       resetChordsHistory(CHORDS_TEMPLATE);
     }
     setIsEditing(true);
+    setEditStep(1);
     setFormErrors({});
   };
 
@@ -1383,332 +1396,188 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
          SONG MANAGEMENT VIEW
     ══════════════════════════════════════════════════════════════ */}
       {isEditing ? (
-        <div className="max-w-4xl mx-auto rounded-2xl overflow-hidden" style={{ background: "#13151f", border: "1px solid rgba(255,255,255,0.07)" }}>
-          {/* Form Header */}
-          <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                style={{ background: "rgba(99,102,241,0.18)", boxShadow: "0 0 0 1px rgba(99,102,241,0.25)" }}>
-                <Edit size={16} className="text-indigo-400" />
-              </div>
-              <h2 className="text-lg font-bold text-white">{selectedSong ? "Edit Song" : "New Song"}</h2>
-            </div>
-            <button
-              onClick={() => setIsEditing(false)}
-              className="w-8 h-8 flex items-center justify-center rounded-xl transition-all"
-              style={{ color: "rgba(156,163,175,0.6)" }}
-              onMouseEnter={e => (e.currentTarget.style.color = "rgba(255,255,255,0.8)")}
-              onMouseLeave={e => (e.currentTarget.style.color = "rgba(156,163,175,0.6)")}
-            >
+        <div className="max-w-3xl mx-auto space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">{selectedSong ? "Edit Song" : "New Song"}</h2>
+            <button onClick={() => setIsEditing(false)} title="Close" aria-label="Close"
+              className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
               <X size={18} />
             </button>
           </div>
 
-          <div className="p-4 sm:p-5 space-y-5">
-            {/* Title + Artist row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "rgba(255,255,255,0.4)" }}>
-                  Title <span style={{ color: "rgba(239,68,68,0.8)" }}>*</span>
+          {/* ── Steps ─────────────────────────────────────────────────────── */}
+          <div role="tablist" className="flex gap-2.5">
+            {([[1, "Song details", !!(formErrors.title || formErrors.artist || formErrors.tags)], [2, "Lyrics and chords", !!formErrors.lyrics]] as const).map(([step, label, hasError]) => (
+              <button key={step} type="button" role="tab" aria-selected={editStep === step} onClick={() => setEditStep(step)}
+                className={`flex-1 min-w-0 min-h-[52px] flex items-center gap-2.5 px-3.5 rounded-2xl border text-left text-sm font-semibold bg-white dark:bg-gray-800/90 transition-colors ${editStep === step ? "border-indigo-500 text-gray-900 dark:text-white" : "border-gray-200 dark:border-gray-700/60 text-gray-500 dark:text-gray-400 hover:border-indigo-300"}`}>
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${hasError ? "bg-red-500 text-white" : editStep === step ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700"}`}>{step}</span>
+                <span className="leading-tight">{label}</span>
+              </button>
+            ))}
+          </div>
+
+          {editStep === 1 ? (
+            <div className={`${SONG_CARD} p-4 flex flex-col gap-4`}>
+                <label className="flex flex-col gap-1.5 min-w-0">
+                  <span className={FIELD_LABEL}>Title <span className="text-red-500">*</span></span>
+                  <input
+                    ref={songTitleRef}
+                    type="text"
+                    value={editTitle}
+                    onChange={(e) => { setEditTitle(e.target.value); if (formErrors.title) setFormErrors(p => ({ ...p, title: undefined })); }}
+                    aria-invalid={!!formErrors.title}
+                    className={`${FIELD} ${formErrors.title ? "!border-red-500" : ""}`}
+                    placeholder="Song Title"
+                  />
+                  {formErrors.title && <span className="text-xs text-red-500">{formErrors.title}</span>}
                 </label>
-                <input
-                  ref={songTitleRef}
-                  type="text"
-                  value={editTitle}
-                  onChange={(e) => { setEditTitle(e.target.value); if (formErrors.title) setFormErrors(p => ({ ...p, title: undefined })); }}
-                  className="w-full px-4 py-3 text-base text-white rounded-xl outline-none transition-all"
-                  style={{
-                    background: "rgba(255,255,255,0.05)",
-                    border: formErrors.title ? "1px solid rgba(239,68,68,0.7)" : "1px solid rgba(255,255,255,0.09)",
-                    caretColor: "#6366f1"
-                  }}
-                  placeholder="Song Title"
-                />
-                {formErrors.title && <p className="mt-1 text-xs" style={{ color: "rgba(239,68,68,0.85)" }}>{formErrors.title}</p>}
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "rgba(255,255,255,0.4)" }}>
-                  Artist <span style={{ color: "rgba(239,68,68,0.8)" }}>*</span>
+                <label className="flex flex-col gap-1.5 min-w-0">
+                  <span className={FIELD_LABEL}>Artist <span className="text-red-500">*</span></span>
+                  <input
+                    ref={songArtistRef}
+                    type="text"
+                    value={editArtist}
+                    onChange={(e) => { setEditArtist(e.target.value); if (formErrors.artist) setFormErrors(p => ({ ...p, artist: undefined })); }}
+                    aria-invalid={!!formErrors.artist}
+                    className={`${FIELD} ${formErrors.artist ? "!border-red-500" : ""}`}
+                    placeholder="Artist Name"
+                  />
+                  {formErrors.artist && <span className="text-xs text-red-500">{formErrors.artist}</span>}
                 </label>
-                <input
-                  ref={songArtistRef}
-                  type="text"
-                  value={editArtist}
-                  onChange={(e) => { setEditArtist(e.target.value); if (formErrors.artist) setFormErrors(p => ({ ...p, artist: undefined })); }}
-                  className="w-full px-4 py-3 text-base text-white rounded-xl outline-none transition-all"
-                  style={{
-                    background: "rgba(255,255,255,0.05)",
-                    border: formErrors.artist ? "1px solid rgba(239,68,68,0.7)" : "1px solid rgba(255,255,255,0.09)",
-                    caretColor: "#6366f1"
-                  }}
-                  placeholder="Artist Name"
-                />
-                {formErrors.artist && <p className="mt-1 text-xs" style={{ color: "rgba(239,68,68,0.85)" }}>{formErrors.artist}</p>}
-              </div>
+                <label className="flex flex-col gap-1.5">
+                  <span className={FIELD_LABEL}>Mood / Language <span className="text-red-500">*</span></span>
+                  <select
+                    value={editTags[0] ?? ""}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setEditTags(val ? [val] : []);
+                      if (formErrors.tags) setFormErrors(p => ({ ...p, tags: undefined }));
+                    }}
+                    aria-invalid={!!formErrors.tags}
+                    className={`${FIELD} ${formErrors.tags ? "!border-red-500" : ""}`}
+                  >
+                    <option value="">Select mood / language…</option>
+                    {tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+                  </select>
+                  {formErrors.tags && <span className="text-xs text-red-500">{formErrors.tags}</span>}
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className={FIELD_LABEL}>Video Link (YouTube / Reference)</span>
+                  <input type="text" value={editVideoUrl} onChange={(e) => setEditVideoUrl(e.target.value)}
+                    className={FIELD} placeholder="https://www.youtube.com/watch?v=..." />
+                </label>
+
+                <label className={`flex items-start gap-3 px-3.5 py-3 rounded-xl border cursor-pointer select-none transition-colors ${editIsFutureLineup ? "border-green-500/60 bg-green-50 dark:bg-green-900/20" : "border-gray-200 dark:border-gray-700"}`}>
+                  <input type="checkbox" checked={editIsFutureLineup} onChange={e => setEditIsFutureLineup(e.target.checked)}
+                    className="w-5 h-5 mt-0.5 shrink-0 accent-green-500" />
+                  <span>
+                    <span className="block text-sm font-semibold text-gray-900 dark:text-white">Tag as Future Line-Up</span>
+                    <span className="block text-xs mt-0.5 text-gray-500 dark:text-gray-400">This song will be held in the Future Line-Up queue and cannot be added to a schedule until it is at least 1 week old.</span>
+                  </span>
+                </label>
             </div>
-
-            {/* Video URL */}
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "rgba(255,255,255,0.4)" }}>
-                Video Link (YouTube / Reference)
-              </label>
-              <input
-                type="text"
-                value={editVideoUrl}
-                onChange={(e) => setEditVideoUrl(e.target.value)}
-                className="w-full px-4 py-3 text-base text-white rounded-xl outline-none transition-all"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)", caretColor: "#6366f1" }}
-                placeholder="https://www.youtube.com/watch?v=..."
-              />
-            </div>
-
-            {/* Future Line-Up toggle */}
-            <div
-              onClick={() => setEditIsFutureLineup(v => !v)}
-              className={`flex items-start gap-3 px-4 py-3.5 rounded-xl border cursor-pointer transition-all select-none ${
-                editIsFutureLineup
-                  ? "bg-green-500/10 border-green-500/40 shadow-[0_0_12px_rgba(34,197,94,0.12)]"
-                  : "border-white/[0.08] hover:border-white/[0.15]"
-              }`}
-              style={{ background: editIsFutureLineup ? "rgba(34,197,94,0.06)" : "rgba(255,255,255,0.03)" }}
-            >
-              {/* Checkbox */}
-              <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 border-2 transition-all ${
-                editIsFutureLineup ? "bg-green-500 border-green-500" : "border-white/25 bg-transparent"
-              }`}>
-                {editIsFutureLineup && (
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                )}
-              </div>
-              {/* Label */}
-              <div className="min-w-0">
-                <p className={`text-sm font-bold leading-tight ${editIsFutureLineup ? "text-green-400" : "text-white/70"}`}>
-                  Tag as Future Line-Up
-                </p>
-                <p className="text-[11px] mt-0.5" style={{ color: "rgba(156,163,175,0.7)" }}>
-                  This song will be held in the Future Line-Up queue and cannot be added to a schedule until it is at least 1 week old.
-                </p>
-              </div>
-            </div>
-
-            {/* Tags — dropdown */}
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "rgba(255,255,255,0.4)" }}>
-                Mood / Language <span style={{ color: "rgba(239,68,68,0.8)" }}>*</span>
-              </label>
-              <div className="relative">
-                <select
-                  value={editTags[0] ?? ""}
-                  onChange={e => {
-                    const val = e.target.value;
-                    setEditTags(val ? [val] : []);
-                    if (formErrors.tags) setFormErrors(p => ({ ...p, tags: undefined }));
-                  }}
-                  className="w-full appearance-none px-4 py-3 pr-10 text-base rounded-xl outline-none transition-all"
-                  style={{
-                    background: "rgba(255,255,255,0.05)",
-                    border: formErrors.tags ? "1px solid rgba(239,68,68,0.7)" : "1px solid rgba(255,255,255,0.09)",
-                    color: editTags[0] ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.35)",
-                    caretColor: "#6366f1",
-                  }}
-                >
-                  <option value="" style={{ background: "#13151f", color: "rgba(255,255,255,0.4)" }}>Select mood / language…</option>
-                  {tags.map(tag => (
-                    <option key={tag.id} value={tag.id} style={{ background: "#13151f", color: "rgba(255,255,255,0.9)" }}>
-                      {tag.name}
-                    </option>
-                  ))}
-                </select>
-                {/* chevron icon */}
-                <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" style={{ color: "rgba(255,255,255,0.35)" }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </div>
-              </div>
-              {formErrors.tags && <p className="mt-1 text-xs" style={{ color: "rgba(239,68,68,0.85)" }}>{formErrors.tags}</p>}
-            </div>
-
-            {/* ── Lyrics / Chords Tabbed Editor ── */}
-            <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.07)", background: "rgba(255,255,255,0.02)" }}>
-              {/* Tab bar */}
-              <div className="flex items-center gap-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-                <button
-                  type="button"
-                  onClick={() => setEditContentTab("lyrics")}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 text-sm font-bold tracking-wide transition-all"
-                  style={editContentTab === "lyrics"
-                    ? { background: "rgba(99,102,241,0.15)", color: "rgba(165,180,252,0.95)", borderBottom: "2px solid rgba(99,102,241,0.8)" }
-                    : { color: "rgba(255,255,255,0.35)", borderBottom: "2px solid transparent" }}
-                >
-                  <BookOpen size={14} />
-                  LYRICS {formErrors.lyrics && <span style={{ color: "rgba(239,68,68,0.85)" }}>*</span>}
-                </button>
-                <div className="w-px self-stretch" style={{ background: "rgba(255,255,255,0.06)" }} />
-                <button
-                  type="button"
-                  onClick={() => setEditContentTab("chords")}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 text-sm font-bold tracking-wide transition-all"
-                  style={editContentTab === "chords"
-                    ? { background: "rgba(168,85,247,0.13)", color: "rgba(216,180,254,0.95)", borderBottom: "2px solid rgba(168,85,247,0.8)" }
-                    : { color: "rgba(255,255,255,0.35)", borderBottom: "2px solid transparent" }}
-                >
-                  <Guitar size={14} />
-                  CHORDS
-                </button>
-                <div className="w-px self-stretch" style={{ background: "rgba(255,255,255,0.06)" }} />
-                <button
-                  type="button"
-                  onClick={() => setEditContentTab("tabs")}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 text-sm font-bold tracking-wide transition-all"
-                  style={editContentTab === "tabs"
-                    ? { background: "rgba(45,212,191,0.12)", color: "rgba(94,234,212,0.95)", borderBottom: "2px solid rgba(45,212,191,0.8)" }
-                    : { color: "rgba(255,255,255,0.35)", borderBottom: "2px solid transparent" }}
-                >
-                  <Grid3x3 size={14} />
-                  TABS
-                  {editTabs.length > 0 && (
-                    <span className="px-1.5 rounded-full text-[10px] font-bold" style={{ background: "rgba(45,212,191,0.2)", color: "rgba(94,234,212,0.95)" }}>{editTabs.length}</span>
-                  )}
-                </button>
+          ) : (
+            <div className={`${SONG_CARD} p-4 flex flex-col gap-3`}>
+              <div role="tablist" className="flex rounded-xl p-1 gap-1 bg-gray-100 dark:bg-gray-900/60">
+                {([["lyrics", "Lyrics *"], ["chords", "Chords"], ["tabs", `Tabs${editTabs.length ? ` (${editTabs.length})` : ""}`]] as const).map(([key, label]) => (
+                  <button key={key} type="button" role="tab" aria-selected={editContentTab === key} onClick={() => setEditContentTab(key)}
+                    className={`flex-1 min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${editContentTab === key ? "bg-indigo-600 text-white shadow-sm" : "text-gray-500 dark:text-gray-400"}`}>
+                    {label}
+                  </button>
+                ))}
               </div>
 
-              {/* Tabs (tablature) editor */}
-              {editContentTab === "tabs" && (
-                <div className="p-4">
+              <input type="file" ref={lyricsInputRef} onChange={e => handleImageUpload(e, "lyrics")} className="hidden" accept="image/*" />
+              <input type="file" ref={chordsInputRef} onChange={e => handleImageUpload(e, "chords")} className="hidden" accept="image/*" />
+
+              {editContentTab === "tabs" ? (
+                /* The tabs editor is drawn for a dark background */
+                <div className="rounded-xl p-2 bg-[#13151f]">
                   <TabsEditorPanel tabs={editTabs} onChange={setEditTabs} />
                 </div>
-              )}
+              ) : (
+                <>
+                  <button type="button" disabled={!!isOcrLoading}
+                    onClick={() => editContentTab === "lyrics" ? lyricsInputRef.current?.click() : chordsInputRef.current?.click()}
+                    className="w-full min-h-[56px] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-2 rounded-xl border-2 border-dashed border-indigo-300 dark:border-indigo-700 text-sm font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 disabled:cursor-wait">
+                    {isOcrLoading
+                      ? <><Loader2 size={18} className="animate-spin" /><span>Extracting text…</span></>
+                      : <><ImagePlus size={18} /><span>Upload a screenshot to read the {editContentTab} from it</span></>}
+                  </button>
 
-              {/* Panel content */}
-              {editContentTab !== "tabs" && (
-              <div className="p-4 space-y-3">
-                {/* Upload zone */}
-                <button
-                  type="button"
-                  onClick={() => editContentTab === "lyrics" ? lyricsInputRef.current?.click() : chordsInputRef.current?.click()}
-                  disabled={!!isOcrLoading}
-                  className="w-full group relative flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                  style={editContentTab === "lyrics"
-                    ? { border: "1.5px dashed rgba(99,102,241,0.35)", background: "rgba(99,102,241,0.05)" }
-                    : { border: "1.5px dashed rgba(168,85,247,0.35)", background: "rgba(168,85,247,0.05)" }}
-                  onMouseEnter={e => { if (!isOcrLoading) e.currentTarget.style.borderColor = editContentTab === "lyrics" ? "rgba(99,102,241,0.65)" : "rgba(168,85,247,0.65)"; }}
-                  onMouseLeave={e => { e.currentTarget.style.borderColor = editContentTab === "lyrics" ? "rgba(99,102,241,0.35)" : "rgba(168,85,247,0.35)"; }}
-                >
-                  {isOcrLoading ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" style={{ color: editContentTab === "lyrics" ? "rgba(129,140,248,0.9)" : "rgba(192,132,252,0.9)" }} />
-                      <span className="text-sm font-medium" style={{ color: editContentTab === "lyrics" ? "rgba(129,140,248,0.9)" : "rgba(192,132,252,0.9)" }}>Extracting text…</span>
-                    </>
+                  <div className="flex items-center gap-1">
+                    <button type="button"
+                      onClick={editContentTab === "lyrics" ? undoLyrics : undoChords}
+                      disabled={editContentTab === "lyrics" ? !lyricsCanUndo : !chordsCanUndo}
+                      title="Undo (Ctrl+Z)" aria-label="Undo"
+                      className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 enabled:hover:bg-gray-100 dark:enabled:hover:bg-gray-700 enabled:hover:text-indigo-600 disabled:opacity-30">
+                      <Undo2 size={17} />
+                    </button>
+                    <button type="button"
+                      onClick={editContentTab === "lyrics" ? redoLyrics : redoChords}
+                      disabled={editContentTab === "lyrics" ? !lyricsCanRedo : !chordsCanRedo}
+                      title="Redo (Ctrl+Y)" aria-label="Redo"
+                      className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 enabled:hover:bg-gray-100 dark:enabled:hover:bg-gray-700 enabled:hover:text-indigo-600 disabled:opacity-30">
+                      <Redo2 size={17} />
+                    </button>
+                    <span className="ml-auto text-xs tabular-nums text-gray-500 dark:text-gray-400">
+                      {editContentTab === "lyrics" ? `${editLyrics.length} chars` : `${editChords.length} chars`}
+                    </span>
+                  </div>
+
+                  {editContentTab === "lyrics" ? (
+                    <div ref={songLyricsWrapRef}>
+                      <AutoTextarea
+                        className={`w-full p-3 rounded-xl border text-sm leading-relaxed outline-none bg-gray-50 dark:bg-gray-900/60 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-500 ${formErrors.lyrics ? "!border-red-500" : ""}`}
+                        value={editLyrics}
+                        onChange={e => { setEditLyrics(e.target.value); pushLyricsHistory(e.target.value); if (formErrors.lyrics) setFormErrors(p => ({ ...p, lyrics: undefined })); }}
+                        onKeyDown={e => {
+                          if (e.ctrlKey || e.metaKey) {
+                            if (e.key === "z" && !e.shiftKey) { e.preventDefault(); undoLyrics(); }
+                            if (e.key === "y" || (e.key === "z" && e.shiftKey)) { e.preventDefault(); redoLyrics(); }
+                          }
+                        }}
+                        minRows={12}
+                        placeholder="Paste lyrics here…"
+                      />
+                    </div>
                   ) : (
-                    <>
-                      <ImagePlus size={18} style={{ color: editContentTab === "lyrics" ? "rgba(129,140,248,0.8)" : "rgba(192,132,252,0.8)" }} />
-                      <span className="text-sm font-semibold text-white">Drop an image or click to upload</span>
-                      <span className="ml-auto px-3 py-1 text-xs font-semibold rounded-full" style={editContentTab === "lyrics"
-                        ? { background: "rgba(99,102,241,0.22)", color: "rgba(165,180,252,0.95)" }
-                        : { background: "rgba(168,85,247,0.22)", color: "rgba(216,180,254,0.95)" }}>
-                        Upload Screenshot
-                      </span>
-                    </>
+                    <div>
+                      <AutoTextarea
+                        className={`w-full p-3 rounded-xl border text-sm leading-relaxed outline-none bg-gray-50 dark:bg-gray-900/60 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 focus:border-indigo-500 font-mono`}
+                        value={editChords}
+                        onChange={e => { setEditChords(e.target.value); pushChordsHistory(e.target.value); }}
+                        onKeyDown={e => {
+                          if (e.ctrlKey || e.metaKey) {
+                            if (e.key === "z" && !e.shiftKey) { e.preventDefault(); undoChords(); }
+                            if (e.key === "y" || (e.key === "z" && e.shiftKey)) { e.preventDefault(); redoChords(); }
+                          }
+                        }}
+                        minRows={12}
+                        placeholder="Paste chords here…"
+                      />
+                    </div>
                   )}
-                </button>
-                <input type="file" ref={lyricsInputRef} onChange={e => handleImageUpload(e, "lyrics")} className="hidden" accept="image/*" />
-                <input type="file" ref={chordsInputRef} onChange={e => handleImageUpload(e, "chords")} className="hidden" accept="image/*" />
-
-                {/* Undo / Redo toolbar */}
-                <div className="flex items-center gap-1">
-                  <button type="button"
-                    onClick={editContentTab === "lyrics" ? undoLyrics : undoChords}
-                    disabled={editContentTab === "lyrics" ? !lyricsCanUndo : !chordsCanUndo}
-                    title="Undo (Ctrl+Z)"
-                    className="w-8 h-8 flex items-center justify-center rounded-xl active:scale-90 disabled:opacity-25 disabled:cursor-not-allowed transition-all"
-                    style={{ color: "rgba(255,255,255,0.4)" }}
-                    onMouseEnter={e => (e.currentTarget.style.color = editContentTab === "lyrics" ? "rgba(99,102,241,0.9)" : "rgba(168,85,247,0.9)")}
-                    onMouseLeave={e => (e.currentTarget.style.color = "rgba(255,255,255,0.4)")}>
-                    <Undo2 size={15} />
-                  </button>
-                  <button type="button"
-                    onClick={editContentTab === "lyrics" ? redoLyrics : redoChords}
-                    disabled={editContentTab === "lyrics" ? !lyricsCanRedo : !chordsCanRedo}
-                    title="Redo (Ctrl+Y)"
-                    className="w-8 h-8 flex items-center justify-center rounded-xl active:scale-90 disabled:opacity-25 disabled:cursor-not-allowed transition-all"
-                    style={{ color: "rgba(255,255,255,0.4)" }}
-                    onMouseEnter={e => (e.currentTarget.style.color = editContentTab === "lyrics" ? "rgba(99,102,241,0.9)" : "rgba(168,85,247,0.9)")}
-                    onMouseLeave={e => (e.currentTarget.style.color = "rgba(255,255,255,0.4)")}>
-                    <Redo2 size={15} />
-                  </button>
-                  <span className="ml-auto text-[10px] font-medium" style={{ color: "rgba(255,255,255,0.2)" }}>
-                    {editContentTab === "lyrics" ? `${editLyrics.length} chars` : `${editChords.length} chars`}
-                  </span>
-                </div>
-
-                {/* Textarea — switches per tab */}
-                {editContentTab === "lyrics" ? (
-                  <div className="rounded-xl overflow-hidden"
-                    style={{ border: formErrors.lyrics ? "1px solid rgba(239,68,68,0.7)" : "1px solid rgba(99,102,241,0.15)" }}>
-                    <AutoTextarea
-                      value={editLyrics}
-                      onChange={e => { setEditLyrics(e.target.value); pushLyricsHistory(e.target.value); if (formErrors.lyrics) setFormErrors(p => ({ ...p, lyrics: undefined })); }}
-                      onKeyDown={e => {
-                        if (e.ctrlKey || e.metaKey) {
-                          if (e.key === "z" && !e.shiftKey) { e.preventDefault(); undoLyrics(); }
-                          if (e.key === "y" || (e.key === "z" && e.shiftKey)) { e.preventDefault(); redoLyrics(); }
-                        }
-                      }}
-                      minRows={12}
-                      className="w-full px-4 py-3 outline-none font-mono text-sm"
-                      style={{ background: "rgba(255,255,255,0.03)", color: "rgba(255,255,255,0.85)", caretColor: "#6366f1" }}
-                      placeholder="Paste lyrics here…"
-                    />
-                  </div>
-                ) : (
-                  <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(168,85,247,0.15)" }}>
-                    <AutoTextarea
-                      value={editChords}
-                      onChange={e => { setEditChords(e.target.value); pushChordsHistory(e.target.value); }}
-                      onKeyDown={e => {
-                        if (e.ctrlKey || e.metaKey) {
-                          if (e.key === "z" && !e.shiftKey) { e.preventDefault(); undoChords(); }
-                          if (e.key === "y" || (e.key === "z" && e.shiftKey)) { e.preventDefault(); redoChords(); }
-                        }
-                      }}
-                      minRows={12}
-                      className="w-full px-4 py-3 outline-none font-mono text-sm"
-                      style={{ background: "rgba(255,255,255,0.03)", color: "rgba(255,255,255,0.85)", caretColor: "#a855f7" }}
-                      placeholder="Paste chords here…"
-                    />
-                  </div>
-                )}
-                {formErrors.lyrics && editContentTab === "lyrics" && (
-                  <p className="text-xs" style={{ color: "rgba(239,68,68,0.85)" }}>{formErrors.lyrics}</p>
-                )}
-              </div>
+                  {formErrors.lyrics && editContentTab === "lyrics" && <p className="text-xs text-red-500">{formErrors.lyrics}</p>}
+                </>
               )}
             </div>
+          )}
 
-            {/* Footer action row */}
-            <div className="grid grid-cols-2 gap-3 pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: "16px" }}>
-              <button
-                onClick={() => setIsEditing(false)}
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold transition-all"
-                style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.55)", border: "1px solid rgba(255,255,255,0.09)" }}
-                onMouseEnter={e => (e.currentTarget.style.background = "rgba(255,255,255,0.1)")}
-                onMouseLeave={e => (e.currentTarget.style.background = "rgba(255,255,255,0.06)")}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveSong}
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90 active:scale-[0.98]"
-                style={{ background: "linear-gradient(135deg, #6366f1, #8b5cf6)", boxShadow: "0 4px 14px rgba(99,102,241,0.35)" }}
-              >
-                <Save size={15} />
-                Save Song
-              </button>
-            </div>
+          {/* Footer action row */}
+          <div className={`${SONG_CARD} flex gap-2.5 sm:justify-end p-3`}>
+            {editStep === 1 ? (
+              <>
+                <button type="button" onClick={() => setIsEditing(false)} className={BTN_QUIET}>Cancel</button>
+                <button type="button" onClick={() => setEditStep(2)} className={BTN_MAIN}>Next</button>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={() => setEditStep(1)} className={BTN_QUIET}>Back</button>
+                <button type="button" onClick={handleSaveSong} className={BTN_MAIN}><Save size={16} /> Save Song</button>
+              </>
+            )}
           </div>
         </div>
       ) : selectedSong ? (
