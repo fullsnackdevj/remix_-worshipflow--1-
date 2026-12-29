@@ -1,13 +1,7 @@
 import PreacherShareModal from "./PreacherShareModal";
 import { useAuth } from "./AuthContext";
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import {
-  Palette, BookOpen, CalendarDays, User2, Clock, ChevronDown, ChevronUp, ChevronsUpDown,
-  RefreshCw, Loader2, FileText, Lightbulb, Heart, BookMarked,
-  PenLine, CheckCircle2, InboxIcon, AlertTriangle, Copy, Check, Info, X,
-  Brush, Sparkles, CheckCheck, Link2, ExternalLink, Download, ScanText,
-  LayoutList, LayoutGrid, Trash2, Square, CheckSquare, RotateCcw,
-} from "lucide-react";
+import { BookOpen, CalendarDays, User2, Clock, ChevronDown, ChevronUp, ChevronsUpDown, RefreshCw, Loader2, FileText, Lightbulb, Heart, BookMarked, PenLine, CheckCircle2, InboxIcon, AlertTriangle, Copy, Check, Info, X, Brush, Sparkles, CheckCheck, Link2, ExternalLink, Download, ScanText, LayoutList, LayoutGrid, Trash2, Square, CheckSquare, RotateCcw, Send } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface KeyPoint {
@@ -971,96 +965,49 @@ function ExternalSubmissionPanel({ item, onToast }: { item: SermonDraft; onToast
 
 
 function DesignRequestsInfoModal({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<"about" | "workflow" | "integration">("about");
-  const tabs = [
-    { id: "about" as const, label: "About", emoji: "🎨" },
-    { id: "workflow" as const, label: "Your Workflow", emoji: "⚡" },
-    { id: "integration" as const, label: "Preacher Link", emoji: "🔗" },
+  const steps = [
+    { Icon: Link2, title: "Share the link", text: "Press Share with preacher, then send the link in Messenger or any chat app." },
+    { Icon: Send, title: "The preacher sends the sermon", text: "They fill in the form. No account needed. It appears under Waiting." },
+    { Icon: PenLine, title: "Someone takes it", text: "Press I'll design this. It moves to In design with your name, so others know it is taken." },
+    { Icon: Check, title: "Mark it done", text: "Only the person designing it can do this. Add a link to the slides if you like." },
   ];
-  const content = {
-    about: {
-      title: "Design Requests — Your Sermon-to-Slide Pipeline",
-      description: "Design Requests is the exclusive workspace for Admin and Audio/Tech team members. It receives sermons that preachers send through your shared link and helps you prepare beautiful slides and presentations.",
-      color: "var(--wf-at3)",
-      items: [
-        { icon: "🔒", text: "This module is only visible to Admin and Audio/Tech roles — other team members cannot access it." },
-        { icon: "📥", text: "Sermons submitted by the preacher appear here automatically — no manual uploading required." },
-        { icon: "✋", text: "Click 'I'll design this' to volunteer for a sermon. First-come, first-served — the team is notified instantly." },
-        { icon: "🎨", text: "Once you volunteer, the card shows 'Design in Progress' with your name. Others can see it's taken." },
-        { icon: "✅", text: "When slides are done, click 'Done!' to let the team know." },
-      ],
-    },
-    workflow: {
-      title: "How to Use Design Requests",
-      description: "Step-by-step guide for your Audio/Tech workflow when a new sermon arrives.",
-      color: "#34d399",
-      items: [
-        { icon: "🔔", text: "When a preacher sends a sermon through your link, it appears immediately in this queue. Check here before Sunday service preparation." },
-        { icon: "👁️", text: "Click 'View full sermon' to expand and read the complete outline — including all key points and scriptures." },
-        { icon: "✋", text: "Click 'I'll design this' to claim the sermon. You'll be the designated designer and others can see it is taken." },
-        { icon: "🎨", text: "Paste the outline into Canva, PowerPoint, or any tool to start building your slides based on the preacher's structure." },
-        { icon: "✅", text: "Once slides are done, click 'Done!' — the team can see the slides are ready." },
-      ],
-    },
-    integration: {
-      title: "Sharing a link with the preacher",
-      description: "Preachers send their message from a web page. They don't need an account.",
-      color: "var(--wf-at)",
-      items: [
-        { icon: "🔗", text: "Admin and Audio/Tech members press 'Share with preacher' to create and copy a link." },
-        { icon: "💬", text: "Send it through Messenger or any chat app." },
-        { icon: "📤", text: "The preacher fills in the form, and it appears in this list." },
-        { icon: "🛡️", text: "Revoke a link when it should no longer accept submissions." },
-      ],
-    },
-  };
-  const c = content[tab];
   return (
-    <div className="fixed inset-0 z-[600] flex items-center justify-center bg-black/75 backdrop-blur-sm px-4" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="w-full max-w-lg bg-[#0f0f1c] rounded-2xl border border-white/10 shadow-2xl overflow-hidden flex flex-col" style={{ maxHeight: "90vh", boxShadow: "0 0 0 1px rgba(var(--wf-c3),0.2), 0 32px 80px rgba(0,0,0,0.7)" }}>
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-white/8 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: "linear-gradient(135deg, rgba(var(--wf-c1),0.25), rgba(var(--wf-c2),0.2))", border: "1px solid rgba(var(--wf-c3),0.35)" }}>
-              <Palette size={20} style={{ color: "var(--wf-at3)" }} />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-white">How Design Requests Works</h2>
-              <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.35)" }}>Audio/Tech & Admin guide</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-1.5 rounded-xl transition-colors" style={{ color: "rgba(255,255,255,0.4)" }}>
+    <div className="fixed inset-0 z-[600] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4"
+      onClick={e => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-label="How it works"
+        className="w-full sm:max-w-md max-h-[94dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+        <div className="shrink-0 flex items-center gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h2 className="flex-1 min-w-0 text-xl font-extrabold text-gray-900 dark:text-white">How it works</h2>
+          <button type="button" onClick={onClose} aria-label="Close"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
             <X size={16} />
           </button>
         </div>
-        {/* Tabs */}
-        <div className="flex gap-1 px-5 pt-4 pb-0 shrink-0 border-b border-white/6">
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold transition-all border-b-2 -mb-px ${tab === t.id ? "text-violet-400 border-violet-500" : "text-gray-500 border-transparent hover:text-gray-300"}`}>
-              <span>{t.emoji}</span>{t.label}
-            </button>
-          ))}
-        </div>
-        {/* Content */}
-        <div className="overflow-y-auto px-5 py-5 space-y-3 flex-1" style={{ scrollbarWidth: "thin", scrollbarColor: "#374151 transparent" }}>
-          <div className="p-3 rounded-xl border" style={{ background: `${c.color}10`, borderColor: `${c.color}25` }}>
-            <h3 className="text-sm font-bold text-white mb-1">{c.title}</h3>
-            <p className="text-xs leading-relaxed" style={{ color: "rgba(255,255,255,0.5)" }}>{c.description}</p>
-          </div>
-          <div className="space-y-2">
-            {c.items.map((item, i) => (
-              <div key={i} className="flex items-start gap-3 p-3 rounded-xl border" style={{ background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)" }}>
-                <span className="text-base leading-none mt-0.5 shrink-0">{item.icon}</span>
-                <p className="text-xs leading-relaxed" style={{ color: "rgba(255,255,255,0.65)" }}>{item.text}</p>
-              </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
+          <ol>
+            {steps.map(({ Icon, title, text }, i) => (
+              <li key={title} className="relative flex gap-3 pb-5">
+                {i < steps.length - 1 && <span aria-hidden className="absolute left-[19px] top-11 bottom-0.5 w-0.5 bg-gray-200 dark:bg-gray-700" />}
+                <span className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl bg-indigo-600 text-white">
+                  <Icon size={19} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">{title}</h3>
+                  <p className="text-[13px] leading-relaxed text-gray-500 dark:text-gray-400">{text}</p>
+                </div>
+              </li>
             ))}
-          </div>
+          </ol>
+          <p className="border-t border-gray-200 dark:border-gray-700 pt-3 text-[13px] leading-relaxed text-gray-500 dark:text-gray-400">
+            Admin, Audio/Tech and Designer members can open this screen. Admin, Audio/Tech and QA members can share the link.
+          </p>
         </div>
-        {/* Footer */}
-        <div className="px-5 py-4 border-t border-white/8 shrink-0">
-          <button onClick={onClose} className="w-full py-2.5 rounded-xl text-sm font-bold text-white transition-all active:scale-95" style={{ background: "var(--wf-c1-grd)" }}>
-            Got it, ready to design!
+
+        <div className="shrink-0 flex px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-200 dark:border-gray-700">
+          <button type="button" onClick={onClose}
+            className="flex-1 min-h-[46px] rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700">
+            Got it
           </button>
         </div>
       </div>
