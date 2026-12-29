@@ -39,6 +39,7 @@ function eventColor(name: string): { dot: string; edge: string } {
 const scheduleName = (s: Schedule): string =>
   (s as any).eventName || (s.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
 
+const DAY_BOX = "w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-left transition-colors";
 const LIST_CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60";
 const TOOL_BTN = "flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-sm font-bold whitespace-nowrap transition-colors";
 const TOOL_IDLE = "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700";
@@ -1096,140 +1097,97 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
           const showDayView = (selectedDateEvents.length >= 1 || (birthdayMap[selectedScheduleDate.slice(5)] ?? []).length > 0 || tasksOnThisDay.length > 0) && !selectedEventId && schedPanelMode !== "edit";
           const bdaysOnDate = birthdayMap[selectedScheduleDate.slice(5)] ?? [];
           if (showDayView) {
-            const dateLabel = new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+            const picked = new Date(selectedScheduleDate + "T00:00:00");
+            const doneCount = tasksOnThisDay.filter(c => c.completed).length;
+            const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+            const counts = [
+              selectedDateEvents.length ? plural(selectedDateEvents.length, "event") : "",
+              bdaysOnDate.length ? plural(bdaysOnDate.length, "birthday") : "",
+              tasksOnThisDay.length ? `${doneCount} of ${plural(tasksOnThisDay.length, "task")} done` : "",
+            ].filter(Boolean);
             return (
-              <div className="fixed top-1/2 -translate-y-1/2 left-4 right-4 z-50 md:static md:translate-y-0 md:z-auto md:w-80 md:shrink-0 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden max-h-[85dvh] md:max-h-[calc(100vh-200px)] md:self-start md:sticky md:top-0 flex flex-col">
-                {/* Day panel gradient header */}
-                <div className="shrink-0 bg-gradient-to-br from-indigo-600 via-purple-500 to-rose-400 px-5 py-4">
-                  <div className="flex items-end justify-between">
-                    <div>
-                      <h3 className="font-extrabold tracking-tight text-white text-base drop-shadow-sm">{dateLabel.split(",")[0]}</h3>
-                      <p className="text-xs text-white/70 font-medium mt-0.5">{dateLabel}</p>
-                    </div>
-                    <button onClick={closeScheduleEditor} className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-all"><X size={16} /></button>
+              // Bottom sheet on phones, side panel on larger screens
+              <div role="dialog" aria-label={picked.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
+                className="fixed bottom-0 left-0 right-0 z-50 max-h-[86dvh] rounded-t-3xl md:static md:z-auto md:w-80 md:shrink-0 md:rounded-2xl md:max-h-[calc(100dvh-140px)] md:self-start bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col">
+                <div className="md:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
+                <div className="shrink-0 flex items-start gap-3 px-4 pt-2 md:pt-4">
+                  <span className="min-w-[68px] h-[68px] rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-[40px] leading-none font-extrabold">{picked.getDate()}</span>
+                  <div className="flex-1 min-w-0 pt-1">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">{picked.toLocaleDateString("en", { weekday: "long" })}</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{picked.toLocaleDateString("en", { month: "long", year: "numeric" })}</p>
                   </div>
+                  <button onClick={closeScheduleEditor} aria-label="Close" className={`shrink-0 w-11 h-11 ${TOOL_BTN} ${TOOL_IDLE} !px-0`}><X size={18} /></button>
                 </div>
-                <div className="flex-1 overflow-y-auto p-5">
-                <div className="space-y-2 mb-4">
+                <div className="shrink-0 flex flex-wrap gap-1.5 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                  {counts.map(c => <span key={c} className="text-xs font-bold px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700/70 text-gray-700 dark:text-gray-200">{c}</span>)}
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2">
                   {selectedDateEvents.map(ev => {
-                    const evName = (ev as any).eventName || (ev.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
+                    const evName = scheduleName(ev);
                     return (
                       <button key={ev.id} onClick={() => openEventById(ev.id, selectedScheduleDate!)}
-                        className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 border border-gray-100 dark:border-gray-700/60 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all text-left group">
-                        <span className="text-xl">{eventEmoji(evName)}</span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-gray-900 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{evName}</p>
-                          {ev.worshipLeader && <p className="text-xs text-indigo-500 dark:text-indigo-400 font-semibold truncate mt-0.5">{ev.worshipLeader.name}</p>}
-                        </div>
+                        className={`${DAY_BOX} border-gray-200 dark:border-gray-700 border-l-4 hover:bg-gray-100 dark:hover:bg-gray-700/60 bg-gray-50 dark:bg-gray-700/30 ${eventColor(evName).edge}`}>
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{evName}</span>
+                          {ev.worshipLeader && <span className="block truncate text-xs text-gray-500 dark:text-gray-400">Led by {ev.worshipLeader.name}</span>}
+                        </span>
                         <ChevronRight size={16} className="text-gray-400 shrink-0" />
                       </button>
                     );
                   })}
-                  {/* Birthday celebrant cards — clickable when date is not past */}
+
                   {bdaysOnDate.map(bm => {
-                    const bdColors = ["bg-pink-500","bg-rose-500","bg-fuchsia-500","bg-violet-500"];
-                    const bdBg = bdColors[bm.name.charCodeAt(0) % bdColors.length];
                     const alreadyGreeted = !!greetedMap[bm.id];
-                    // Can always click on today's birthday — if greeted: view wishes, if not: send
                     const isToday = selectedScheduleDate === todayStr;
-                    const CardEl = "button";
                     return (
-                      <CardEl
-                        key={bm.id}
-                    {...{ onClick: () => openBdayModal(bm, selectedScheduleDate!) }}
-                        className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                          alreadyGreeted
-                            ? "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 opacity-70 cursor-pointer hover:opacity-90 active:scale-[0.98]"
-                            : "bg-pink-50 dark:bg-pink-900/20 border-pink-200 dark:border-pink-800/50 hover:bg-pink-100 dark:hover:bg-pink-900/40 hover:border-pink-300 cursor-pointer active:scale-[0.98]"
-                        }`}
-                      >
-                        <div className="relative shrink-0">
-                          {bm.photo
-                            ? <img src={bm.photo} alt={bm.name} className={`w-9 h-9 rounded-full object-cover ring-2 ${alreadyGreeted ? "ring-gray-300 dark:ring-gray-600" : "ring-pink-300 dark:ring-pink-700"}`} />
-                            : <div className={`w-9 h-9 rounded-full ${alreadyGreeted ? "bg-gray-400" : bdBg} flex items-center justify-center text-white text-sm font-bold ring-2 ${alreadyGreeted ? "ring-gray-300 dark:ring-gray-600" : "ring-pink-300 dark:ring-pink-700"}`}>{bm.name[0].toUpperCase()}</div>
-                          }
-                          <span className="absolute -bottom-0.5 -right-0.5 text-[11px] leading-none">🎂</span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className={`text-sm font-semibold truncate ${alreadyGreeted ? "text-gray-500 dark:text-gray-400" : "text-pink-700 dark:text-pink-300"}`}>{bm.name}</p>
-                          <p className={`text-xs ${alreadyGreeted ? "text-gray-400 dark:text-gray-500" : "text-pink-500 dark:text-pink-400"}`}>
-                            {isToday ? "🎂 Tap to view birthday greetings" : "🎂 See all birthday wishes"}
-                          </p>
-                        </div>
+                      <button key={bm.id} onClick={() => openBdayModal(bm, selectedScheduleDate!)}
+                        className={`${DAY_BOX} border-transparent ${alreadyGreeted ? "bg-gray-50 dark:bg-gray-700/30" : "bg-pink-500/10 hover:bg-pink-500/20"}`}>
+                        {bm.photo
+                          ? <img src={bm.photo} alt="" className="w-10 h-10 shrink-0 rounded-full object-cover" />
+                          : <span className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-sm font-bold text-white ${alreadyGreeted ? "bg-gray-400" : "bg-pink-500"}`}>{bm.name[0].toUpperCase()}</span>}
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{bm.name}</span>
+                          <span className="block text-xs text-gray-500 dark:text-gray-400">🎂 {isToday ? "Tap to view birthday greetings" : "See all birthday wishes"}</span>
+                        </span>
                         {alreadyGreeted
-                          ? <CheckCircle2 size={15} className="text-gray-400 shrink-0" />
-                          : isToday && <Heart size={15} className="text-pink-400 shrink-0" />}
-                      </CardEl>
+                          ? <CheckCircle2 size={16} className="text-gray-400 shrink-0" />
+                          : isToday ? <Heart size={16} className="text-pink-500 shrink-0" /> : <ChevronRight size={16} className="text-gray-400 shrink-0" />}
+                      </button>
                     );
                   })}
+
+                  {tasksOnThisDay.length > 0 && (
+                    <>
+                      <p className="pt-3 text-xs font-bold text-gray-500 dark:text-gray-400">My tasks</p>
+                      {tasksOnThisDay.map(card => (
+                        <button key={card.id} title="Open in Ministry Hub"
+                          onClick={() => onNavigateToPlanner?.({ boardId: card.boardId, cardId: card.id })}
+                          className={`${DAY_BOX} border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/30 hover:bg-gray-100 dark:hover:bg-gray-700/60`}>
+                          {card.completed
+                            ? <CheckCircle2 size={18} className="shrink-0 text-emerald-500" />
+                            : <span className="w-[18px] h-[18px] shrink-0 rounded-full border-2 border-amber-500" />}
+                          <span className="flex-1 min-w-0">
+                            <span className={`block text-sm font-bold ${card.completed ? "line-through text-gray-400 dark:text-gray-500" : "text-gray-900 dark:text-white"}`}>{card.title}</span>
+                            <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{card.boardTitle}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  )}
                 </div>
 
-                {/* ── Ministry Hub tasks due on this date ── */}
-                {(() => {
-                  if (!tasksOnThisDay.length) return null;
-                  const doneCount = tasksOnThisDay.filter(c => c.completed).length;
-                  const allTasksDone = doneCount === tasksOnThisDay.length;
-                  return (
-                    <div className="mb-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-1.5">
-                          <SquareKanban size={12} className={allTasksDone ? "text-emerald-500" : "text-amber-500"} />
-                          <p className={`text-xs font-semibold uppercase tracking-wider ${
-                            allTasksDone ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
-                          }`}>My Tasks</p>
-                        </div>
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                          allTasksDone
-                            ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400"
-                            : "text-gray-400"
-                        }`}>{doneCount}/{tasksOnThisDay.length} done</span>
-                      </div>
-                      <div className="space-y-1.5">
-                        {tasksOnThisDay.map(card => (
-                          <button
-                            key={card.id}
-                            onClick={() => onNavigateToPlanner?.({ boardId: card.boardId, cardId: card.id })}
-                            title="Open in Ministry Hub"
-                            className={`w-full flex items-start gap-2.5 p-2.5 rounded-xl border transition-all text-left group ${
-                              card.completed
-                                ? "bg-emerald-50 dark:bg-emerald-900/15 border-emerald-300 dark:border-emerald-700/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/30"
-                                : "bg-amber-50 dark:bg-amber-900/15 border-amber-200 dark:border-amber-700/40 hover:bg-amber-100 dark:hover:bg-amber-900/30"
-                            }`}
-                          >
-                            <div className="shrink-0 mt-0.5">
-                              {card.completed
-                                ? <CheckCircle2 size={14} className="text-emerald-500" />
-                                : <div className="w-3.5 h-3.5 rounded-full border-2 border-amber-400" />}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-xs font-medium leading-snug ${
-                                card.completed ? "line-through text-emerald-600 dark:text-emerald-400" : "text-gray-800 dark:text-gray-100"
-                              }`}>{card.title}</p>
-                              <p className={`text-[10px] mt-0.5 truncate ${
-                                card.completed ? "text-emerald-600 dark:text-emerald-500" : "text-amber-600 dark:text-amber-500"
-                              }`}>{card.boardTitle}</p>
-                            </div>
-                            <ChevronRight size={14} className={`shrink-0 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity ${
-                              card.completed ? "text-emerald-500" : "text-amber-500"
-                            }`} />
-                          </button>
-                        ))}
-                      </div>
+                <div className="shrink-0 px-4 py-3 border-t border-gray-200 dark:border-gray-700">
+                  {isDatePast ? (
+                    <div className="flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 text-sm font-semibold">
+                      <Lock size={14} className="shrink-0" /> This date has passed, view only
                     </div>
-                  );
-                })()}
-
-                {isDatePast ? (
-                  <div className="w-full flex items-center gap-2 py-2.5 px-3 border border-amber-200 dark:border-amber-700/40 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-xl text-xs font-medium">
-                    <Lock size={13} className="shrink-0" />
-                    This date has passed — view only
-                  </div>
-                ) : (
-                  <button onClick={() => openBlankEventForm(selectedScheduleDate!)}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-indigo-300 dark:border-indigo-600/60 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm font-semibold transition-all">
-                    <Plus size={16} /> Add Another Event
-                  </button>
-                )}
+                  ) : (
+                    <button onClick={() => openBlankEventForm(selectedScheduleDate!)}
+                      className="w-full flex items-center justify-center gap-2 min-h-[46px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+                      <Plus size={16} /> Add Another Event
+                    </button>
+                  )}
                 </div>
               </div>
             );
