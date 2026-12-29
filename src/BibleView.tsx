@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, memo } from "react";
 import {
-  Bookmark, ChevronDown, X, Plus, Check, Loader2,
-  RefreshCw, List, CheckCircle2, Trash2, ChevronLeft, ChevronRight,
-  Copy, PlusCircle, Edit3, ScrollText, Info,
+  Bookmark, ChevronDown, X, Plus, Check, Loader2, RefreshCw, CheckCircle2, Trash2, ChevronLeft, ChevronRight, Copy, PlusCircle, Edit3, ScrollText, Info, Search,
 } from "lucide-react";
 
 // ── SoapForm ─────────────────────────────────────────────────────────────
@@ -209,6 +207,13 @@ const MBB_BOOK_NAMES = [
 const cleanText = (raw: string) =>
   raw.replace(/\s+/g, " ").replace(/\s*Footnotes\b.*/i, "").replace(/\s*\bNext\s*$/i, "").replace(/\s*\bPrevious\s*$/i, "").trim();
 
+const HEAD_BTN = "shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center gap-2 px-3 rounded-xl text-sm font-semibold transition-colors";
+const HEAD_IDLE = "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700";
+const PICK_LABEL = "text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1.5";
+const PICK_BTN = "min-h-[42px] rounded-lg text-sm font-semibold";
+const PICK_ON = "bg-indigo-600 text-white";
+const PICK_OFF = "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700";
+
 // ─────────────────────────────────────────────────────────────────────────────
 export default function BibleView({ userId = "guest" }: { userId?: string }) {
 
@@ -223,6 +228,9 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [addedSet, setAddedSet] = useState<Set<string>>(new Set());
   const [copiedRef, setCopiedRef] = useState<string | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [selVerse, setSelVerse]     = useState<number | null>(null);
 
   // ── Global search ────────────────────────────────────────────────────────
   const [globalResults, setGlobalResults] = useState<{ reference: string; text: string }[]>([]);
@@ -400,6 +408,16 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
     setGlobalLoading(false);
   }, [translation.slug]);
 
+  useEffect(() => { setSelVerse(null); }, [translation, bookIdx, chapter]);
+
+  // Escape closes the book and chapter picker
+  useEffect(() => {
+    if (!showPicker) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setShowPicker(false); };
+    document.addEventListener("keydown", h);
+    return () => document.removeEventListener("keydown", h);
+  }, [showPicker]);
+
   const handleSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
     const q = searchQuery.trim();
@@ -439,10 +457,6 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const allItems    = verses.filter(v => !verseNum || v.verse === num).map(v => ({ verse: v.verse, text: v.text, ref: `${book.name} ${chapter}:${v.verse}` }));
   const displayItems = q ? allItems.filter(item => item.text.toLowerCase().includes(q)) : allItems;
 
-  const sel: React.CSSProperties = {
-    background: "var(--wf-reader-surface-hi)", color: "var(--wf-reader-sel-text)",
-    border: "1px solid var(--wf-reader-border-s)", outline: "none",
-  };
 
   // ── PANEL CONTENT ─────────────────────────────────────────────────────────
   const PanelContent = () => (
@@ -722,222 +736,53 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
         <div className="flex flex-col flex-1 min-w-0 h-full overflow-hidden">
 
           {/* Header */}
-          <div className="shrink-0 px-4 sm:px-6"
-            style={{ minHeight: 68, borderBottom: "1px solid var(--wf-reader-surface-hi)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex items-center justify-center rounded-2xl shrink-0"
-                style={{ width: 42, height: 42, background: "linear-gradient(135deg,rgba(var(--wf-c1),0.25),rgba(16,185,129,0.12))", border: "1px solid rgba(var(--wf-c1),0.3)" }}>
-                <Bookmark size={20} style={{ color: "var(--wf-at)" }} />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[15px] sm:text-[16px] font-bold" style={{ color: "var(--wf-reader-text-1)" }}>Bible</p>
-                <p className="text-xs font-semibold truncate" style={{ color: "var(--wf-reader-text-3)", letterSpacing: "0.04em" }}>
-                  {displayBookName} {chapter} · {translation.label}
-                </p>
-              </div>
+          <div className="shrink-0 flex items-center gap-2 px-4 sm:px-6 py-2.5" style={{ borderBottom: "1px solid var(--wf-reader-surface-hi)" }}>
+            <div className="flex-1 min-w-0">
+              <p className="text-lg font-bold leading-tight" style={{ color: "var(--wf-reader-text-1)" }}>Bible</p>
+              <p className="text-xs font-semibold truncate" style={{ color: "var(--wf-reader-text-3)" }}>
+                {displayBookName} {chapter} · {translation.label}
+              </p>
             </div>
-            {/* Panel toggle buttons */}
-            <div className="flex items-center gap-4 shrink-0">
-              {/* Info */}
-              <button onClick={openInfo}
-                className="relative flex items-center justify-center transition-all active:scale-95"
-                title="About this module"
-                style={{ color: infoSeen ? "var(--wf-reader-text-3)" : "rgba(var(--wf-c1),0.9)" }}>
-                <Info size={22} className="sm:hidden" />
-                <Info size={17} className="hidden sm:block" />
-                {!infoSeen && (
-                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full animate-ping"
-                    style={{ background: "rgba(var(--wf-c1),0.9)" }} />
+            <button onClick={openInfo} title="About this module" aria-label="About this module" className={`relative ${HEAD_BTN} ${HEAD_IDLE}`}>
+              <Info size={18} />
+              {!infoSeen && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-500 animate-ping" />}
+            </button>
+            {([["verses", "My Verses", Bookmark, myVerses.length], ["devotions", "Devotions", ScrollText, devotions.length]] as const).map(([key, label, Icon, count]) => (
+              <button key={key} onClick={() => setActivePanel(p => p === key ? null : key)} aria-label={label} aria-pressed={activePanel === key}
+                className={`relative ${HEAD_BTN} ${activePanel === key ? "bg-indigo-600 text-white" : HEAD_IDLE}`}>
+                <Icon size={18} />
+                <span className="hidden lg:inline">{label}</span>
+                {count > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-[10px] font-bold bg-indigo-600 text-white">{count}</span>
                 )}
               </button>
-              {/* My Verses */}
-              <button onClick={() => setActivePanel(p => p === "verses" ? null : "verses")}
-                className="flex items-center gap-1.5 transition-all active:scale-95 relative"
-                style={{ color: activePanel === "verses" ? "var(--wf-at2)" : "var(--wf-reader-text-3)" }}>
-                <Bookmark size={22} className="sm:hidden" />
-                <Bookmark size={17} className="hidden sm:block" />
-                <span className="hidden sm:inline text-base font-bold">My Verses</span>
-                {myVerses.length > 0 && (
-                  <span className="absolute -top-1 -right-1 sm:static sm:ml-0" style={{ minWidth: 14, height: 14, background: "rgba(var(--wf-c1),0.35)", color: "var(--wf-at2)", fontSize: 11, fontWeight: 900, borderRadius: 999, padding: "0 3px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    {myVerses.length}
-                  </span>
-                )}
-              </button>
-              {/* Devotions */}
-              <button onClick={() => setActivePanel(p => p === "devotions" ? null : "devotions")}
-                className="flex items-center gap-1.5 transition-all active:scale-95 relative"
-                style={{ color: activePanel === "devotions" ? "var(--wf-at2)" : "var(--wf-reader-text-3)" }}>
-                <ScrollText size={22} className="sm:hidden" />
-                <ScrollText size={17} className="hidden sm:block" />
-                <span className="hidden sm:inline text-base font-bold">Devotions</span>
-                {devotions.length > 0 && (
-                  <span className="absolute -top-1 -right-1 sm:static sm:ml-0" style={{ minWidth: 14, height: 14, background: "rgba(var(--wf-c1),0.35)", color: "var(--wf-at2)", fontSize: 11, fontWeight: 900, borderRadius: 999, padding: "0 3px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    {devotions.length}
-                  </span>
-                )}
-              </button>
-            </div>
+            ))}
           </div>
 
-          {/* Controls */}
-          <div className="shrink-0 px-4 sm:px-6 pt-3 pb-2 space-y-2">
-
-            {/* ── MOBILE layout: Translation dropdown + Book/Ch/Vs on same row ── */}
-            <div className="sm:hidden space-y-2">
-              {/* Row 1: Translation dropdown + Book + Chapter + Verse */}
-              <div className="flex gap-1.5 items-center">
-                {/* Translation dropdown */}
-                <div className="relative shrink-0" style={{ width: 68 }}>
-                  <select
-                    value={translation.slug}
-                    onChange={e => { const t = TRANSLATIONS.find(x => x.slug === e.target.value); if (t) setTranslation(t); }}
-                    className="w-full appearance-none font-bold px-2 py-3 rounded-xl text-center"
-                    style={{ ...sel, fontSize: 16 }}>
-                    {TRANSLATIONS.map(t => (
-                      <option key={t.slug} value={t.slug} style={{ background: "var(--wf-reader-sel-bg)" }}>{t.label}</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={12} className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "var(--wf-reader-text-3)" }} />
-                </div>
-                {/* Book */}
-                <div className="relative flex-1">
-                  <select value={bookIdx} onChange={e => { setBookIdx(+e.target.value); setChapter(1); setVerseNum(""); setSearchQuery(""); }}
-                    className="w-full appearance-none font-semibold px-3 py-3 rounded-xl truncate" style={{ ...sel, fontSize: 16 }}>
-                    {BIBLE_BOOKS.map((b, i) => (
-                      <option key={b.name} value={i} style={{ background: "var(--wf-reader-sel-bg)" }}>
-                        {translation.slug === "MBBTAG" ? MBB_BOOK_NAMES[i] : b.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "var(--wf-reader-text-3)" }} />
-                </div>
-                {/* Chapter */}
-                <div className="relative shrink-0" style={{ width: 52 }}>
-                  <select value={chapter} onChange={e => { setChapter(+e.target.value); setVerseNum(""); setSearchQuery(""); }}
-                    className="w-full appearance-none font-semibold px-2 py-3 rounded-xl text-center" style={{ ...sel, fontSize: 16 }}>
-                    {chapterCount.map(c => <option key={c} value={c} style={{ background: "var(--wf-reader-sel-bg)" }}>{c}</option>)}
-                  </select>
-                  <ChevronDown size={11} className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "var(--wf-reader-text-3)" }} />
-                </div>
-                {/* Verse */}
-                <div className="relative shrink-0" style={{ width: 52 }}>
-                  <select value={verseNum} onChange={e => { setVerseNum(e.target.value); setSearchQuery(""); }}
-                    className="w-full appearance-none font-semibold px-2 py-3 rounded-xl text-center" style={{ ...sel, fontSize: 16 }}>
-                    <option value="" style={{ background: "var(--wf-reader-sel-bg)" }}>v.</option>
-                    {verses.map(v => <option key={v.verse} value={v.verse} style={{ background: "var(--wf-reader-sel-bg)" }}>{v.verse}</option>)}
-                  </select>
-                  <ChevronDown size={11} className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "var(--wf-reader-text-3)" }} />
-                </div>
-              </div>
-              {/* Row 2: Search */}
+          {/* Search: opened from the bar below */}
+          {(showSearch || searchQuery || globalMode) && (
+            <div className="shrink-0 px-4 sm:px-6 pt-3 w-full max-w-2xl mx-auto">
               <div className="relative flex items-center">
-                <List size={16} className="absolute left-3.5 pointer-events-none" style={{ color: "rgba(var(--wf-c1),0.5)" }} />
-                <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={handleSearchKey}
-                  placeholder="Search a word or press Enter to search all 66 books"
-                  className="w-full text-base py-3 pl-9 pr-9 rounded-xl outline-none"
-                  style={{ background: "var(--wf-reader-surface)", border: searchQuery ? "1px solid rgba(var(--wf-c1),0.45)" : "1px solid var(--wf-reader-border)", color: "var(--wf-reader-text-1)" }} />
-                {searchQuery && <button onClick={() => setSearchQuery("")} className="absolute right-3" style={{ color: "var(--wf-reader-text-3)" }}><X size={16} /></button>}
+                <Search size={16} className="absolute left-3.5 pointer-events-none text-gray-400" />
+                <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={handleSearchKey} autoFocus
+                  placeholder="Search this chapter, Enter for all books" aria-label="Search"
+                  className="w-full min-h-[44px] pl-10 pr-10 text-base sm:text-sm rounded-xl outline-none border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-indigo-500" />
+                {searchQuery && <button onClick={() => setSearchQuery("")} aria-label="Clear text" className="absolute right-1 w-9 h-9 flex items-center justify-center text-gray-400"><X size={16} /></button>}
               </div>
               {searchQuery && !globalMode && (
-                <p className="text-xs text-center" style={{ color: "rgba(var(--wf-c1),0.5)" }}>Press ⏎ Enter to search all 66 books</p>
+                <p className="mt-1.5 text-xs text-center text-gray-500 dark:text-gray-400">Press Enter to search all 66 books</p>
+              )}
+              {globalMode && (
+                <div className="flex items-center gap-2 mt-2">
+                  <p className="flex-1 min-w-0 truncate text-sm font-semibold" style={{ color: "var(--wf-reader-text-2)" }}>Results for "{lastGlobalQuery}" · {translation.label}</p>
+                  <button onClick={clearGlobalSearch} className="flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"><X size={14} /> Clear</button>
+                </div>
               )}
             </div>
-
-            {/* ── DESKTOP layout: pills + selectors + search (unchanged) ── */}
-            <div className="hidden sm:block space-y-3">
-              {/* Translation tabs */}
-              <div className="flex gap-1 p-1 rounded-xl overflow-x-auto" style={{ background: "var(--wf-reader-surface-f)", border: "1px solid var(--wf-reader-surface-hi)", scrollbarWidth: "none" }}>
-                {TRANSLATIONS.map(t => (
-                  <button key={t.slug} onClick={() => setTranslation(t)}
-                    className="flex-shrink-0 py-2 rounded-lg text-[14px] font-bold transition-all"
-                    style={{ minWidth: 52,
-                      background: translation.slug === t.slug ? "linear-gradient(135deg,rgba(var(--wf-c1),0.9),rgba(var(--wf-c2),0.8))" : "transparent",
-                      color: translation.slug === t.slug ? "#fff" : "var(--wf-reader-text-2)" }}
-                    title={t.full}>{t.label}</button>
-                ))}
-              </div>
-              {/* Book / Chapter / Verse */}
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <select value={bookIdx} onChange={e => { setBookIdx(+e.target.value); setChapter(1); setVerseNum(""); setSearchQuery(""); }}
-                    className="w-full appearance-none font-semibold px-4 py-3 rounded-xl truncate" style={{ ...sel, fontSize: 15 }}>
-                    {BIBLE_BOOKS.map((b, i) => (
-                      <option key={b.name} value={i} style={{ background: "var(--wf-reader-sel-bg)" }}>
-                        {translation.slug === "MBBTAG" ? MBB_BOOK_NAMES[i] : b.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={13} className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "var(--wf-reader-text-3)" }} />
-                </div>
-                <div className="relative" style={{ width: 68 }}>
-                  <select value={chapter} onChange={e => { setChapter(+e.target.value); setVerseNum(""); setSearchQuery(""); }}
-                    className="w-full appearance-none font-semibold px-2 py-3 rounded-xl text-center" style={{ ...sel, fontSize: 15 }}>
-                    {chapterCount.map(c => <option key={c} value={c} style={{ background: "var(--wf-reader-sel-bg)" }}>{c}</option>)}
-                  </select>
-                  <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "var(--wf-reader-text-3)" }} />
-                </div>
-                <div className="relative" style={{ width: 68 }}>
-                  <select value={verseNum} onChange={e => { setVerseNum(e.target.value); setSearchQuery(""); }}
-                    className="w-full appearance-none font-semibold px-2 py-3 rounded-xl text-center" style={{ ...sel, fontSize: 15 }}>
-                    <option value="" style={{ background: "var(--wf-reader-sel-bg)" }}>v.</option>
-                    {verses.map(v => <option key={v.verse} value={v.verse} style={{ background: "var(--wf-reader-sel-bg)" }}>{v.verse}</option>)}
-                  </select>
-                  <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "var(--wf-reader-text-3)" }} />
-                </div>
-              </div>
-              {/* Search */}
-              <div className="relative flex items-center">
-                <List size={15} className="absolute left-3.5 pointer-events-none" style={{ color: "rgba(var(--wf-c1),0.5)" }} />
-                <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={handleSearchKey}
-                  placeholder="Search a word in this chapter, or press Enter to search all 66 books"
-                  className="w-full text-[15px] py-3 pl-10 pr-9 rounded-xl outline-none"
-                  style={{ background: "var(--wf-reader-surface)", border: searchQuery ? "1px solid rgba(var(--wf-c1),0.45)" : "1px solid var(--wf-reader-border)", color: "var(--wf-reader-text-1)" }} />
-                {searchQuery && <button onClick={() => setSearchQuery("")} className="absolute right-3" style={{ color: "var(--wf-reader-text-3)" }}><X size={15} /></button>}
-              </div>
-              {searchQuery && !globalMode && (
-                <p className="text-xs text-center" style={{ color: "rgba(var(--wf-c1),0.5)" }}>Press ⏎ Enter to search all 66 books</p>
-              )}
-            </div>
-
-          </div>
-
-          {/* Chapter bar */}
-          <div className="shrink-0 px-4 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-3"
-            style={{ borderBottom: "1px solid var(--wf-reader-surface-hi)", background: globalMode ? "rgba(var(--wf-c1),0.04)" : "var(--wf-reader-surface-f)" }}>
-            {!globalMode && (
-              <button onClick={prevChapter} disabled={bookIdx === 0 && chapter === 1}
-                className="flex items-center justify-center rounded-xl disabled:opacity-20"
-                style={{ width: 44, height: 44, background: "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border)", color: "var(--wf-reader-text-2)" }}>
-                <ChevronLeft size={20} />
-              </button>
-            )}
-            {/* Center: title stacked above verse count */}
-            <span className="flex-1 flex flex-col items-center justify-center gap-0.5 text-center">
-              <span className="text-sm sm:text-[14px] font-bold tracking-widest uppercase" style={{ color: "rgba(var(--wf-c1),0.7)" }}>
-                {globalMode ? `🔍 "${lastGlobalQuery}" · ${translation.label}` : `${displayBookName} ${chapter} · ${translation.label}`}
-              </span>
-              {!globalMode && !loading && verses.length > 0 && (
-                <span className="text-[11px] font-medium tracking-wider uppercase" style={{ color: "var(--wf-reader-text-4)" }}>
-                  {q ? `${displayItems.length} / ` : ""}{verses.length} verses
-                </span>
-              )}
-            </span>
-            {globalMode ? (
-              <button onClick={clearGlobalSearch} className="flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-base font-semibold"
-                style={{ background: "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border-s)", color: "var(--wf-reader-text-2)" }}>
-                <X size={14} /> Clear
-              </button>
-            ) : (
-              <button onClick={nextChapter} disabled={bookIdx === BIBLE_BOOKS.length - 1 && chapter === book.chapters}
-                className="flex items-center justify-center rounded-xl disabled:opacity-20"
-                style={{ width: 44, height: 44, background: "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border)", color: "var(--wf-reader-text-2)" }}>
-                <ChevronRight size={20} />
-              </button>
-            )}
-          </div>
+          )}
 
           {/* Verse list */}
-          <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "thin", scrollbarColor: "var(--wf-reader-border) transparent", paddingBottom: 80 }}>
+          <div className="flex-1 overflow-y-auto pb-20" style={{ scrollbarWidth: "thin", scrollbarColor: "var(--wf-reader-border) transparent" }}>
             {globalMode ? (
               <div className="px-4 sm:px-6 pt-2">
                 {globalLoading && (
@@ -1000,7 +845,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
                               const ref = result.reference || "";
                               const isAdded = addedSet.has(ref);
                               const hlText = hlReg
-                                ? result.text.replace(hlReg, '<mark style="background:rgba(var(--wf-c1),0.3);color:#e0e7ff;border-radius:3px;padding:0 2px">$1</mark>')
+                                ? result.text.replace(hlReg, '<mark style="background:rgba(var(--wf-c1),0.3);color:inherit;border-radius:3px;padding:0 2px">$1</mark>')
                                 : result.text;
                               return (
                                 <div key={`${ref}-${idx}`} style={{ borderTop: "1px solid var(--wf-reader-surface)" }}>
@@ -1077,114 +922,156 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
                 )}
               </div>
             ) : (
-              <div className="px-4 sm:px-6 pt-2">
+              <div className="max-w-[660px] mx-auto px-5 sm:px-6 pt-5">
+                <h2 className="text-3xl font-bold" style={{ color: "var(--wf-reader-text-1)" }}>{displayBookName} {chapter}</h2>
+                {!loading && verses.length > 0 && (
+                  <p className="mt-1 mb-4 text-xs font-medium" style={{ color: "var(--wf-reader-text-3)" }}>
+                    {q ? `${displayItems.length} of ` : ""}{verses.length} verses · tap a verse to save or copy
+                  </p>
+                )}
                 {loading && (
                   <div className="py-4 space-y-4">
                     {[1,2,3,4,5].map(i => (
-                      <div key={i} className="flex gap-3 animate-pulse">
-                        <div className="rounded w-5 h-4 shrink-0 mt-1" style={{ background: "var(--wf-reader-border)" }} />
-                        <div className="flex-1 space-y-1.5">
-                          <div className="rounded h-3 w-full" style={{ background: "var(--wf-reader-surface-hi)" }} />
-                          <div className="rounded h-3 w-4/5" style={{ background: "var(--wf-reader-surface-f)" }} />
-                        </div>
+                      <div key={i} className="space-y-2 animate-pulse">
+                        <div className="rounded h-3.5 w-full" style={{ background: "var(--wf-reader-surface-hi)" }} />
+                        <div className="rounded h-3.5 w-4/5" style={{ background: "var(--wf-reader-surface-hi)" }} />
                       </div>
                     ))}
                   </div>
                 )}
                 {error && !loading && (
                   <div className="flex flex-col items-center py-10">
-                    <p className="text-[12px] font-semibold mb-2" style={{ color: "rgba(239,68,68,0.8)" }}>Failed to load</p>
-                    <p className="text-[11px] mb-3" style={{ color: "var(--wf-reader-text-4)" }}>{error}</p>
-                    <button onClick={fetchChapter}
-                      className="flex items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-semibold"
-                      style={{ background: "rgba(var(--wf-c1),0.15)", border: "1px solid rgba(var(--wf-c1),0.3)", color: "var(--wf-at2)" }}>
-                      <RefreshCw size={12} /> Try again
+                    <p className="text-sm font-semibold mb-1 text-red-500">Failed to load</p>
+                    <p className="text-xs mb-3 text-center" style={{ color: "var(--wf-reader-text-3)" }}>{error}</p>
+                    <button onClick={fetchChapter} className="flex items-center gap-1.5 px-4 min-h-[40px] rounded-xl text-sm font-semibold bg-indigo-600 text-white">
+                      <RefreshCw size={14} /> Try again
                     </button>
                   </div>
                 )}
                 {!loading && !error && q && displayItems.length === 0 && verses.length > 0 && (
-                  <div className="flex flex-col items-center py-10">
-                    <p className="text-2xl mb-2">🔍</p>
-                    <p className="text-[12px] font-semibold" style={{ color: "var(--wf-reader-text-3)" }}>No verses match</p>
-                  </div>
+                  <p className="py-10 text-center text-sm font-semibold" style={{ color: "var(--wf-reader-text-3)" }}>No verses match</p>
                 )}
-                {displayItems.map((item, idx) => {
-                const verseKey = `${item.ref}||${translation.slug}`;
+                {displayItems.map(item => {
+                  const verseKey = `${item.ref}||${translation.slug}`;
                   const isAdded = addedSet.has(verseKey) || myVerses.some(c => c.ref === item.ref && c.translation === translation.label);
+                  const isSel = selVerse === item.verse;
                   const highlighted = q
                     ? item.text.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'),
-                        '<mark style="background:rgba(var(--wf-c1),0.3);color:#e0e7ff;border-radius:3px;padding:0 2px">$1</mark>')
+                        '<mark style="background:rgba(var(--wf-c1),0.3);color:inherit;border-radius:3px;padding:0 2px">$1</mark>')
                     : null;
                   return (
-                    <div key={item.ref} className="my-1">
-                      {idx > 0 && <div style={{ borderTop: "1px solid var(--wf-reader-surface)", marginBottom: 4 }} />}
-                      <div className="group flex gap-3 py-3.5 px-2 rounded-2xl transition-all"
-                        style={{ background: isAdded ? "rgba(16,185,129,0.06)" : "transparent", border: isAdded ? "1px solid rgba(16,185,129,0.15)" : "1px solid transparent" }}
-                        onMouseEnter={e => !isAdded && (e.currentTarget.style.background = "var(--wf-reader-surface-f)")}
-                        onMouseLeave={e => !isAdded && (e.currentTarget.style.background = "transparent")}>
-                        <span className="text-[15px] font-black shrink-0 mt-0.5 w-6 text-right"
-                          style={{ color: isAdded ? "#10b981" : "rgba(var(--wf-c1),0.85)" }}>
-                          {item.verse}
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          {highlighted
-                            ? <p className="text-lg sm:text-xl leading-relaxed" style={{ color: "var(--wf-reader-text-1)" }} dangerouslySetInnerHTML={{ __html: highlighted }} />
-                            : <p className="text-lg sm:text-xl leading-relaxed" style={{ color: "var(--wf-reader-text-1)" }}>{item.text}</p>}
-                          {/* ref label + inline action buttons (mobile only) */}
-                          <div className="flex items-center justify-between mt-2">
-                            <p className="text-[11px] sm:text-[12px] font-semibold" style={{ color: "var(--wf-reader-text-3)" }}>{item.ref} · {translation.label}</p>
-                            <div className="flex items-center gap-2 sm:hidden">
-                              <button onClick={() => handleCollect(item.ref, item.text)}
-                                className="flex items-center justify-center rounded-full"
-                                title={isAdded ? "Saved!" : "Save verse"}
-                                style={{ width: 40, height: 40, background: isAdded ? "rgba(16,185,129,0.18)" : "rgba(var(--wf-c1),0.12)", border: isAdded ? "1px solid rgba(16,185,129,0.4)" : "1px solid rgba(var(--wf-c1),0.25)", color: isAdded ? "#10b981" : "rgba(var(--wf-c1),0.9)" }}>
-                                {isAdded ? <Check size={18} /> : <PlusCircle size={18} />}
-                              </button>
-                              <button onClick={() => handleCopy(item.ref, item.text, translation.label)}
-                                className="flex items-center justify-center rounded-full"
-                                title="Copy verse"
-                                style={{ width: 40, height: 40, background: copiedRef === item.ref ? "rgba(16,185,129,0.1)" : "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border)", color: copiedRef === item.ref ? "#10b981" : "var(--wf-reader-text-3)" }}>
-                                {copiedRef === item.ref ? <Check size={17} /> : <Copy size={17} />}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                        {/* Desktop: stacked column on the right */}
-                        <div className="hidden sm:flex flex-col gap-2 shrink-0 self-start pt-0.5">
+                    <div key={item.ref} data-verse
+                      className={`-mx-2 px-2 rounded-xl ${isSel ? "bg-indigo-500/15" : isAdded ? "bg-emerald-500/10" : "hover:bg-gray-500/10"}`}>
+                      <div role="button" tabIndex={0} aria-expanded={isSel}
+                        onClick={() => setSelVerse(isSel ? null : item.verse)}
+                        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelVerse(isSel ? null : item.verse); } }}
+                        className="py-2 cursor-pointer text-[19px] sm:text-[21px] leading-[1.8]"
+                        style={{ fontFamily: "Georgia, 'Times New Roman', serif", color: "var(--wf-reader-text-1)" }}>
+                        <sup className="mr-1.5 text-xs font-bold text-indigo-500" style={{ fontFamily: "Inter, sans-serif" }}>{item.verse}</sup>
+                        {isAdded && <Check size={14} className="inline mr-1.5 text-emerald-500" aria-label="Saved" />}
+                        {highlighted ? <span dangerouslySetInnerHTML={{ __html: highlighted }} /> : item.text}
+                      </div>
+                      {isSel && (
+                        <div className="flex items-center flex-wrap gap-2 pb-3">
+                          <span className="flex-1 min-w-0 text-xs font-semibold text-gray-500 dark:text-gray-400">{item.ref} · {translation.label}</span>
                           <button onClick={() => handleCollect(item.ref, item.text)}
-                            className="flex items-center justify-center rounded-full"
-                            title={isAdded ? "Saved!" : "Save verse"}
-                            style={{ width: 36, height: 36, background: isAdded ? "rgba(16,185,129,0.18)" : "rgba(var(--wf-c1),0.12)", border: isAdded ? "1px solid rgba(16,185,129,0.4)" : "1px solid rgba(var(--wf-c1),0.25)", color: isAdded ? "#10b981" : "rgba(var(--wf-c1),0.9)" }}>
-                            {isAdded ? <Check size={16} /> : <PlusCircle size={16} />}
+                            className={`flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold ${isAdded ? "bg-emerald-600 text-white" : "bg-indigo-600 text-white"}`}>
+                            {isAdded ? <Check size={15} /> : <PlusCircle size={15} />} {isAdded ? "Saved" : "Save"}
                           </button>
                           <button onClick={() => handleCopy(item.ref, item.text, translation.label)}
-                            className="flex items-center justify-center rounded-full"
-                            title="Copy verse"
-                            style={{ width: 36, height: 36, background: copiedRef === item.ref ? "rgba(16,185,129,0.1)" : "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border)", color: copiedRef === item.ref ? "#10b981" : "var(--wf-reader-text-3)" }}>
-                            {copiedRef === item.ref ? <Check size={15} /> : <Copy size={15} />}
+                            className="flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
+                            {copiedRef === item.ref ? <Check size={15} className="text-emerald-500" /> : <Copy size={15} />} {copiedRef === item.ref ? "Copied" : "Copy"}
                           </button>
                         </div>
-                      </div>
+                      )}
                     </div>
                   );
                 })}
-                {!loading && !error && verses.length > 0 && (
-                  <div className="flex items-center justify-between pt-6 pb-8">
-                    <button onClick={prevChapter} disabled={bookIdx === 0 && chapter === 1}
-                      className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-base font-semibold disabled:opacity-20"
-                      style={{ background: "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border-s)", color: "var(--wf-reader-text-2)" }}>
-                      <ChevronLeft size={16} /> Prev
-                    </button>
-                    <span className="text-xs" style={{ color: "var(--wf-reader-text-4)" }}>{displayBookName} {chapter}</span>
-                    <button onClick={nextChapter} disabled={bookIdx === BIBLE_BOOKS.length - 1 && chapter === book.chapters}
-                      className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-base font-semibold disabled:opacity-20"
-                      style={{ background: "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border-s)", color: "var(--wf-reader-text-2)" }}>
-                      Next <ChevronRight size={16} />
-                    </button>
-                  </div>
+                {!loading && !error && verseNum && verses.length > 0 && (
+                  <button onClick={() => setVerseNum("")} className="mt-4 text-sm font-semibold text-indigo-500">Show the whole chapter</button>
                 )}
               </div>
             )}
+          </div>
+
+          {/* Bottom bar: previous, where to read, search, next */}
+          <div className="shrink-0 flex items-center gap-2 px-3 sm:px-6 py-2.5" style={{ borderTop: "1px solid var(--wf-reader-surface-hi)", background: "var(--wf-reader-surface-f)" }}>
+            <button onClick={prevChapter} disabled={globalMode || (bookIdx === 0 && chapter === 1)} aria-label="Previous chapter" className={`${HEAD_BTN} ${HEAD_IDLE} disabled:opacity-30`}>
+              <ChevronLeft size={20} />
+            </button>
+            <div className="flex-1 min-w-0 flex justify-center">
+              <button onClick={() => setShowPicker(true)} aria-haspopup="dialog"
+                className="max-w-full flex items-center gap-2 px-4 min-h-[44px] rounded-full text-sm font-bold bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white">
+                <span className="truncate">{displayBookName} {chapter}{verseNum ? `:${verseNum}` : ""} · {translation.label}</span>
+                <ChevronDown size={16} className="shrink-0" />
+              </button>
+            </div>
+            <button onClick={() => { if (showSearch || searchQuery || globalMode) { setShowSearch(false); clearGlobalSearch(); } else setShowSearch(true); }}
+              aria-label="Search" aria-pressed={showSearch || !!searchQuery || globalMode}
+              className={`${HEAD_BTN} ${showSearch || searchQuery || globalMode ? "bg-indigo-600 text-white" : HEAD_IDLE}`}>
+              <Search size={18} />
+            </button>
+            <button onClick={nextChapter} disabled={globalMode || (bookIdx === BIBLE_BOOKS.length - 1 && chapter === book.chapters)} aria-label="Next chapter" className={`${HEAD_BTN} ${HEAD_IDLE} disabled:opacity-30`}>
+              <ChevronRight size={20} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── BOOK / CHAPTER PICKER ── */}
+      {showPicker && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60" onClick={() => setShowPicker(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Go to" onClick={e => e.stopPropagation()}
+            className="w-full sm:max-w-xl max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+            <div className="shrink-0 flex items-center justify-between pl-4 pr-2 py-2 border-b border-gray-200 dark:border-gray-700">
+              <p className="text-base font-bold text-gray-900 dark:text-white">Go to</p>
+              <button onClick={() => setShowPicker(false)} aria-label="Close" className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"><X size={18} /></button>
+            </div>
+            <div className="min-h-0 overflow-y-auto p-4 space-y-4">
+              <div>
+                <p className={PICK_LABEL}>Translation</p>
+                <div className="flex gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-900">
+                  {TRANSLATIONS.map(t => (
+                    <button key={t.slug} onClick={() => setTranslation(t)} title={t.full} aria-pressed={translation.slug === t.slug}
+                      className={`flex-1 min-h-[40px] rounded-lg text-xs font-bold ${translation.slug === t.slug ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>{t.label}</button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className={PICK_LABEL}>Book</p>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-[216px] overflow-y-auto">
+                  {BIBLE_BOOKS.map((b, i) => (
+                    <button key={b.name} aria-pressed={bookIdx === i}
+                      ref={bookIdx === i ? el => { const box = el?.parentElement; if (el && box) box.scrollTop = el.offsetTop - box.offsetTop - 44; } : undefined}
+                      onClick={() => { setBookIdx(i); setChapter(1); setVerseNum(""); setSearchQuery(""); }}
+                      className={`${PICK_BTN} px-1 text-xs leading-tight ${bookIdx === i ? PICK_ON : PICK_OFF}`}>
+                      {translation.slug === "MBBTAG" ? MBB_BOOK_NAMES[i] : b.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className={PICK_LABEL}>Chapter</p>
+                <div className="grid grid-cols-6 sm:grid-cols-10 gap-1.5">
+                  {chapterCount.map(c => (
+                    <button key={c} onClick={() => { setChapter(c); setVerseNum(""); setSearchQuery(""); }} aria-pressed={chapter === c}
+                      className={`${PICK_BTN} ${chapter === c ? PICK_ON : PICK_OFF}`}>{c}</button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className={PICK_LABEL}>Verse</p>
+                {loading ? <Loader2 size={18} className="animate-spin text-indigo-500" /> : (
+                  <div className="grid grid-cols-6 sm:grid-cols-10 gap-1.5">
+                    <button onClick={() => { setVerseNum(""); setShowPicker(false); }} aria-pressed={!verseNum} className={`${PICK_BTN} ${!verseNum ? PICK_ON : PICK_OFF}`}>All</button>
+                    {verses.map(v => (
+                      <button key={v.verse} onClick={() => { setVerseNum(String(v.verse)); setSearchQuery(""); setShowPicker(false); }} aria-pressed={verseNum === String(v.verse)}
+                        className={`${PICK_BTN} ${verseNum === String(v.verse) ? PICK_ON : PICK_OFF}`}>{v.verse}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}
