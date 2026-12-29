@@ -42,6 +42,9 @@ const scheduleName = (s: Schedule): string =>
 const DETAIL_BTN = "flex items-center justify-center min-w-[40px] h-10 rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700";
 const DETAIL_CARD = "rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/30";
 const FORM_ADD = "w-full min-h-[44px] mb-2 rounded-2xl border border-dashed border-gray-300 dark:border-gray-600 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400";
+// Bottom sheet on phones, centred popup on larger screens
+const POPUP_WRAP = "fixed inset-0 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4";
+const POPUP_BOX = "w-full sm:max-w-[460px] max-h-[92dvh] sm:max-h-[min(90dvh,720px)] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl";
 const DAY_BOX = "w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-left transition-colors";
 const LIST_CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60";
 const TOOL_BTN = "flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-sm font-bold whitespace-nowrap transition-colors";
@@ -2189,173 +2192,84 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
       const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
       const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
       return (
-        <div className="fixed inset-0 z-[700] flex items-center justify-center bg-black/60 backdrop-blur-md px-4 py-8" style={{ touchAction: "none", overscrollBehavior: "none" }} onClick={() => setShowPreviewBeforeSave(false)}>
-          <div
-            className="relative w-full max-w-[460px] flex flex-col bg-white dark:bg-gray-900 rounded-2xl overflow-hidden shadow-2xl ring-1 ring-black/20"
-            onClick={e => e.stopPropagation()}
-            style={{ maxHeight: "min(80dvh, 680px)" }}
-          >
+        <div className={POPUP_WRAP + " z-[700]"} style={{ touchAction: "none", overscrollBehavior: "none" }} onClick={() => setShowPreviewBeforeSave(false)}>
+          <div role="dialog" aria-label="Review before saving" className={POPUP_BOX} onClick={e => e.stopPropagation()}>
+            <div className="sm:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
             {/* ── Header ── */}
-            <div className="shrink-0 bg-gradient-to-135 bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 px-5 py-4">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                    <Eye size={15} className="text-white" />
-                  </div>
-                  <div>
-                    <p className="text-white font-extrabold text-sm tracking-tight leading-tight">Review Before Saving</p>
-                    <p className="text-indigo-200 text-[11px] mt-0.5">Check everything looks right</p>
-                  </div>
-                </div>
-                <button onClick={() => setShowPreviewBeforeSave(false)} className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all">
-                  <X size={14} />
+            <div className="shrink-0 flex items-center gap-3 px-4 pt-3 pb-3">
+              <span className="min-w-[56px] h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-3xl leading-none font-extrabold">{_date ? Number(_date.slice(8)) : ""}</span>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-bold leading-tight text-gray-900 dark:text-white">Review before saving</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400 break-words">{_evName}, {dateLabel}</p>
+              </div>
+              <button onClick={() => setShowPreviewBeforeSave(false)} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
+            </div>
+
+            <div role="tablist" className="shrink-0 mx-4 mb-3 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60">
+              {(["summary", "email"] as const).map(tab => (
+                <button key={tab} role="tab" aria-selected={previewTab === tab} onClick={() => setPreviewTab(tab)}
+                  className={`min-h-[40px] rounded-xl text-sm font-bold transition-colors ${previewTab === tab ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+                  {tab === "summary" ? "Summary" : "Email"}
                 </button>
-              </div>
-              {/* Tabs */}
-              <div className="flex gap-1 bg-white/10 rounded-xl p-1">
-                {(["summary", "email"] as const).map(tab => (
-                  <button
-                    key={tab}
-                    onClick={() => setPreviewTab(tab)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      previewTab === tab ? "bg-white text-violet-700 shadow-sm" : "text-white/70 hover:text-white"
-                    }`}
-                  >
-                    {tab === "summary" ? "📋 Event Summary" : "📧 Email Preview"}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
 
             {/* ── Scrollable Body ── */}
-            <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", overscrollBehavior: "contain" }}>
+            <div key={previewTab} className="flex-1 min-h-0 overflow-y-auto border-t border-gray-200 dark:border-gray-700" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", overscrollBehavior: "contain" }}>
 
               {/* ── SUMMARY TAB ── */}
-              {previewTab === "summary" && (
-                <div className="p-4 space-y-3">
-                  {/* Event name + date */}
-                  <div className="rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 dark:from-violet-900/20 dark:to-indigo-900/20 border border-violet-100 dark:border-violet-700/30 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="inline-block text-[10px] font-bold text-violet-600 dark:text-violet-400 uppercase tracking-widest mb-1">{serviceLabel}</span>
-                        <h3 className="font-extrabold text-lg text-gray-900 dark:text-white leading-tight">{_evName}</h3>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5"><span>📅</span>{dateLabel}</p>
-                      </div>
-                      <div className="text-3xl shrink-0">{eventEmoji(_evName)}</div>
-                    </div>
-                  </div>
-
-                  {/* Worship Leader */}
-                  {editSchedWorshipLeader && (() => {
-                    const wlPhoto = editSchedWorshipLeader.photo || allMembers.find(m => m.id === editSchedWorshipLeader.memberId)?.photo || "";
-                    return (
-                      <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                        <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2">🎤 Worship Leader</p>
-                        <div className="flex items-center gap-3">
-                          {wlPhoto
-                            ? <img src={wlPhoto} className="w-10 h-10 rounded-full object-cover ring-2 ring-violet-300 dark:ring-violet-600" alt="" />
-                            : <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white font-bold text-sm ring-2 ring-violet-300 dark:ring-violet-600">{editSchedWorshipLeader.name[0]}</div>
-                          }
-                          <div>
-                            <span className="font-bold text-sm text-gray-900 dark:text-white block">{editSchedWorshipLeader.name}</span>
-                            <span className="text-[11px] text-violet-500 dark:text-violet-400">Worship Leader</span>
+              {previewTab === "summary" && (() => {
+                const people = (list: { name: string; role?: string }[], showRole: boolean) =>
+                  list.map((m, i) => (
+                    <span key={i} className="block break-words">
+                      {m.name}{showRole && m.role ? <span className="ml-1.5 text-xs font-normal text-gray-500 dark:text-gray-400">{m.role}</span> : null}
+                    </span>
+                  ));
+                type Row = [string, React.ReactNode];
+                const roles = editSchedAssignments.filter(a => a.members.length > 0);
+                const groups: [string, Row[]][] = [
+                  ["Team", [
+                    ["Worship leader", editSchedWorshipLeader?.name],
+                    ["Backup singers", editSchedBackupSingers.length > 0 && people(editSchedBackupSingers, false)],
+                    ["Musicians", editSchedMusicians.length > 0 && people(editSchedMusicians, true)],
+                  ]],
+                  ["Other roles", roles.map((a): Row => [a.role, people(a.members, false)])],
+                  ["Songs", [
+                    ["Solemn", sSong && toSafeTitle(sSong.title)],
+                    ["Joyful", jSong && toSafeTitle(jSong.title)],
+                  ]],
+                ];
+                return (
+                  <div className="px-4 py-3 space-y-3">
+                    {groups.map(([title, rows]) => {
+                      const filled = rows.filter(r => !!r[1]);
+                      if (!filled.length) return null;
+                      return (
+                        <div key={title}>
+                          <p className="pb-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">{title}</p>
+                          <div className={`${DETAIL_CARD} divide-y divide-gray-200 dark:divide-gray-700`}>
+                            {filled.map(([label, value], i) => (
+                              <div key={i} className="flex gap-3 px-3.5 py-2.5">
+                                <span className="w-28 shrink-0 pt-0.5 text-xs font-bold text-gray-500 dark:text-gray-400 break-words">{label}</span>
+                                <span className="flex-1 min-w-0 text-sm font-bold text-gray-900 dark:text-white">{value}</span>
+                              </div>
+                            ))}
                           </div>
                         </div>
+                      );
+                    })}
+                    {editSchedNotes?.trim() && (
+                      <div>
+                        <p className="pb-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">Notes</p>
+                        <p className={`${DETAIL_CARD} px-3.5 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words text-gray-800 dark:text-gray-200`}>{editSchedNotes.trim()}</p>
                       </div>
-                    );
-                  })()}
-
-                  {/* Backup Singers */}
-                  {editSchedBackupSingers.length > 0 && (
-                    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                      <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2.5">🎙️ Backup Singers</p>
-                      <div className="space-y-2">
-                        {editSchedBackupSingers.map((m, i) => {
-                          const bsPhoto = m.photo || allMembers.find(mb => mb.id === m.memberId)?.photo || "";
-                          return (
-                            <div key={i} className="flex items-center gap-2.5">
-                              {bsPhoto
-                                ? <img src={bsPhoto} className="w-8 h-8 rounded-full object-cover shrink-0 ring-1 ring-pink-200 dark:ring-pink-700" alt="" />
-                                : <div className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-500 to-rose-500 text-white flex items-center justify-center text-xs font-bold shrink-0">{m.name[0]}</div>
-                              }
-                              <div className="min-w-0">
-                                <span className="text-sm font-semibold text-gray-900 dark:text-white block truncate">{m.name}</span>
-                                {m.role && <span className="text-[11px] text-pink-500 dark:text-pink-400">{m.role}</span>}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Musicians */}
-                  {editSchedMusicians.length > 0 && (
-                    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                      <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2.5">🎸 Musicians</p>
-                      <div className="space-y-2">
-                        {editSchedMusicians.map((m, i) => {
-                          const muPhoto = m.photo || allMembers.find(mb => mb.id === m.memberId)?.photo || "";
-                          return (
-                            <div key={i} className="flex items-center gap-2.5">
-                              {muPhoto
-                                ? <img src={muPhoto} className="w-8 h-8 rounded-full object-cover shrink-0 ring-1 ring-indigo-200 dark:ring-indigo-700" alt="" />
-                                : <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">{m.name[0]}</div>
-                              }
-                              <span className="text-sm font-semibold text-gray-900 dark:text-white min-w-0 flex-1 truncate">{m.name}</span>
-                              <span className="text-[11px] font-medium text-indigo-500 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/40 px-2 py-0.5 rounded-full shrink-0">{m.role}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Other Assignments */}
-                  {editSchedAssignments.filter(a => a.members.length > 0).length > 0 && (
-                    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">👥 Other Roles</p>
-                      <div className="space-y-2">
-                        {editSchedAssignments.filter(a => a.members.length > 0).map((asgn, i) => (
-                          <div key={i}>
-                            <p className="text-[10px] font-bold text-violet-500 dark:text-violet-400 uppercase tracking-wide">{asgn.role}</p>
-                            <p className="text-sm text-gray-800 dark:text-gray-200">{asgn.members.map(m => m.name).join(", ")}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Song Lineup */}
-                  {(jSong || sSong) && (
-                    <div className="rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-white/[0.08] p-3">
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">🎵 Song Lineup</p>
-                      <div className="space-y-1.5">
-                        {sSong && (
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 text-[10px] font-bold uppercase tracking-wide shrink-0">Solemn</span>
-                            <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">{toSafeTitle(sSong.title)}</span>
-                          </div>
-                        )}
-                        {jSong && (
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 text-[10px] font-bold uppercase tracking-wide shrink-0">Joyful</span>
-                            <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">{toSafeTitle(jSong.title)}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Notes */}
-                  {editSchedNotes?.trim() && (
-                    <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-700/30 p-3">
-                      <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-1.5">📝 Notes</p>
-                      <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">{editSchedNotes.trim()}</p>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                    {!editSchedNotes?.trim() && groups.every(g => g[1].every(r => !r[1])) && (
+                      <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Nothing added yet besides the event name and date.</p>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* ── EMAIL TAB ── */}
               {previewTab === "email" && (
@@ -2429,18 +2343,15 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
             </div>
 
             {/* ── Footer ── */}
-            <div className="shrink-0 border-t border-gray-100 dark:border-white/[0.08] bg-white dark:bg-gray-900 px-4 py-3 flex gap-3">
-              <button
-                onClick={() => setShowPreviewBeforeSave(false)}
-                className="flex-1 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all"
-              >
+            <div className="shrink-0 border-t border-gray-200 dark:border-gray-700 px-4 py-3 flex gap-2">
+              <button onClick={() => setShowPreviewBeforeSave(false)}
+                className="min-h-[46px] px-4 shrink-0 rounded-xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700">
                 Back to Edit
               </button>
               <button
                 onClick={() => { setShowPreviewBeforeSave(false); handleSaveSchedule(); }}
                 disabled={isSavingSchedule}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-sm font-bold hover:from-violet-500 hover:to-indigo-500 transition-all shadow-lg shadow-violet-500/20 flex items-center justify-center gap-2 disabled:opacity-60"
-              >
+                className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-60">
                 {isSavingSchedule
                   ? <><Loader2 size={15} className="animate-spin" /> Saving…</>
                   : editingExisting ? "Confirm Update" : "Confirm & Save"
@@ -2466,30 +2377,19 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
       const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
       const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
       return (
-        <div
-          className="fixed inset-0 z-[600] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-          onClick={() => setShowEmailPreview(false)}
-        >
-          <div
-            className="relative w-full max-w-[480px] max-h-[90dvh] flex flex-col rounded-2xl overflow-hidden shadow-2xl ring-1 ring-black/10"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* ─ Sticky top bar ─ */}
-            <div className="flex-shrink-0 flex items-center justify-between bg-white border-b border-slate-200 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Eye size={14} className="text-violet-600" />
-                <span className="text-xs font-semibold text-violet-600 tracking-wide">Email Preview</span>
-                <span className="text-xs text-slate-400">— what your team will receive</span>
+        <div className={POPUP_WRAP + " z-[600]"} onClick={() => setShowEmailPreview(false)}>
+          <div role="dialog" aria-label="Email preview" className={POPUP_BOX} onClick={e => e.stopPropagation()}>
+            <div className="sm:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
+            <div className="shrink-0 flex items-center gap-3 px-4 pt-3 pb-3 border-b border-gray-200 dark:border-gray-700">
+              <span className="min-w-[56px] h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-3xl leading-none font-extrabold">{Number(_ev.date.slice(8))}</span>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-bold leading-tight text-gray-900 dark:text-white">Email preview</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400">What your team will receive</p>
               </div>
-              <button
-                onClick={() => setShowEmailPreview(false)}
-                className="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 transition-all"
-              >
-                <X size={14} />
-              </button>
+              <button onClick={() => setShowEmailPreview(false)} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
             </div>
             {/* ─ Scrollable email body (light theme matching actual email) ─ */}
-            <div className="overflow-y-auto" style={{ background: "#f1f5f9", fontFamily: "'Segoe UI', Arial, sans-serif" }}>
+            <div className="flex-1 min-h-0 overflow-y-auto" style={{ background: "#f1f5f9", fontFamily: "'Segoe UI', Arial, sans-serif" }}>
               <div style={{ padding: "20px 14px" }}>
                 <div style={{ background: "#ffffff", borderRadius: 14, overflow: "hidden", border: "1px solid #e2e8f0", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
                   {/* Header gradient */}
