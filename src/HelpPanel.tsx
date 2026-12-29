@@ -899,21 +899,21 @@ export default function HelpPanel({
       {/* Trigger button with first-visit glow + notification dot */}
       <button
         onClick={handleOpen}
-        className="relative p-2 rounded-xl text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+        className={`relative w-[38px] h-[38px] shrink-0 flex items-center justify-center rounded-[13px] transition-colors ${open ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-300"}`}
         title="Help & Knowledge Base"
       >
         {/* Glow ring (first visit) */}
         {glowing && (
           <>
-            <span className="absolute inset-0 rounded-xl animate-ping bg-indigo-500/30 pointer-events-none" />
-            <span className="absolute inset-0 rounded-xl ring-2 ring-indigo-500/60 pointer-events-none" />
+            <span className="absolute inset-0 rounded-[13px] animate-ping bg-indigo-500/30 pointer-events-none" />
+            <span className="absolute inset-0 rounded-[13px] ring-2 ring-indigo-500/60 pointer-events-none" />
           </>
         )}
         {/* Red notification dot */}
         {!glowing && (isAdmin && hasNewProgress) && (
           <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-gray-900 pointer-events-none" />
         )}
-        <HelpCircle size={20} className={glowing ? "text-indigo-500" : ""} />
+        <HelpCircle size={20} className={glowing && !open ? "text-indigo-500" : ""} />
       </button>
 
       {/* Panel */}

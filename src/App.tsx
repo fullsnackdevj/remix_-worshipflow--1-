@@ -80,7 +80,7 @@ const LiveStageView       = lazy(() => import("./LiveStageView"));
 import AutoTextarea from "./AutoTextarea";
 import DatePicker from "./DatePicker";
 
-import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, ChevronDown, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare } from "lucide-react";
+import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare } from "lucide-react";
 import { Song, Tag, Member, ScheduleMember, Schedule } from "./types";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import LineupPlayer, { LineupTrack, CurrentUser } from "./LineupPlayer";
@@ -248,7 +248,7 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
 
   return (
     <div ref={ref} className="relative flex-shrink-0">
-      <button onClick={() => setOpen(o => !o)} className="flex items-center gap-2 p-1 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+      <button onClick={() => setOpen(o => !o)} aria-label="Profile menu" className="flex items-center p-0.5 shrink-0 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
         {user.photoURL
           ? (
             <div className={plannerAccess ? 'planner-ring-avatar shrink-0' : 'relative shrink-0'}>
@@ -286,7 +286,6 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
           )
           : <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white text-sm font-semibold">{user.displayName?.[0] ?? user.email?.[0]?.toUpperCase()}</div>
         }
-        <ChevronDown size={14} className="text-gray-400 hidden sm:block" />
       </button>
       {open && (
         <div className="fixed top-[64px] sm:absolute sm:top-full sm:mt-2 right-2 sm:right-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl z-50 overflow-y-auto dropdown-enter" style={{ width: "min(300px, calc(100vw - 1rem))", maxHeight: "calc(100dvh - 80px)" }}>
@@ -1453,13 +1452,14 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Header — wf-topbar handles light (white) + dark (navy) | hidden when Rehearsal mobile fullscreen is active */}
-        <header className={`wf-topbar py-4 px-4 sm:px-6 flex items-center gap-4 h-16 shrink-0 transition-all ${rehearsalFullscreen ? "hidden" : ""}`} style={{ ["--header-h" as any]: "64px" }}>
+        <header className={`wf-topbar px-3 sm:px-6 flex items-center gap-2 h-16 shrink-0 transition-all ${rehearsalFullscreen ? "hidden" : ""}`} style={{ ["--header-h" as any]: "64px" }}>
 
           {/* Dashboard: show hamburger (opens sidebar drawer on mobile) */}
           {currentView === "dashboard" && (
             <button
-              className="lg:hidden p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+              className="lg:hidden relative w-[38px] h-[38px] shrink-0 flex items-center justify-center rounded-[13px] transition-colors bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-300"
               onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open menu"
             >
               <Menu size={20} />
             </button>
@@ -1481,31 +1481,28 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               }}
               className={[
                 "lg:hidden",   // desktop: always hidden — sidebar handles navigation; mobile only
-                "flex items-center self-center gap-1 pl-1 pr-3 rounded-xl font-semibold",
-                "text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400",
-                "hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all active:scale-95",
+                "flex items-center justify-center gap-1 h-[38px] min-w-[38px] shrink-0 sm:pl-2 sm:pr-3 rounded-[13px] font-extrabold",
+                "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-300 transition-colors",
               ].join(" ")}
               title={currentView === "songs" && isSongDetailOpen ? "Back to Song List" : "Back to Dashboard"}
             >
-              <ChevronLeft size={22} strokeWidth={2.5} />
-              <span className="hidden sm:inline text-sm">Back</span>
+              <ChevronLeft size={20} strokeWidth={2.5} />
+              <span className="hidden sm:inline text-[13.5px]">Back</span>
             </button>
           )}
 
-          <div className="flex-1 flex items-center gap-2.5 min-w-0">
-            <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white whitespace-nowrap truncate">
+          <div className="flex-1 flex flex-col items-start justify-center sm:flex-row sm:items-center sm:justify-start sm:gap-2.5 min-w-0">
+            <h1 className="max-w-full text-base leading-tight sm:text-lg font-extrabold text-gray-900 dark:text-white truncate">
               {isGuest && !SHOW_LIVE_STAGE ? "WorshipFlow" : currentView === "dashboard" ? "Dashboard" : currentView === "schedule" ? "Scheduling" : currentView === "leave-calendar" ? "Leave Calendar" : currentView === "members" ? "Team Members" : currentView === "admin" ? "Team Access" : currentView === "playground" ? "Playground" : currentView === "planner" ? "Ministry Hub" : currentView === "team-notes" ? "Notes" : currentView === "rehearsal" ? "Rehearsal" : currentView === "freedom-wall" ? "Freedom Wall" : currentView === "design-requests" ? "Design Requests" : currentView === "events" ? "Events" : currentView === "bible" ? "Bible" : currentView === "playlist" ? "Playlist" : currentView === "live-stage" ? "Live Stage" : "Song Management"}
             </h1>
             {/* Mobile offline badge — shows in topbar on mobile since sidebar is hidden */}
             {!isOnline && (
-              <span className="lg:hidden flex items-center gap-1 px-2 py-0.5 rounded-full shrink-0"
-                style={{ background: 'rgba(180,83,9,0.15)', border: '1px solid rgba(250,204,21,0.35)' }}>
-                <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" style={{ boxShadow: '0 0 4px rgba(250,204,21,0.9)' }} />
-                <span className="text-[9px] font-bold text-yellow-400 uppercase tracking-widest">Offline</span>
+              <span className="lg:hidden shrink-0 text-[11px] leading-4 font-extrabold px-2 rounded-full border border-yellow-500/40 bg-yellow-500/10 text-yellow-600 dark:text-yellow-400">
+                Offline
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
 
 
             {/* Notification Bell */}
@@ -1518,7 +1515,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
             {!isGuest && (
               <button
                 onClick={() => setChatOpen(o => !o)}
-                className={`relative p-2 rounded-xl transition-colors ${chatOpen ? "text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20" : "text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20"}`}
+                className={`relative w-[38px] h-[38px] shrink-0 flex items-center justify-center rounded-[13px] transition-colors ${chatOpen ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-300"}`}
                 title="Team Chats"
               >
                 <MessageSquare size={20} />
@@ -1547,7 +1544,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               <button
                 id="notif-bell-btn"
                 onClick={() => { setNotifOpen(o => !o); if (!notifOpen && unreadCount > 0) { } }}
-                className="relative p-2 rounded-xl text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+                className={`relative w-[38px] h-[38px] shrink-0 flex items-center justify-center rounded-[13px] transition-colors ${notifOpen ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-300"}`}
                 title="Notifications"
               >
                 <Bell size={20} className={hasNewArrival ? "bell-ring" : ""} />
