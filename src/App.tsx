@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense, Component } from "react";
 
+import { createPortal } from "react-dom";
 import { useAuth } from "./AuthContext";
 import { pollWhileVisible } from "./pollWhileVisible";
 import { getAuth } from "firebase/auth";
@@ -2040,41 +2041,23 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
       </div>
 
       {/* ── Confirm Dialog ────────────────────────────────────────────────── */}
-      {confirmConfig && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={closeConfirm}
-          />
-          {/* Panel */}
-          <div className="relative w-full max-w-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-white/10 rounded-2xl shadow-2xl overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-200 dark:border-white/10">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">{confirmConfig.title}</h2>
-              <button
-                onClick={closeConfirm}
-                className="text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            {/* Body */}
-            <div className="px-6 py-5 space-y-2">
-              <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">{confirmConfig.message}</p>
-              {confirmConfig.detail && (
-                <p className="text-gray-500 dark:text-gray-400 text-sm font-semibold">{confirmConfig.detail}</p>
-              )}
-            </div>
-            {/* Footer */}
-            <div className="flex items-center justify-end gap-3 px-6 pb-6">
-              <button
-                onClick={closeConfirm}
-                className="px-5 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white transition-colors rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 font-medium"
-              >
+      {/* Bottom sheet on phones, centred on wider screens. Above every other popup. */}
+      {confirmConfig && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-4">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closeConfirm} />
+          <div role="alertdialog" aria-label={confirmConfig.title}
+            className="relative w-full sm:max-w-sm max-h-[94dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+            <h2 className="text-[19px] font-extrabold text-gray-900 dark:text-white mb-1.5 break-words">{confirmConfig.title}</h2>
+            <p className="text-[13.5px] leading-relaxed text-gray-500 dark:text-gray-400 break-words">{confirmConfig.message}</p>
+            {confirmConfig.detail && (
+              <p className="mt-2 text-[12.5px] font-bold leading-relaxed text-gray-500 dark:text-gray-400 break-words">{confirmConfig.detail}</p>
+            )}
+            <div className="flex gap-2 mt-4">
+              <button type="button" onClick={closeConfirm}
+                className="flex-1 min-h-[46px] rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
                 Cancel
               </button>
-              <button
+              <button type="button"
                 onClick={async () => {
                   try {
                     await confirmConfig.onConfirm();
@@ -2082,13 +2065,14 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                     closeConfirm();
                   }
                 }}
-                className={`px-5 py-2 text-sm text-white rounded-xl font-semibold transition-colors ${confirmConfig.confirmClass || "bg-red-500 hover:bg-red-600"}`}
+                className={`flex-1 min-h-[46px] px-3 rounded-2xl text-sm font-bold text-white transition-colors ${confirmConfig.confirmClass || "bg-red-500 hover:bg-red-600"}`}
               >
                 {confirmConfig.confirmText}
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── Global Floating Video Player ────────────────────────────────────
