@@ -348,10 +348,12 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
       <div
         ref={shellRef}
         className={`fixed z-[9999] border border-gray-200 dark:border-gray-700 shadow-[0_8px_40px_rgba(0,0,0,0.35)] rounded-2xl overflow-hidden flex flex-col ${
+          mode === "full" ? "h-[min(95vh,660px)] md:h-auto md:max-h-[95vh]" : ""
+        } ${
           mode === "mini" ? "bg-gradient-to-br from-indigo-100 to-white dark:from-indigo-950 dark:to-gray-800" : "bg-white dark:bg-gray-800"
         }`}
         style={mode === "full"
-          ? { top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "min(95vw,960px)", height: "min(95vh,660px)" }
+          ? { top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "min(95vw,960px)" }
           : mobileSnap
             ? {
                 bottom: 0, left: 0, right: 0, width: "100%",
@@ -395,20 +397,21 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
           </div>
         )}
 
-        {/* Full size puts the video and the list side by side on wide screens.
+        {/* Full size puts the video and the list side by side on wide screens,
+            only as tall as the video and its control bar.
             The video stays at this spot in the tree in every size, so it is never
             reloaded and audio keeps playing when it is hidden. */}
-        <div className={mode === "full" ? "flex-1 min-h-0 flex flex-col md:grid md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]" : "shrink-0"}>
+        <div className={mode === "full" ? "flex-1 min-h-0 flex flex-col md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]" : "shrink-0"}>
           <div className={mode === "full" ? "shrink-0 md:min-h-0 md:overflow-y-auto" : ""}>
             <div
               className="relative w-full bg-black overflow-hidden"
-              style={mode === "full" ? { paddingBottom: "min(56.25%, 36vh)" } : { height: 0 }}
+              style={mode === "full" ? { paddingBottom: "56.25%" } : { height: 0 }}
             >
               <div id={playerDivId} className="absolute inset-0 w-full h-full" />
             </div>
             {mode === "full" && (
-              <div className="px-4 py-3 space-y-3">
-                <div className="min-w-0">
+              <div className="px-4 py-3 space-y-3 md:space-y-0 md:flex md:items-center md:gap-3">
+                <div className="min-w-0 md:flex-1">
                   <p className="text-base font-bold text-gray-900 dark:text-white truncate leading-tight">{current.title}</p>
                   {current.artist && <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{current.artist}</p>}
                 </div>
@@ -418,7 +421,9 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
           </div>
 
           {mode === "full" && (
-            <div className="flex-1 min-h-0 flex flex-col overflow-hidden border-t md:border-t-0 md:border-l border-gray-200 dark:border-gray-700">
+            <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden border-t md:border-t-0 md:border-l border-gray-200 dark:border-gray-700">
+              {/* On wide screens the list takes the height of the video column and scrolls inside it */}
+              <div className="flex-1 min-h-0 flex flex-col md:absolute md:inset-0">
               <button
                 onClick={() => {
                   setShowFutureOnly(v => !v);
@@ -447,6 +452,7 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
                   ? allFutureDisplayTracks.map((t, i) => <React.Fragment key={t.id + i}><TrackRow t={t} i={i} isDisplayOnly={true} /></React.Fragment>)
                   : queue.map((t, i) => <React.Fragment key={t.id + i}><TrackRow t={t} i={i} /></React.Fragment>)
                 }
+              </div>
               </div>
             </div>
           )}
