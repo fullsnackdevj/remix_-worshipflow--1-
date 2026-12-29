@@ -62,12 +62,12 @@ function WishAvatar({ photo, name, isMe }: { photo: string; name: string; isMe?:
         src={photo}
         alt={name}
         onError={() => setFailed(true)}
-        className={`w-7 h-7 rounded-full object-cover shrink-0 mt-0.5 ring-2 ${ringCls}`}
+        className={`w-9 h-9 rounded-full object-cover shrink-0 ring-2 ${ringCls}`}
       />
     );
   }
   return (
-    <div className={`w-7 h-7 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-pink-600 text-[10px] font-bold shrink-0 mt-0.5 ring-2 ${ringCls}`}>
+    <div className={`w-9 h-9 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-pink-600 text-sm font-bold shrink-0 ring-2 ${ringCls}`}>
       {initial}
     </div>
   );
@@ -2463,45 +2463,32 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
         bdaySending === "sent" ||
         (!bdayLoadingWishes && !!user?.uid && bdayWishers.includes(user.uid));
       return (
-      <div className="fixed inset-0 z-[700] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4" onClick={() => setBdayModal(null)}>
-        <div className="w-full max-w-sm bg-white dark:bg-gray-800 border border-pink-200 dark:border-pink-800/60 rounded-2xl shadow-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
-
+      <div className={POPUP_WRAP + " z-[700]"} onClick={() => setBdayModal(null)}>
+        <div role="dialog" aria-label="Birthday greetings" className={POPUP_BOX} onClick={e => e.stopPropagation()}>
+          <div className="sm:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
           {/* Header */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-2xl">🎂</span>
-              <div>
-                <p className="text-sm font-bold text-gray-800 dark:text-white">Birthday Greetings</p>
-                <p className="text-xs text-pink-500 font-medium">{bdayModal.member.name}</p>
-              </div>
-            </div>
-            <button onClick={() => setBdayModal(null)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1 transition-colors">
-              <X size={16} />
-            </button>
-          </div>
-
-          {/* Celebrant avatar */}
-          <div className="flex justify-center">
+          <div className="shrink-0 flex items-center gap-3 px-4 pt-3 pb-3 border-b border-gray-200 dark:border-gray-700">
             {bdayModal.member.photo
-              ? <img src={bdayModal.member.photo} alt={bdayModal.member.name} className="w-16 h-16 rounded-full object-cover ring-4 ring-pink-300 dark:ring-pink-600" />
-              : <div className="w-16 h-16 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 flex items-center justify-center text-white text-2xl font-bold ring-4 ring-pink-300 dark:ring-pink-600">{bdayModal.member.name[0].toUpperCase()}</div>
+              ? <img src={bdayModal.member.photo} alt="" className="w-14 h-14 shrink-0 rounded-full object-cover ring-2 ring-pink-500" />
+              : <div className="w-14 h-14 shrink-0 rounded-full bg-pink-600 flex items-center justify-center text-white text-2xl font-bold">{bdayModal.member.name[0].toUpperCase()}</div>
             }
+            <div className="flex-1 min-w-0">
+              <h3 className="text-lg font-bold leading-tight break-words text-gray-900 dark:text-white">{bdayModal.member.name}</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                🎂 {bdayLoadingWishes || bdayWishes.length === 0 ? "Birthday greetings" : `${bdayWishes.length} birthday ${bdayWishes.length === 1 ? "greeting" : "greetings"}`}
+              </p>
+            </div>
+            <button onClick={() => setBdayModal(null)} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
           </div>
 
           {/* ── READ-ONLY: Birthday Wishes Wall ── */}
-          <div className="space-y-3">
-            {/* Wishes count header */}
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider text-center">
-              💖 Birthday Wishes {bdayLoadingWishes ? "" : bdayWishes.length > 0 ? `· ${bdayWishes.length} sent` : "· Be the first!"}
-            </p>
-
-            {/* Scrollable wishes list */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3">
             {bdayLoadingWishes ? (
-              <div className="flex justify-center py-6"><Loader2 size={20} className="animate-spin text-pink-400" /></div>
+              <div className="flex justify-center py-8"><Loader2 size={20} className="animate-spin text-pink-500" /></div>
             ) : bdayWishes.length === 0 ? (
-              <p className="text-xs text-gray-400 italic text-center py-6">No greetings yet.</p>
+              <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No greetings yet.</p>
             ) : (
-              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              <div className={`${DETAIL_CARD} divide-y divide-gray-200 dark:divide-gray-700`}>
                 {bdayWishes.map((w: any, i: number) => {
                   const isMe = w.userId === user?.uid;
                   // For the current user: fetch live photo from allMembers by email (most reliable)
@@ -2523,17 +2510,13 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                   const firstNameMatch = firstNameMatches.length === 1 ? firstNameMatches[0].photo : "";
                   const memberPhoto = myMemberPhoto || w.photo || fullNameMatch || firstNameMatch || "";
                   return (
-                    <div key={i} className={`flex items-start gap-2.5 rounded-xl p-2.5 border transition-all ${
-                      isMe
-                        ? "bg-pink-100/60 dark:bg-pink-900/20 border-pink-300 dark:border-pink-700/50"
-                        : "bg-pink-50 dark:bg-pink-900/10 border-pink-100 dark:border-pink-800/20"
-                    }`}>
+                    <div key={i} className={`flex items-start gap-3 px-3.5 py-3 ${isMe ? "bg-pink-100/70 dark:bg-pink-900/20" : ""}`}>
                       <WishAvatar photo={memberPhoto} name={w.name} isMe={isMe} />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[11px] font-semibold text-gray-700 dark:text-gray-300 leading-tight">
-                          {w.name}{isMe && <span className="ml-1 text-pink-400 text-[9px] font-bold">(you)</span>}
+                        <p className="text-sm font-bold break-words text-gray-900 dark:text-white">
+                          {w.name}{isMe && <span className="ml-1.5 text-xs font-bold text-pink-600 dark:text-pink-400">(you)</span>}
                         </p>
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed mt-0.5 break-words">{w.message || "Happy Birthday! 🎉"}</p>
+                        <p className="text-sm break-words text-gray-600 dark:text-gray-300">{w.message || "Happy Birthday! 🎉"}</p>
                       </div>
                       {isMe && (
                         <button
@@ -2555,9 +2538,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                             } catch { /* silent */ }
                           }}
                           title="Delete my greeting"
-                          className="shrink-0 p-1 rounded-lg text-gray-300 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors mt-0.5"
+                          aria-label="Delete my greeting"
+                          className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={15} />
                         </button>
                       )}
                     </div>
@@ -2566,7 +2550,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
               </div>
             )}
 
-            <button onClick={() => setBdayModal(null)} className="w-full py-2 text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors rounded-xl border border-gray-200 dark:border-gray-600">
+          </div>
+
+          <div className="shrink-0 border-t border-gray-200 dark:border-gray-700 px-4 py-3">
+            <button onClick={() => setBdayModal(null)} className="w-full min-h-[46px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
               Close
             </button>
           </div>
