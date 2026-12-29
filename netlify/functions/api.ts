@@ -2,6 +2,7 @@ import type { Handler, HandlerEvent, HandlerContext } from "@netlify/functions";
 import admin from "firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 import { releaseNotes } from "../../releaseNotes";
+import { currentBroadcast, scheduleError } from "../../src/broadcastSchedule";
 import { Resend } from "resend";
 
 // Firebase init
@@ -1187,17 +1188,7 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
             const docs = (snap?.docs || [])
                 .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
                 .sort((a: any, b: any) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-            const now = Date.now();
-            for (const data of docs) {
-                // Schedule window: not yet started, or already ended
-                if (data.scheduledStart && new Date(data.scheduledStart).getTime() > now) continue;
-                if (data.scheduledEnd && new Date(data.scheduledEnd).getTime() < now) continue;
-                const targets: string[] = data.targetEmails || [];
-                if (!targets.includes("__all__") && !targets.includes(email)) continue;
-                if (data.type === "whats_new" && (data.dismissedBy || []).includes(email)) continue;
-                return json(200, data);
-            }
-            return json(200, null);
+            return json(200, currentBroadcast(docs as any[], email));
         } catch (e) { console.error("broadcast fetch error:", e); return json(200, null); }
     }
 
@@ -1311,6 +1302,8 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
         if (!(await caller())?.isAdmin) return json(403, { error: "Admins only" });
         const { type, title, message, bulletPoints, targetEmails, scheduledStart, scheduledEnd } = body;
         if (!type || !title || !targetEmails) return json(400, { error: "Missing fields" });
+        const badTimes = scheduleError(scheduledStart, scheduledEnd);
+        if (badTimes) return json(400, { error: badTimes });
         try {
             const ref = await firestore?.collection("broadcasts").add({
                 type, title, message: message || "", bulletPoints: bulletPoints || [],
@@ -1334,6 +1327,8 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
         if (method === "PUT") {
             const { title, message, bulletPoints, targetEmails, type, scheduledStart, scheduledEnd } = body;
             if (!title?.trim()) return json(400, { error: "Title is required" });
+            const badTimes = scheduleError(scheduledStart, scheduledEnd);
+            if (badTimes) return json(400, { error: badTimes });
             try {
                 await firestore?.collection("broadcasts").doc(bId).update({
                     title: title.trim(), message: message || "", bulletPoints: bulletPoints || [],

@@ -1,5 +1,6 @@
 import * as dotenv from "dotenv";
 import { releaseNotes } from "./releaseNotes";
+import { currentBroadcast, scheduleError } from "./src/broadcastSchedule";
 dotenv.config();
 
 import express from "express";
@@ -1362,26 +1363,10 @@ app.get("/api/broadcasts", async (req, res) => {
     // No composite index needed — filter active only, sort in memory
     const snap = await firestore.collection("broadcasts")
       .where("active", "==", true).get();
-    const now = Date.now();
     const docs = snap.docs
       .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
       .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-    for (const data of docs) {
-      // ── Schedule window check ──────────────────────────────────────
-      if (data.scheduledStart && new Date(data.scheduledStart).getTime() > now) continue; // not yet started
-      if (data.scheduledEnd   && new Date(data.scheduledEnd).getTime()   < now) continue; // already expired
-      // ── Audience check ────────────────────────────────────────────
-      const targets: string[] = data.targetEmails || [];
-      const isAll = targets.includes("__all__");
-      const isTargeted = targets.includes(email);
-      if (!isAll && !isTargeted) continue;
-      if (data.type === "whats_new") {
-        const dismissed: string[] = data.dismissedBy || [];
-        if (dismissed.includes(email)) continue;
-      }
-      return res.json(data);
-    }
-    return res.json(null);
+    return res.json(currentBroadcast(docs, email));
   } catch (e) { console.error("broadcasts fetch error:", e); res.status(500).json(null); }
 });
 
@@ -1426,6 +1411,8 @@ app.post("/api/broadcasts", async (req, res) => {
   if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only" });
   const { type, title, message, bulletPoints, targetEmails, scheduledStart, scheduledEnd } = req.body;
   if (!type || !title || !targetEmails) return res.status(400).json({ error: "Missing fields" });
+  const badTimes = scheduleError(scheduledStart, scheduledEnd);
+  if (badTimes) return res.status(400).json({ error: badTimes });
   try {
     const ref = await firestore.collection("broadcasts").add({
       type, title, message: message || "", bulletPoints: bulletPoints || [],
@@ -1469,6 +1456,8 @@ app.put("/api/broadcasts/:id", async (req, res) => {
   if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only" });
   const { title, message, bulletPoints, targetEmails, type, scheduledStart, scheduledEnd } = req.body;
   if (!title?.trim()) return res.status(400).json({ error: "Title is required" });
+  const badTimes = scheduleError(scheduledStart, scheduledEnd);
+  if (badTimes) return res.status(400).json({ error: badTimes });
   try {
     const update: Record<string, any> = {
       title: title.trim(), message: message || "", bulletPoints: bulletPoints || [],

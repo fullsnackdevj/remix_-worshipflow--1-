@@ -8,7 +8,7 @@ import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import { UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Palette, Ticket, Cake } from "lucide-react";
 import AutoTextarea from "./AutoTextarea";
 import DateTimePicker from "./DateTimePicker";
-import { broadcastStatus, scheduleTime } from "./broadcastSchedule";
+import { broadcastStatus, scheduleTime, scheduleError, nextSlot } from "./broadcastSchedule";
 
 interface ApprovedUser {
     email: string;
@@ -454,6 +454,10 @@ export default function AdminPanel({
     };
 
     const toggleBroadcast = async (id: string, active: boolean) => {
+        const target = broadcasts.find(b => b.id === id);
+        if (active && target && broadcastStatus({ ...target, active: true }) === "ended") {
+            onToast?.("error", "Its end time has passed. Edit the times first."); return;
+        }
         try {
             const res = await authFetch(`/api/broadcasts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active }) });
             if (!res.ok) throw new Error();
@@ -486,9 +490,8 @@ export default function AdminPanel({
         if (!bTitle.trim()) return;
         const targetEmails = bTargetAll ? ["__all__"] : bSelected;
         if (!bTargetAll && targetEmails.length === 0) { onToast?.("error", "Pick at least one member."); return; }
-        const endsAt = bScheduleEnd ? new Date(bScheduleEnd).getTime() : null;
-        if (endsAt !== null && bScheduleStart && endsAt <= new Date(bScheduleStart).getTime()) { onToast?.("error", "End time must be after the start time."); return; }
-        if (endsAt !== null && endsAt <= Date.now()) { onToast?.("error", "That end time has already passed."); return; }
+        const problem = scheduleError(bScheduleStart, bScheduleEnd);
+        if (problem) { onToast?.("error", problem); return; }
         setBCreating(true);
         const bulletPoints = bBullets.filter(b => b.trim());
         const schedulePayload: Record<string, string> = {};
@@ -998,16 +1001,20 @@ export default function AdminPanel({
                                         label="Start Time"
                                         value={bScheduleStart}
                                         onChange={v => setBScheduleStart(v)}
+                                        min={nextSlot(Date.now())}
                                         placeholder="Pick start"
                                     />
                                     <DateTimePicker
                                         label="End Time"
                                         value={bScheduleEnd}
                                         onChange={v => setBScheduleEnd(v)}
-                                        min={bScheduleStart || undefined}
+                                        min={nextSlot(Math.max(Date.now(), bScheduleStart ? new Date(bScheduleStart).getTime() : 0) + 60_000)}
                                         placeholder="Pick end"
                                     />
                                 </div>
+                                {scheduleError(bScheduleStart, bScheduleEnd) && (
+                                    <p role="alert" className="text-xs font-semibold text-red-500">{scheduleError(bScheduleStart, bScheduleEnd)}</p>
+                                )}
                                 {(bScheduleStart || bScheduleEnd) && (
                                     <p className="text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
                                         <Clock size={10} /> Broadcast will only be visible within this time window.
@@ -1017,9 +1024,9 @@ export default function AdminPanel({
                             </div>
 
                             <div className="flex gap-2 pt-1">
-                                <button onClick={createBroadcast} disabled={bCreating || !bTitle.trim()} className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
+                                <button onClick={createBroadcast} disabled={bCreating || !bTitle.trim() || !!scheduleError(bScheduleStart, bScheduleEnd)} className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
                                     {bCreating ? <Loader2 size={14} className="animate-spin" /> : <Megaphone size={14} />}
-                                    {editingBroadcastId ? "Save Changes" : (bScheduleStart ? "Schedule Broadcast" : "Broadcast Now")}
+                                    {editingBroadcastId ? "Save Changes" : (bScheduleStart && new Date(bScheduleStart).getTime() > Date.now() ? "Schedule Broadcast" : "Broadcast Now")}
                                 </button>
                                 <button onClick={() => { setShowForm(false); resetBroadcastForm(); }}
                                     className="min-h-[46px] px-4 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">

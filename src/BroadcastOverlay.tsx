@@ -16,6 +16,7 @@ interface Broadcast {
     targetEmails: string[];
     dismissedBy: string[];
     createdAt?: string;
+    scheduledEnd?: string;
 }
 
 export default function BroadcastOverlay() {
@@ -56,6 +57,14 @@ export default function BroadcastOverlay() {
         // ── Poll every 5 minutes — broadcasts only change when admin manually toggles them ──
         return pollWhileVisible(poll, 5 * 60_000);
     }, [user?.email, isAdmin]);
+
+    // Take it down at its end time instead of waiting for the next check
+    useEffect(() => {
+        if (!broadcast?.scheduledEnd) return;
+        const left = new Date(broadcast.scheduledEnd).getTime() - Date.now();
+        const id = setTimeout(() => setBroadcast(null), Math.min(Math.max(left, 0), 2 ** 31 - 1));
+        return () => clearTimeout(id);
+    }, [broadcast]);
 
     // ── Still loading: render an opaque overlay so dashboard never flashes ──
     // Same look as the splash screen before it, so it reads as one loading screen.
