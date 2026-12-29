@@ -1350,394 +1350,94 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto overflow-x-hidden">
-          {!isSidebarCollapsed && (
-            <div className="flex items-center gap-2 px-3 mb-1.5 mt-1">
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Worship</p>
-              {/* Offline indicator — dot + OFFLINE text, hidden when online */}
-              {!isOnline && (
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className="w-2 h-2 rounded-full bg-yellow-400 shrink-0 animate-pulse"
-                    style={{ boxShadow: '0 0 6px rgba(250,204,21,0.9)' }}
-                  />
-                  <span className="text-[9px] font-bold text-yellow-400 uppercase tracking-widest">Offline</span>
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Dashboard — hidden for Guest role */}
-          {!isGuest && (
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("dashboard"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "dashboard"
-                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Dashboard"
-            >
-              <LayoutGrid size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Dashboard</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Dashboard</span>}
-          </div>
-          )}
-
-
-          {/* Bible through Freedom Wall — hidden for Guest role */}
-          {!isGuest && (<>
-          {/* Bible */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("bible"); setIsMobileMenuOpen(false); markBibleSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl font-medium text-sm transition-all ${
-                currentView === "bible"
-                  ? "bg-indigo-600/20 text-indigo-400"
-                  : unseenBible
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60 hover:text-gray-800 dark:hover:text-gray-200"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenBible && currentView !== "bible" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Bible"
-            >
-              <span className="relative shrink-0">
-                <BookMarked size={18} />
-                {unseenBible && currentView !== "bible" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
+        <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto overflow-x-hidden no-scrollbar">
+          {(() => {
+            // One sidebar row. NEW shows until the module is opened (a dot when collapsed).
+            const item = (view: typeof currentView, label: string, Icon: typeof Music, onPick?: () => void, isNew = false) => {
+              const active = currentView === view;
+              const showNew = isNew && !active;
+              return (
+                <div className="relative group/tip">
+                  <button
+                    onClick={() => { setCurrentView(view); setIsMobileMenuOpen(false); onPick?.(); }}
+                    className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 rounded-[13px] text-[13.5px] font-bold transition-colors ${active
+                      ? "bg-indigo-600 text-white"
+                      : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/70"
+                      } ${isSidebarCollapsed ? "justify-center" : ""}`}
+                    title={label}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <span className="relative shrink-0">
+                      <Icon size={19} />
+                      {showNew && isSidebarCollapsed && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-violet-400" />}
+                    </span>
+                    {!isSidebarCollapsed && <span className="truncate">{label}</span>}
+                    {showNew && !isSidebarCollapsed && (
+                      <span className="ml-auto text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-600 dark:text-violet-300">NEW</span>
+                    )}
+                  </button>
+                  {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">{label}</span>}
+                </div>
+              );
+            };
+            const heading = (text: string) => !isSidebarCollapsed && (
+              <p className="px-2.5 pt-2.5 pb-0.5 text-xs font-extrabold text-gray-500 dark:text-gray-400">{text}</p>
+            );
+            return (
+              <>
+                {/* Offline indicator, hidden when online */}
+                {!isOnline && !isSidebarCollapsed && (
+                  <p className="flex items-center gap-1.5 px-2.5">
+                    <span className="w-2 h-2 rounded-full bg-yellow-400 shrink-0 animate-pulse" />
+                    <span className="text-[11px] font-extrabold text-yellow-500">Offline</span>
+                  </p>
                 )}
-              </span>
-              {!isSidebarCollapsed && (
-                <span className="flex items-center gap-2">
-                  Bible
-                  {unseenBible && currentView !== "bible" && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-                  )}
-                </span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Bible</span>}
-          </div>
-          </>)}
 
-          {/* Song Management — visible to all roles including Guest (read-only for Guest) */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("songs"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "songs"
-                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Song Management"
-            >
-              <Music size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Song Management</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Song Management</span>}
-          </div>
+                {/* Guests only see Song Management (and Live Stage when it is on) */}
+                {!isGuest && item("dashboard", "Dashboard", LayoutGrid)}
 
-          {/* Playlist through Freedom Wall — hidden for Guest role */}
-          {!isGuest && (<>
-          {/* ── Playlist ── */}
-          {SHOW_PLAYLIST && (
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("playlist"); setIsMobileMenuOpen(false); markPlaylistSeen(); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl font-medium text-sm transition-all ${
-                currentView === "playlist"
-                  ? "bg-indigo-600/20 text-indigo-400 dark:bg-indigo-600/20 dark:text-indigo-300"
-                  : unseenPlaylist
-                    ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenPlaylist && currentView !== "playlist" ? {
-                boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Playlist"
-            >
-              <span className="relative shrink-0">
-                <ListMusic size={18} />
-                {unseenPlaylist && currentView !== "playlist" && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
+                {heading("Worship")}
+                {!isGuest && item("bible", "Bible", BookMarked, markBibleSeen, unseenBible)}
+                {item("songs", "Song Management", Music)}
+                {!isGuest && item("rehearsal", "Rehearsal", Mic2)}
+                {!isGuest && SHOW_PLAYLIST && item("playlist", "Playlist", ListMusic, markPlaylistSeen, unseenPlaylist)}
+                {SHOW_LIVE_STAGE && (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && item("live-stage", "Live Stage", Radio)}
+
+                {!isGuest && (
+                  <>
+                    {heading("Team")}
+                    {item("members", "Team Members", Users)}
+                    {item("schedule", "Scheduling", Calendar)}
+                    {item("leave-calendar", "Leave Calendar", CalendarOff)}
+                    {item("team-notes", "Notes", NotebookPen)}
+                    {canAccessDesignRequests && item("design-requests", "Design Requests", Palette, markDesignRequestsSeen, unseenDesignRequests)}
+                    {SHOW_EVENTS && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) && item("events", "Events", Ticket, markEventsSeen, unseenEvents)}
+                    {SHOW_MINISTRY_HUB && item("planner", "Ministry Hub", SquareKanban, markPlannerSeen, unseenPlanner)}
+                    {SHOW_FREEDOM_WALL && item("freedom-wall", "Freedom Wall", Feather, markFreedomWallSeen, unseenFreedomWall)}
+                  </>
                 )}
-              </span>
-              {!isSidebarCollapsed && (
-                <span className="flex items-center gap-2">
-                  Playlist
-                  {unseenPlaylist && currentView !== "playlist" && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-                  )}
-                </span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Playlist</span>}
-          </div>
-          )}
 
-          {/* Team Members */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("members"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "members"
-                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Team Members"
-            >
-              <Users size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Team Members</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Team Members</span>}
-          </div>
-
-          {/* Scheduling */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("schedule"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "schedule"
-                ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Scheduling"
-            >
-              <Calendar size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Scheduling</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Scheduling</span>}
-          </div>
-
-          {/* Leave Calendar */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("leave-calendar"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "leave-calendar"
-                ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Leave Calendar"
-            >
-              <CalendarOff size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Leave Calendar</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Leave Calendar</span>}
-          </div>
-
-          {/* ── Events — Admin + Event Lead ────────────────────────────────────── */}
-          {SHOW_EVENTS && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) && (
-          <div className="relative group/tip">
-            <button
-              onClick={() => { markEventsSeen(); setCurrentView("events"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                currentView === "events"
-                  ? "bg-amber-500/15 text-amber-400"
-                  : unseenEvents
-                    ? "text-amber-400 dark:text-amber-300 hover:bg-amber-900/20"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white"
-              } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              style={unseenEvents && currentView !== "events" ? {
-                boxShadow: "0 0 0 1px rgba(251,191,36,0.4), 0 0 14px rgba(251,191,36,0.25)",
-                animation: "newModulePulse 2s ease-in-out infinite",
-              } : {}}
-              title="Events"
-            >
-              <span className="relative shrink-0">
-                <Ticket size={18} />
-                {unseenEvents && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 border border-[#1a1f2e]" />
+                {/* Admin Panel — admin only, always hidden for QA Specialist */}
+                {isRoleAdmin && !isQA && (
+                  <>
+                    {heading("Admin")}
+                    {item("admin", "Team Access", Shield)}
+                  </>
                 )}
-              </span>
-              {!isSidebarCollapsed && <span>Events</span>}
-              {!isSidebarCollapsed && unseenEvents && currentView !== "events" && (
-                <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse">NEW</span>
-              )}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Events</span>}
-          </div>
-          )}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("team-notes"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "team-notes"
-                ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Notes"
-            >
-              <NotebookPen size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Notes</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Notes</span>}
-          </div>
-
-          {/* Rehearsal */}
-          <div className="relative group/tip">
-            <button
-              onClick={() => { setCurrentView("rehearsal"); setIsMobileMenuOpen(false); }}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "rehearsal"
-                ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              title="Rehearsal"
-            >
-              <Mic2 size={18} className="shrink-0" />
-              {!isSidebarCollapsed && <span>Rehearsal</span>}
-            </button>
-            {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Rehearsal</span>}
-          </div>
-
-          {/* Planner — open to all users */}
-          {SHOW_MINISTRY_HUB && (
-            <div className="relative group/tip">
-              <button
-                onClick={() => { setCurrentView("planner"); setIsMobileMenuOpen(false); markPlannerSeen(); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                  currentView === "planner"
-                    ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                    : unseenPlanner
-                      ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                      : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-                style={unseenPlanner && currentView !== "planner" ? {
-                  boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                  animation: "newModulePulse 2s ease-in-out infinite",
-                } : {}}
-                title="Ministry Hub"
-              >
-                <span className="relative shrink-0">
-                  <SquareKanban size={18} />
-                  {unseenPlanner && currentView !== "planner" && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
-                  )}
-                </span>
-                {!isSidebarCollapsed && <span>Ministry Hub</span>}
-                {!isSidebarCollapsed && unseenPlanner && currentView !== "planner" && (
-                  <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-                )}
-              </button>
-              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Ministry Hub</span>}
-            </div>
-          )}
-
-          {/* Freedom Wall — anonymous thoughts board */}
-          {SHOW_FREEDOM_WALL && (
-            <div className="relative group/tip">
-              <button
-                onClick={() => { setCurrentView("freedom-wall"); setIsMobileMenuOpen(false); markFreedomWallSeen(); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                  currentView === "freedom-wall"
-                    ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300"
-                    : unseenFreedomWall
-                      ? "text-indigo-400 dark:text-indigo-300 hover:bg-indigo-900/20"
-                      : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-                style={unseenFreedomWall && currentView !== "freedom-wall" ? {
-                  boxShadow: "0 0 0 1px rgba(99,102,241,0.4), 0 0 12px rgba(99,102,241,0.25)",
-                  animation: "newModulePulse 2s ease-in-out infinite",
-                } : {}}
-                title="Freedom Wall"
-              >
-                <span className="relative shrink-0">
-                  <Feather size={18} />
-                  {unseenFreedomWall && currentView !== "freedom-wall" && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-400 border border-[#1a1f2e]" />
-                  )}
-                </span>
-                {!isSidebarCollapsed && <span>Freedom Wall</span>}
-                {!isSidebarCollapsed && unseenFreedomWall && currentView !== "freedom-wall" && (
-                  <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">NEW</span>
-                )}
-              </button>
-              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Freedom Wall</span>}
-            </div>
-          )}
-          </>)}
-
-          {/* Live Stage — Admin OR members with liveStageAccess OR Guest role */}
-          {SHOW_LIVE_STAGE && (isRoleAdmin || myMemberProfile?.liveStageAccess || isGuest) && (
-            <div className="relative group/tip">
-              <button
-                onClick={() => { setCurrentView("live-stage"); setIsMobileMenuOpen(false); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                  currentView === "live-stage"
-                    ? "bg-indigo-600/20 text-indigo-400"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-                title="Live Stage"
-              >
-                <Radio size={18} className="shrink-0" />
-                {!isSidebarCollapsed && <span>Live Stage</span>}
-              </button>
-              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Live Stage</span>}
-            </div>
-          )}
-
-          {/* Design Requests — Admin + Audio/Tech + Designer, hidden for Guest */}
-          {canAccessDesignRequests && !isGuest && (
-            <div className="relative group/tip">
-              <button
-                onClick={() => { setCurrentView("design-requests"); setIsMobileMenuOpen(false); markDesignRequestsSeen(); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-all font-medium text-sm ${
-                  currentView === "design-requests"
-                    ? "bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300"
-                    : unseenDesignRequests
-                      ? "text-violet-400 dark:text-violet-300 hover:bg-violet-900/20"
-                      : "text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-                style={unseenDesignRequests && currentView !== "design-requests" ? {
-                  boxShadow: "0 0 0 1px rgba(var(--wf-c3),0.4), 0 0 12px rgba(var(--wf-c3),0.25)",
-                  animation: "newModulePulse 2s ease-in-out infinite",
-                } : {}}
-                title="Design Requests"
-              >
-                <span className="relative shrink-0">
-                  <Palette size={18} />
-                  {unseenDesignRequests && currentView !== "design-requests" && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-violet-400 border border-[#1a1f2e]" />
-                  )}
-                </span>
-                {!isSidebarCollapsed && <span>Design Requests</span>}
-                {!isSidebarCollapsed && unseenDesignRequests && currentView !== "design-requests" && (
-                  <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-400 border border-violet-500/30">NEW</span>
-                )}
-              </button>
-              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Design Requests</span>}
-            </div>
-          )}
-
-
-
-          {/* Admin Panel — admin only, always hidden for QA Specialist */}
-          {isRoleAdmin && !isQA && (
-            <div className="relative group/tip">
-              <button
-                onClick={() => { setCurrentView("admin"); setIsMobileMenuOpen(false); }}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl transition-colors font-medium text-sm ${currentView === "admin"
-                  ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-                  } ${isSidebarCollapsed ? "justify-center" : ""}`}
-                title="Team Access"
-              >
-                <Shield size={18} className="shrink-0" />
-                {!isSidebarCollapsed && <span>Team Access</span>}
-              </button>
-              {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Team Access</span>}
-            </div>
-          )}
+              </>
+            );
+          })()}
         </nav>
 
         <div className="p-3 border-t border-gray-200 dark:border-gray-700/60 flex items-center justify-center gap-2">
           {isAdmin && (
             <button
               onClick={() => setIsDarkMode(!isDarkMode)}
-              className="flex items-center justify-center p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-gray-300 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              className="min-h-[38px] flex items-center justify-center gap-2 px-3.5 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
               title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
             >
-              {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
+              {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+              {!isSidebarCollapsed && (isDarkMode ? "Light mode" : "Dark mode")}
             </button>
           )}
         </div>
