@@ -282,6 +282,9 @@ export default function WorshipLeadersScheduleModal({
   const [ocrProgress, setOcrProgress] = useState<{ current: number; total: number } | null>(null);
   const [ocrPreviewItems, setOcrPreviewItems] = useState<Partial<WorshipLeaderScheduleItem>[] | null>(null);
   const [isSavingOcr, setIsSavingOcr] = useState(false);
+  // Entries removed on the review popup, so they can be put back
+  const [removedOcr, setRemovedOcr] = useState<{ item: Partial<WorshipLeaderScheduleItem>; index: number }[]>([]);
+  useEffect(() => { if (!ocrPreviewItems) setRemovedOcr([]); }, [ocrPreviewItems]);
 
   // File Inputs
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1228,7 +1231,6 @@ export default function WorshipLeadersScheduleModal({
           {Object.entries(groupedByMonth).map(([monthName, monthList]) => {
             const days: { key: string; date: string; service: string; items: WorshipLeaderScheduleItem[] }[] = [];
             monthList.forEach((item) => {
-              const isMidweek = item.preacherServiceType === "midweek" || item.category === "prayer_leader";
               const service = isMidweek ? "Mid-week Service" : item.category === "youth_facilitator" ? "Youth Fellowship" : "Sunday Service";
               const key = `${item.date}|${service}`;
               const day = days.find(d => d.key === key);
@@ -1589,77 +1591,97 @@ export default function WorshipLeadersScheduleModal({
       })()}
 
       {/* ── AI OCR Preview & Confirmation Modal ─────────────────────────────── */}
-      {ocrPreviewItems && (
-        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-xs">
-          <div className="w-full sm:max-w-lg max-h-[90vh] sm:max-h-[85vh] bg-white dark:bg-gray-900 rounded-t-2xl sm:rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-gray-100 dark:border-white/10 bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-950/40 dark:to-violet-950/30 shrink-0">
-              <div className="flex items-center gap-2 text-indigo-900 dark:text-indigo-200">
-                <Sparkles size={18} className="text-indigo-600 dark:text-indigo-400" />
-                <div>
-                  <h4 className="text-sm font-bold">Review Extracted Ministry Schedule</h4>
-                  <p className="text-[10px] text-indigo-600/70 dark:text-indigo-400/60 font-medium">
-                    {ocrPreviewItems.length} entr{ocrPreviewItems.length === 1 ? "y" : "ies"} detected
-                  </p>
-                </div>
+      {ocrPreviewItems && (() => {
+        const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+        // Same checks the save uses, so what is marked here is what happens
+        const skipReason = (it: Partial<WorshipLeaderScheduleItem>) =>
+          !it.date ? "No date, skipped" : it.date < todayStr ? "Past date, skipped" : !it.worshipLeader ? "No name, skipped" : "";
+        const replaces = (it: Partial<WorshipLeaderScheduleItem>) => items.some(x =>
+          x.date === it.date &&
+          (x.category || "worship_leader") === (it.category || "worship_leader") &&
+          (x.preacherServiceType || "sunday") === (it.preacherServiceType || "sunday"));
+        const saveCount = ocrPreviewItems.filter(it => !skipReason(it)).length;
+        const found = ocrPreviewItems.length + removedOcr.length;
+        const remove = (index: number) => {
+          setRemovedOcr(prev => [...prev, { item: ocrPreviewItems[index], index }]);
+          setOcrPreviewItems(ocrPreviewItems.filter((_, i) => i !== index));
+        };
+        const undo = () => {
+          const last = removedOcr[removedOcr.length - 1];
+          const next = [...ocrPreviewItems];
+          next.splice(last.index, 0, last.item);
+          setOcrPreviewItems(next);
+          setRemovedOcr(removedOcr.slice(0, -1));
+        };
+        const tag = "inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200";
+
+        return (
+          <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+            <div role="dialog" aria-label="Check the entries"
+              className="w-full sm:max-w-md max-h-[94dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+              <div className="shrink-0 flex items-center gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h4 className="flex-1 min-w-0 text-xl font-extrabold text-gray-900 dark:text-white">Check the entries</h4>
+                <button type="button" onClick={() => setOcrPreviewItems(null)} disabled={isSavingOcr} aria-label="Close"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+                  <X size={16} />
+                </button>
               </div>
-              <button
-                onClick={() => setOcrPreviewItems(null)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white"
-              >
-                <X size={16} />
-              </button>
-            </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
-              {ocrPreviewItems.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between gap-2 p-3 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.03]"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-xs font-bold text-gray-900 dark:text-white">
-                      <span>{item.date || "No date"}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 text-[10px]">
-                        {getRoleLabel(item)}
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-2.5">
+                <p className="text-[13px] text-gray-500 dark:text-gray-400">
+                  {found} upcoming entr{found === 1 ? "y" : "ies"} found in your photo (past dates are left out). Nothing is saved yet.
+                </p>
+                {ocrPreviewItems.map((item, idx) => {
+                  const date = item.date ? new Date(item.date + "T00:00:00") : null;
+                  const skipped = skipReason(item);
+                  const role = getRoleLabel(item);
+                  return (
+                    <div key={idx} data-entry className="flex items-center gap-3 rounded-2xl p-3 border border-gray-200 dark:border-gray-700">
+                      <span className={`w-12 shrink-0 min-h-[50px] rounded-xl flex flex-col items-center justify-center leading-tight bg-gray-100 dark:bg-gray-700/60 ${skipped ? "opacity-50" : ""}`}>
+                        {date && !isNaN(date.getTime()) ? (
+                          <>
+                            <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">{date.toLocaleDateString("en-US", { month: "short" })}</span>
+                            <span className="text-xl font-extrabold text-gray-900 dark:text-white">{date.getDate()}</span>
+                          </>
+                        ) : <span className="text-lg font-extrabold text-gray-400">?</span>}
                       </span>
+                      <div className="flex-1 min-w-0 break-words">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{role}</p>
+                        <p className={`text-sm font-bold text-gray-900 dark:text-white ${skipped ? "opacity-60" : ""}`}>{item.worshipLeader || "(Empty)"}</p>
+                        {(item.backupSingers || []).length > 0 && (
+                          <p className="text-xs text-gray-500 dark:text-gray-400">Backups: {item.backupSingers!.join(", ")}</p>
+                        )}
+                        {skipped ? <span className={tag}>{skipped}</span> : replaces(item) ? <span className={tag}>Replaces existing</span> : null}
+                      </div>
+                      <button type="button" onClick={() => remove(idx)} disabled={isSavingOcr} aria-label={`Remove ${role}, ${item.worshipLeader || "empty"}`} title="Remove entry"
+                        className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-red-600 dark:text-red-400">
+                        <Trash2 size={15} />
+                      </button>
                     </div>
-                    <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 truncate">
-                      {item.worshipLeader || "(Empty)"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOcrPreviewItems((prev) => (prev ? prev.filter((_, i) => i !== idx) : null))
-                    }
-                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-500"
-                    title="Remove entry"
-                  >
-                    <Trash2 size={14} />
+                  );
+                })}
+                {removedOcr.length > 0 && (
+                  <button type="button" onClick={undo} disabled={isSavingOcr} className="w-full min-h-[38px] text-[13px] font-bold text-indigo-600 dark:text-indigo-300">
+                    Undo remove
                   </button>
-                </div>
-              ))}
-            </div>
+                )}
+              </div>
 
-            <div className="flex items-center justify-start gap-3 px-4 sm:px-5 py-3 border-t border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5 shrink-0">
-              <button
-                onClick={() => setOcrPreviewItems(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveOcrPreview}
-                disabled={isSavingOcr}
-                className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold disabled:opacity-50"
-              >
-                {isSavingOcr ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                <span>Import & Save All</span>
-              </button>
+              <div className="shrink-0 flex gap-2 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-200 dark:border-gray-700">
+                <button type="button" onClick={() => setOcrPreviewItems(null)} disabled={isSavingOcr}
+                  className="min-h-[46px] px-5 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                  Cancel
+                </button>
+                <button type="button" onClick={handleSaveOcrPreview} disabled={isSavingOcr || saveCount === 0}
+                  className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+                  {isSavingOcr && <Loader2 size={15} className="animate-spin" />}
+                  Save {saveCount} {saveCount === 1 ? "entry" : "entries"}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
