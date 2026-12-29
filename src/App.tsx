@@ -1988,7 +1988,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
         {/* Content Area — overflow-x MUST be hidden to prevent Freedom Wall's
              4000px canvas from bleeding into the rest of the app layout */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden wf-page-bg">
+        <main className={`flex-1 overflow-y-auto overflow-x-hidden wf-page-bg ${currentView === "team-notes" ? "no-scrollbar" : ""}`}>
           <div className="flex flex-col h-full">
             {isGuest && !SHOW_LIVE_STAGE ? (
               <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center">
@@ -2030,7 +2030,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                   ? "hidden"
                   : currentView === "freedom-wall" || currentView === "design-requests" || currentView === "bible" || currentView === "playlist"
                     ? "overflow-y-hidden p-0 flex flex-col"
-                    : "overflow-y-auto p-4 sm:p-6"
+                    : `overflow-y-auto p-4 sm:p-6 ${currentView === "team-notes" ? "no-scrollbar" : ""}`
               }`}>
               <ModuleErrorBoundary>
               <Suspense fallback={

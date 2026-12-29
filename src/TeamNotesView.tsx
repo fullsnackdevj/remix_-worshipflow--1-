@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
-  Plus, X, Pin, PinOff, Trash2, Pencil, Check, ChevronDown,
+  Plus, X, Pin, PinOff, Trash2, Pencil, Check, 
   FileText, Users, Megaphone, NotebookPen, Loader2, Search, Lock, Heart, Copy,
 } from "lucide-react";
 import AutoTextarea from "./AutoTextarea";
@@ -209,10 +209,8 @@ function TeamNoteViewModal({
   return createPortal(modal, document.body);
 }
 
-// ── NoteCard ──────────────────────────────────────────────────────────────────
-function NoteCard({
-  note, userId, userRole, onEdit, onDelete, onPin, onView, onLike,
-}: {
+// ── Note actions: shared by the pinned cards and the list rows ────────────────
+type NoteItemProps = {
   key?: React.Key;
   note: TeamNoteEntry;
   userId: string;
@@ -222,166 +220,103 @@ function NoteCard({
   onPin: (id: string, pinned: boolean) => Promise<void> | void;
   onView: (n: TeamNoteEntry) => void;
   onLike: (id: string, liked: boolean) => void;
-}) {
-  const isAuthor = note.authorId === userId;
-  const isAdmin  = userRole === "admin" || userRole === "leader";
-  const cfg      = catConfig(note.category);
-  const [expanded, setExpanded] = useState(false);
-  const bodyRef = React.useRef<HTMLParagraphElement>(null);
-  const [isOverflowing, setIsOverflowing] = useState(false);
+};
+
+const ACT = "min-w-[36px] h-9 px-2 flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold bg-gray-100 dark:bg-gray-700/60";
+
+function NoteActions({ note, userId, userRole, onEdit, onDelete, onPin, onLike }: NoteItemProps) {
+  const canManage = note.authorId === userId || userRole === "admin" || userRole === "leader";
+  const likes = note.likes ?? [];
+  const liked = likes.includes(userId);
   const [copied, setCopied] = useState(false);
-
-  // Check if text overflows the collapsed max-height — run inside rAF so the
-  // browser has fully painted the capped height before we measure
-  useEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return;
-    requestAnimationFrame(() => {
-      setIsOverflowing(el.scrollHeight > el.clientHeight + 2);
-    });
-  }, [note.body]);
-
   return (
-    <div
-      className={`group relative rounded-2xl border transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer ${
-        note.pinned
-          ? "border-indigo-300 dark:border-indigo-600/70 bg-indigo-50/60 dark:bg-indigo-900/15 shadow-sm"
-          : "border-gray-200 dark:border-gray-700/50 bg-white dark:bg-gray-800/60 hover:border-indigo-200 dark:hover:border-indigo-800/50"
-      }`}
-      onDoubleClick={() => (isAuthor || isAdmin) ? onEdit(note) : onView(note)}
-      title={(isAuthor || isAdmin) ? "Double-click to edit" : "Double-click to view"}
-    >
-      <div className="p-4">
-        {/* Header: [avatar][name+date flex-1][category badge][pinned badge?] */}
-        <div className="flex items-center gap-2 mb-3">
-          {note.authorPhoto ? (
-            <img src={note.authorPhoto} className="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-indigo-400/20 ring-offset-1 ring-offset-white dark:ring-offset-gray-800" alt="" />
-          ) : (
-            <div className="w-9 h-9 rounded-full shrink-0 bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold shadow-sm">
-              {note.authorName?.[0]?.toUpperCase()}
-            </div>
-          )}
-          {/* Name + date */}
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{note.authorName}</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">
-              {relTime(note.createdAt)}{note.updatedAt && (new Date(note.updatedAt).getTime() - new Date(note.createdAt).getTime() > 2000) ? " · edited" : ""}
-            </p>
-          </div>
-          {/* Badges — right side: category (icon+text always), Pinned (icon-only mobile / icon+text sm+) */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className={`flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${cfg.cls}`}>
-              {cfg.icon} {cfg.label}
-            </span>
-            {note.pinned && (
-              <span className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-100 dark:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-700 px-2 py-0.5 rounded-full">
-                <Pin size={9} />
-                <span className="hidden sm:inline">Pinned</span>
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Title — clickable to open full view */}
-        <h3
-          className="text-sm font-bold text-gray-900 dark:text-white mb-2 leading-snug cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-          onClick={() => onView(note)}
-          title="Click to view full note"
-        >
-          {note.title}
-        </h3>
-
-        {/* Body — click to view if collapsed */}
-        <p
-          ref={bodyRef}
-          className={`text-sm text-gray-600 dark:text-gray-300 whitespace-pre-wrap break-words leading-relaxed transition-all cursor-pointer ${
-            expanded ? "overflow-y-auto max-h-96" : "overflow-hidden max-h-24"
-          }`}
-          style={{ scrollbarWidth: "thin" }}
-          onClick={() => !expanded && onView(note)}
-          title={!expanded ? "Click to view full note" : undefined}
-        >
-          {renderTextWithLinks(note.body)}
-        </p>
-        {/* Show more / less toggle */}
-        {(isOverflowing || expanded) && (
-          <button
-            onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}
-            className="mt-1.5 text-xs font-semibold text-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"
-          >
-            {expanded ? "Show less ↑" : "Show more ↓"}
+    <div className="flex items-center gap-1">
+      <button type="button" onClick={() => onLike(note.id, !liked)} title={liked ? "Unlike" : "Like this note"} aria-label={liked ? "Unlike" : "Like this note"} aria-pressed={liked}
+        className={`${ACT} ${liked ? "text-rose-500" : "text-gray-600 dark:text-gray-300"}`}>
+        <Heart size={16} className={liked ? "fill-rose-500" : ""} />
+        {likes.length > 0 && likes.length}
+      </button>
+      <span className="flex-1" />
+      <button type="button" title={copied ? "Copied!" : "Copy note"} aria-label={copied ? "Copied!" : "Copy note"}
+        onClick={() => {
+          navigator.clipboard.writeText(`${note.title}\n\n${note.body}`);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }}
+        className={`${ACT} ${copied ? "text-green-500" : "text-gray-600 dark:text-gray-300"}`}>
+        {copied ? <Check size={16} /> : <Copy size={16} />}
+      </button>
+      {canManage && (
+        <>
+          <button type="button" onClick={() => onPin(note.id, !note.pinned)} title={note.pinned ? "Unpin" : "Pin to top"} aria-label={note.pinned ? "Unpin" : "Pin to top"}
+            className={`${ACT} ${note.pinned ? "text-indigo-500 dark:text-indigo-300" : "text-gray-600 dark:text-gray-300"}`}>
+            {note.pinned ? <PinOff size={16} /> : <Pin size={16} />}
           </button>
-        )}
-
-        {/* Footer: [❤️ count] spacer [copy][pin][edit][delete] — all icons only */}
-        <div className="flex items-center gap-1 mt-3 pt-3 border-t border-gray-100 dark:border-gray-700/50">
-          {/* Like button */}
-          <button
-            onClick={() => onLike(note.id, !(note.likes ?? []).includes(userId))}
-            title={(note.likes ?? []).includes(userId) ? "Unlike" : "Like this note"}
-            className={`flex items-center gap-1 p-1.5 rounded-lg transition-all text-xs ${
-              (note.likes ?? []).includes(userId)
-                ? "text-rose-500 bg-rose-50 dark:bg-rose-900/20"
-                : "text-gray-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20"
-            }`}
-          >
-            <Heart size={13} className={(note.likes ?? []).includes(userId) ? "fill-rose-500" : ""} />
-            {(note.likes ?? []).length > 0 && (
-              <span className="text-[10px] font-semibold">{(note.likes ?? []).length}</span>
-            )}
+          <button type="button" onClick={() => onEdit(note)} title="Edit" aria-label="Edit" className={`${ACT} text-gray-600 dark:text-gray-300`}>
+            <Pencil size={16} />
           </button>
-
-          <div className="flex-1" />
-
-          {/* Copy */}
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(`${note.title}\n\n${note.body}`);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            }}
-            title={copied ? "Copied!" : "Copy note"}
-            className={`p-1.5 rounded-lg transition-all ${
-              copied
-                ? "text-green-500 bg-green-50 dark:bg-green-900/20"
-                : "text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20"
-            }`}
-          >
-            <Copy size={13} />
+          <button type="button" onClick={() => onDelete(note.id)} title="Delete" aria-label="Delete" className={`${ACT} text-red-500`}>
+            <Trash2 size={16} />
           </button>
-
-          {/* Full view */}
-          <button onClick={() => onView(note)} title="View full note"
-            className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-all group-hover:text-indigo-400">
-            <NotebookPen size={13} />
-          </button>
-
-          {/* Pin/Unpin */}
-          {(isAuthor || isAdmin) && (
-            <button onClick={() => onPin(note.id, !note.pinned)} title={note.pinned ? "Unpin" : "Pin to top"}
-              className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-all">
-              {note.pinned ? <PinOff size={13} /> : <Pin size={13} />}
-            </button>
-          )}
-
-          {/* Edit */}
-          {(isAuthor || isAdmin) && (
-            <button onClick={() => onEdit(note)} title="Edit"
-              className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-all">
-              <Pencil size={13} />
-            </button>
-          )}
-
-          {/* Delete */}
-          {(isAuthor || isAdmin) && (
-            <button onClick={() => onDelete(note.id)} title="Delete"
-              className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all">
-              <Trash2 size={13} />
-            </button>
-          )}
-        </div>
-      </div>
+        </>
+      )}
     </div>
+  );
+}
+
+// ── Pinned note: large card ──────────────────────────────────────────────────
+function PinnedNoteCard(props: NoteItemProps) {
+  const { note, userId, userRole, onEdit, onView } = props;
+  const canManage = note.authorId === userId || userRole === "admin" || userRole === "leader";
+  return (
+    <article data-note className="min-w-0 rounded-2xl border border-indigo-400 dark:border-indigo-500 bg-white dark:bg-gray-800 p-3.5"
+      onDoubleClick={() => canManage ? onEdit(note) : onView(note)}>
+      <div className="flex items-center gap-2 mb-2">
+        {note.authorPhoto ? (
+          <img src={note.authorPhoto} alt="" className="w-8 h-8 shrink-0 rounded-full object-cover" />
+        ) : (
+          <span className="w-8 h-8 shrink-0 rounded-full bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center">{note.authorName?.[0]?.toUpperCase()}</span>
+        )}
+        <div className="flex-1 min-w-0">
+          <p className="text-[13px] font-bold text-gray-900 dark:text-white truncate">{note.authorName}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">{relTime(note.createdAt)}</p>
+        </div>
+        <span className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">{catConfig(note.category).label}</span>
+      </div>
+      <button type="button" onClick={() => onView(note)} className="block w-full text-left mb-2.5">
+        <h3 className="text-[15px] font-extrabold text-gray-900 dark:text-white break-words">{note.title}</h3>
+        <p className="mt-1 text-[13px] leading-relaxed text-gray-500 dark:text-gray-400 whitespace-pre-wrap break-words line-clamp-3">{note.body}</p>
+      </button>
+      <NoteActions {...props} />
+    </article>
+  );
+}
+
+// ── Other notes: compact row, actions under ⋯ ────────────────────────────────
+function NoteRow(props: NoteItemProps & { open: boolean; onToggle: () => void }) {
+  const { note, onView, open, onToggle } = props;
+  const cfg = catConfig(note.category);
+  const likes = note.likes?.length ?? 0;
+  return (
+    <li data-note>
+      <div className="flex items-center gap-3 p-3">
+        <button type="button" onClick={() => onView(note)} className="flex-1 min-w-0 flex items-center gap-3 text-left">
+          <span title={cfg.label} className="w-10 h-10 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 flex items-center justify-center">{cfg.icon}</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold text-gray-900 dark:text-white truncate">{note.title}</span>
+            <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">{note.body}</span>
+            <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
+              {note.authorName} · {relTime(note.createdAt)}{note.pinned ? " · Pinned" : ""}{likes > 0 ? ` · ${likes} ${likes === 1 ? "like" : "likes"}` : ""}
+            </span>
+          </span>
+        </button>
+        <button type="button" onClick={onToggle} aria-label={`More for ${note.title}`} aria-expanded={open}
+          className="w-9 h-9 shrink-0 rounded-xl text-base font-extrabold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">
+          ⋯
+        </button>
+      </div>
+      {open && <div className="px-3 pb-3"><NoteActions {...props} /></div>}
+    </li>
   );
 }
 
@@ -654,8 +589,7 @@ export default function TeamNotesView({
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null); // id to delete
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState<CategoryValue | "all">("all");
-  const [showCatMenu, setShowCatMenu] = useState(false);
-  const catMenuRef = useRef<HTMLDivElement>(null);
+  const [openRow, setOpenRow] = useState<string | null>(null);
   // Trigger for Personal Notes tab to open its own form
   const [personalNewTrigger, setPersonalNewTrigger] = useState(0);
 
@@ -702,17 +636,6 @@ export default function TeamNotesView({
     tryOpen();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingNoteId]);
-
-  // Close category menu on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (showCatMenu && catMenuRef.current && !catMenuRef.current.contains(e.target as Node)) {
-        setShowCatMenu(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [showCatMenu]);
 
   // ── Create / Edit ──────────────────────────────────────────────────────────
   const handleSave = async (
@@ -859,34 +782,27 @@ export default function TeamNotesView({
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
-  const currentCatLabel = catFilter === "all" ? "All Categories" : catConfig(catFilter).label;
+  const noteProps = (note: TeamNoteEntry) => ({
+    note, userId, userRole,
+    onEdit: (n: TeamNoteEntry) => { setEditing(n); setShowForm(true); },
+    onDelete: handleDelete, onPin: handlePin, onLike: handleLike,
+    onView: (n: TeamNoteEntry) => setViewing(n),
+  });
+  const pinnedNotes = filtered.filter((n) => n.pinned);
+  const otherNotes = filtered.filter((n) => !n.pinned);
 
   return (
     <div className="w-full">
       {/* ── Page Header ── */}
-      <div className="flex items-center justify-between gap-3 mb-6">
-        {/* Title — min-w-0 lets it shrink so the button never wraps */}
-        <div className="flex items-center gap-3 min-w-0">
-          <span className={`w-10 h-10 rounded-2xl flex items-center justify-center shadow-lg shrink-0 ${
-            activeTab === "personal"
-              ? "bg-gradient-to-br from-amber-500 to-orange-400 shadow-amber-500/30"
-              : "bg-gradient-to-br from-indigo-500 via-violet-500 to-purple-600 shadow-indigo-500/30"
-          }`}>
-            <NotebookPen size={18} className="text-white" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-lg font-extrabold tracking-tight text-gray-900 dark:text-white leading-none">
-              {activeTab === "personal" ? "Personal Notes" : "Team Notes"}
-            </h2>
-            <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5 leading-none truncate">
-              {activeTab === "personal"
-                ? "Private · visible only to you"
-                : "Shared with the team"}
-            </p>
-          </div>
+      <div className="flex items-center gap-3 mb-3">
+        <div className="flex-1 min-w-0">
+          <h2 className="text-[22px] font-extrabold text-gray-900 dark:text-white truncate">
+            {activeTab === "personal" ? "Personal Notes" : "Team Notes"}
+          </h2>
+          {activeTab === "personal" && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">Private · visible only to you</p>
+          )}
         </div>
-
-        {/* New Note button */}
         <button
           onClick={() => {
             if (activeTab === "personal") {
@@ -896,57 +812,20 @@ export default function TeamNotesView({
               setShowForm(true);
             }
           }}
-          className={`flex items-center gap-2 px-4 py-2 text-white text-sm font-semibold rounded-xl
-                       transition-all shadow-md active:scale-95 ${
-            activeTab === "personal"
-              ? "bg-gradient-to-r from-amber-500 to-orange-400 hover:from-amber-400 hover:to-orange-300 shadow-amber-500/30"
-              : "bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-indigo-500/30"
-          }`}
+          className="shrink-0 min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold text-white bg-indigo-600 hover:bg-indigo-700"
         >
-          <Plus size={15} /> New Note
+          <Plus size={15} /> New note
         </button>
       </div>
 
       {/* ── Tab Switcher ── */}
-      <div className="flex items-center gap-1 mb-6 p-1
-                      bg-gray-100/80 dark:bg-gray-800/60
-                      rounded-2xl w-full sm:w-fit
-                      border border-gray-200/60 dark:border-white/[0.06]
-                      backdrop-blur-sm shadow-sm">
-        <button
-          onClick={() => setActiveTab("personal")}
-          className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-            activeTab === "personal"
-              ? "bg-gradient-to-r from-amber-500 to-orange-400 text-white shadow-md shadow-amber-500/30"
-              : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/5"
-          }`}
-        >
-          <Lock size={14} />
-          Personal
-          {activeTab === "personal" && (
-            <span className="ml-0.5 w-1.5 h-1.5 rounded-full bg-white/70 shrink-0" />
-          )}
-        </button>
-        <button
-          onClick={() => setActiveTab("team")}
-          className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-            activeTab === "team"
-              ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/30"
-              : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/5"
-          }`}
-        >
-          <Users size={14} />
-          Team
-          {notes.length > 0 && (
-            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none ${
-              activeTab === "team"
-                ? "bg-white/25 text-white"
-                : "bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300"
-            }`}>
-              {notes.length}
-            </span>
-          )}
-        </button>
+      <div className="grid grid-cols-2 gap-1 p-1 mb-2.5 rounded-2xl bg-gray-100 dark:bg-gray-800">
+        {(["personal", "team"] as const).map((t) => (
+          <button key={t} onClick={() => setActiveTab(t)} aria-pressed={activeTab === t}
+            className={`min-h-[38px] rounded-xl text-[13px] font-bold ${activeTab === t ? "bg-indigo-600 text-white" : "text-gray-600 dark:text-gray-300"}`}>
+            {t === "personal" ? "Personal" : `Team${notes.length > 0 ? ` (${notes.length})` : ""}`}
+          </button>
+        ))}
       </div>
 
       {/* ── Personal Notes Tab ── */}
@@ -957,45 +836,25 @@ export default function TeamNotesView({
       {/* ── Team Notes Tab ── */}
       {activeTab === "team" && (
         <>
-          {/* ── Filters bar ── */}
-          <div className="flex items-center gap-2 mb-5 flex-wrap">
-            {/* Search */}
-            <div className="relative flex-1 min-w-[180px]">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search team notes…"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700/60 bg-white dark:bg-gray-800/80 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-400 transition-all"
-              />
-            </div>
-
-            {/* Category dropdown */}
-            <div className="relative" ref={catMenuRef}>
-              <button
-                onClick={() => setShowCatMenu(v => !v)}
-                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700/60 bg-white dark:bg-gray-800/80 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all"
-              >
-                {currentCatLabel} <ChevronDown size={13} className={`transition-transform ${showCatMenu ? "rotate-180" : ""}`} />
+          {/* ── Search and categories ── */}
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search team notes"
+            aria-label="Search team notes"
+            className="w-full min-h-[42px] mb-2.5 rounded-xl px-3.5 text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto mb-3" role="group" aria-label="Category">
+            {[{ value: "all", label: "All" }, ...CATEGORIES].map((c) => (
+              <button key={c.value} onClick={() => setCatFilter(c.value as CategoryValue | "all")} aria-pressed={catFilter === c.value}
+                className={`shrink-0 min-h-[34px] px-3 rounded-full border text-[12.5px] font-bold ${
+                  catFilter === c.value
+                    ? "bg-indigo-600 border-indigo-600 text-white"
+                    : "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200"
+                }`}>
+                {c.label}
               </button>
-              {showCatMenu && (
-                <div className="absolute right-0 top-full mt-1 w-44 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl z-20 overflow-hidden">
-                  {[{ value: "all", label: "All Categories" }, ...CATEGORIES.map(c => ({ value: c.value, label: c.label }))].map(opt => (
-                    <button
-                      key={opt.value}
-                      onClick={() => { setCatFilter(opt.value as CategoryValue | "all"); setShowCatMenu(false); }}
-                      className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                        catFilter === opt.value
-                          ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-semibold"
-                          : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            ))}
           </div>
 
           {/* ── Notes Grid ── */}
@@ -1038,22 +897,27 @@ export default function TeamNotesView({
               )}
             </div>
           ) : (
-            /* Responsive 2-col masonry grid on md+, 1-col on mobile */
-            <div className="columns-1 md:columns-2 gap-4 space-y-0">
-              {filtered.map((note) => (
-                <div key={note.id} className="break-inside-avoid mb-4">
-                  <NoteCard
-                    note={note}
-                    userId={userId}
-                    userRole={userRole}
-                    onEdit={(n) => { setEditing(n); setShowForm(true); }}
-                    onDelete={handleDelete}
-                    onPin={handlePin}
-                    onLike={handleLike}
-                    onView={(n) => setViewing(n)}
-                  />
-                </div>
-              ))}
+            /* Pinned notes as large cards, the rest as a compact list */
+            <div>
+              {pinnedNotes.length > 0 && (
+                <>
+                  <h3 className="text-[13px] font-extrabold text-gray-900 dark:text-white mb-2">Pinned</h3>
+                  <div className={`grid grid-cols-1 gap-2.5 ${pinnedNotes.length > 1 ? "lg:grid-cols-2" : ""}`}>
+                    {pinnedNotes.map((note) => <PinnedNoteCard key={note.id} {...noteProps(note)} />)}
+                  </div>
+                </>
+              )}
+              {otherNotes.length > 0 && (
+                <>
+                  {pinnedNotes.length > 0 && <h3 className="text-[13px] font-extrabold text-gray-900 dark:text-white mt-4 mb-2">Latest</h3>}
+                  <ul className="rounded-2xl overflow-hidden bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700">
+                    {otherNotes.map((note) => (
+                      <NoteRow key={note.id} {...noteProps(note)} open={openRow === note.id}
+                        onToggle={() => setOpenRow(openRow === note.id ? null : note.id)} />
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
           )}
 
