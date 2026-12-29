@@ -43,17 +43,19 @@ const FILTER_TABS = ["All", "Active", "On Leave", "Inactive"] as const;
 const MEMBER_CARD = "bg-white dark:bg-gray-800/90 rounded-2xl border border-gray-200 dark:border-gray-700/60 shadow-[0_2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.35)]";
 const MEMBER_ACTION = "flex-1 min-h-[46px] flex items-center justify-center gap-2 text-sm font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors";
 
+const FIELD_LABEL = "block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1";
+const BTN_QUIET = "flex-1 sm:flex-none sm:min-w-[110px] min-h-[46px] rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors";
+const BTN_MAIN = "flex-1 sm:flex-none sm:min-w-[150px] min-h-[46px] flex items-center justify-center gap-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors";
+
 // ── Reusable Section Card ────────────────────────────────────────────────────
 function SectionCard({ label, children, right }: { label: string; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 bg-gray-50 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700">
-        <p className="text-[11px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">{label}</p>
+    <div className={`${MEMBER_CARD} p-4`}>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-bold text-gray-900 dark:text-white">{label}</h3>
         {right}
       </div>
-      <div className="p-4 bg-white dark:bg-gray-800/40">
-        {children}
-      </div>
+      {children}
     </div>
   );
 }
@@ -70,6 +72,8 @@ export default function MembersView({
   const [searchQ, setSearchQ] = useState("");
   const [filterTab, setFilterTab] = useState<typeof FILTER_TABS[number]>("All");
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [editStep, setEditStep] = useState<1 | 2>(1);
+  const formRef = useRef<HTMLDivElement>(null);
 
   const [fFirstName, setFFirstName] = useState("");
   const [fMI, setFMI] = useState("");
@@ -207,6 +211,7 @@ export default function MembersView({
       setFPhoto(""); setFRoles([]); setFBirthdate(""); setFNotes("");
     }
     setFormErrors({});
+    setEditStep(1);
     setView("form");
   };
 
@@ -219,7 +224,16 @@ export default function MembersView({
     if (!fEmail.trim()) errs.email = "Required";
     else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fEmail.trim())) errs.email = "Invalid email";
     if (!fBirthdate) errs.birthdate = "Required";
-    if (Object.keys(errs).length) { setFormErrors(errs); return; }
+    if (Object.keys(errs).length) {
+      // every required field is on step 1: go there and point at the first one
+      setFormErrors(errs); setEditStep(1);
+      setTimeout(() => {
+        const bad = formRef.current?.querySelector<HTMLElement>("[data-invalid]");
+        bad?.scrollIntoView({ block: "center" });
+        bad?.querySelector<HTMLElement>("input, button")?.focus({ preventScroll: true });
+      });
+      return;
+    }
     setFormErrors({});
 
     const mi = fMI.trim().replace(/\.$/, '');
@@ -307,9 +321,9 @@ export default function MembersView({
 
   // ── Input className helper ─────────────────────────────────────────────────
   const inp = (err?: string) =>
-    `w-full px-3.5 py-2.5 text-sm rounded-xl border outline-none transition-all dark:text-white placeholder:text-gray-300 dark:placeholder:text-gray-600 ${err
+    `w-full min-h-[44px] px-3.5 text-sm rounded-xl border outline-none transition-colors text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-600 ${err
       ? "border-red-400 bg-red-50 dark:bg-red-900/10"
-      : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-900/30"
+      : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 focus:border-indigo-500"
     }`;
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -318,20 +332,19 @@ export default function MembersView({
 
       {/* ── Camera Modal ──────────────────────────────────────────────────── */}
       {showCamera && (
-        <div className="fixed inset-0 z-[999] bg-black/80 backdrop-blur flex items-end sm:items-center justify-center" onClick={closeCamera}>
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-t-3xl sm:rounded-2xl overflow-hidden w-full max-w-sm shadow-2xl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-gray-800">
-              <span className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2"><Camera size={14} className="text-indigo-500" /> Camera</span>
-              <button onClick={closeCamera} className="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"><X size={13} /></button>
+        <div className="fixed inset-0 z-[999] bg-black/90 flex justify-center" onClick={closeCamera}>
+          <div className="flex flex-col h-[100dvh] w-full sm:max-w-lg bg-black text-white" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between pl-4 pr-2 py-2 shrink-0">
+              <span className="text-sm font-bold flex items-center gap-2"><Camera size={17} /> Camera</span>
+              <button onClick={closeCamera} aria-label="Close camera" className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20"><X size={18} /></button>
             </div>
             {cameraError
-              ? <div className="p-10 text-center"><p className="text-sm text-red-500 mb-4">{cameraError}</p><button onClick={closeCamera} className="px-4 py-2 bg-gray-100 dark:bg-gray-800 rounded-xl text-sm text-gray-700 dark:text-gray-200">Close</button></div>
+              ? <div className="flex-1 flex flex-col items-center justify-center p-8 text-center"><p className="text-sm text-red-400 mb-4">{cameraError}</p><button onClick={closeCamera} className="px-5 min-h-[44px] bg-white/10 rounded-xl text-sm font-semibold">Close</button></div>
               : <>
-                <div className="bg-black" style={{ aspectRatio: "3/4" }}><video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" /></div>
-                <div className="flex items-center justify-center gap-8 p-5 bg-black">
-                  <button onClick={closeCamera} className="text-white/40 hover:text-white text-sm font-medium transition-colors">Cancel</button>
-                  <button onClick={snapPhoto} className="w-14 h-14 rounded-full bg-white border-4 border-indigo-500 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform shadow-xl"><Camera size={20} className="text-indigo-600" /></button>
-                  <div className="w-16" />
+                <div className="flex-1 min-h-0"><video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" /></div>
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shrink-0">
+                  <button onClick={closeCamera} className="justify-self-start px-3 min-h-[44px] text-sm font-semibold">Cancel</button>
+                  <button onClick={snapPhoto} aria-label="Take photo" className="w-16 h-16 rounded-full bg-white border-[5px] border-indigo-500 active:scale-95 transition-transform" />
                 </div>
               </>
             }
@@ -343,105 +356,94 @@ export default function MembersView({
           FORM VIEW
       ══════════════════════════════════════════════════════════════════════ */}
       {view === "form" && (
-        <div className="wf-card overflow-hidden flex flex-col">
-          {/* ── Form Top Bar ────────────────────────────────────────────── */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-            <div>
-              <h2 className="text-base font-bold text-gray-900 dark:text-white">{isAddingNew ? "Add Member" : "Edit Member"}</h2>
-              <p className="text-xs text-gray-400 mt-0.5">{isAddingNew ? "Fill in the new member's information" : "Update profile details"}</p>
+        <div ref={formRef} className="max-w-2xl mx-auto space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">{isAddingNew ? "Add Member" : "Edit Member"}</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{isAddingNew ? "Fill in the new member's information" : "Update profile details"}</p>
             </div>
-            <button onClick={() => setView("list")} className="w-8 h-8 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"><X size={16} /></button>
+            <button onClick={() => setView("list")} aria-label="Close" className="w-11 h-11 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 shrink-0"><X size={18} /></button>
           </div>
 
-          <div className="flex flex-col lg:flex-row flex-1 min-h-0">
-            {/* ── Left Sidebar ──────────────────────────────────────────── */}
-            <div className="lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40">
-              {/* Mobile: horizontal row. Desktop: vertical column */}
-              <div className="flex flex-row lg:flex-col items-start lg:items-center gap-4 p-4 lg:p-5 lg:gap-5">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+            {([[1, "1. About"], [2, "2. Roles and notes"]] as const).map(([n, label]) => (
+              <button key={n} type="button" onClick={() => setEditStep(n)} aria-current={editStep === n ? "step" : undefined}
+                className={`min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${editStep === n ? "bg-indigo-600 text-white shadow-sm" : "text-gray-500 dark:text-gray-400"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
 
-                {/* Avatar + Gallery — left on mobile, centered on desktop */}
-                <div className="flex flex-col items-center gap-2 shrink-0">
-                  <div
-                    onClick={openCamera}
-                    className="relative w-20 h-20 lg:w-24 lg:h-24 rounded-2xl overflow-hidden cursor-pointer group ring-4 ring-white dark:ring-gray-800 shadow-md bg-gradient-to-br from-indigo-500 to-indigo-700">
+          <input type="file" ref={photoInputRef} onChange={handlePhotoUpload} className="hidden" accept="image/*" />
+
+          {editStep === 1 ? (
+            <>
+              {/* ── Photo ─────────────────────────────────────────────── */}
+              <div className={`${MEMBER_CARD} flex items-center gap-4 p-4`}>
+                <button type="button" onClick={openCamera} aria-label="Take a photo" className="relative shrink-0">
+                  <span className="block w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-indigo-500 to-indigo-700">
                     {fPhoto
                       ? <img src={fPhoto} alt="Preview" className="w-full h-full object-cover" />
-                      : <div className="w-full h-full flex items-center justify-center text-2xl lg:text-3xl font-black text-white select-none">{initials(previewName)}</div>
+                      : <span className="w-full h-full flex items-center justify-center text-2xl font-bold text-white select-none">{initials(previewName)}</span>
                     }
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1 flex-col">
-                      <Camera size={16} className="text-white" />
-                      <span className="text-[9px] font-bold text-white/80 uppercase tracking-widest">Camera</span>
-                    </div>
-                    {isUploadingPhoto && <div className="absolute inset-0 bg-black/60 flex items-center justify-center"><Loader2 size={18} className="text-white animate-spin" /></div>}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button type="button" onClick={() => photoInputRef.current?.click()}
-                      className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-800 hover:border-gray-300 transition-all">
-                      <ImagePlus size={11} /> Gallery
+                  </span>
+                  <span className="absolute right-0 bottom-0 w-9 h-9 rounded-full flex items-center justify-center bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-white shadow"><Camera size={16} /></span>
+                  {isUploadingPhoto && <span className="absolute inset-0 rounded-full bg-black/60 flex items-center justify-center"><Loader2 size={20} className="text-white animate-spin" /></span>}
+                </button>
+                <div className="min-w-0">
+                  <p className="text-base font-bold text-gray-900 dark:text-white leading-snug">{previewName}</p>
+                  <div className="flex items-center gap-2 mt-2">
+                    <button type="button" onClick={() => photoInputRef.current?.click()} className="flex items-center gap-2 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
+                      <ImagePlus size={15} /> Gallery
                     </button>
-                    {fPhoto && <button type="button" onClick={() => setFPhoto("")}
-                      className="p-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
-                      <X size={12} />
+                    {fPhoto && <button type="button" onClick={() => setFPhoto("")} aria-label="Remove photo" className="w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 hover:text-red-500">
+                      <X size={15} />
                     </button>}
                   </div>
                 </div>
-                <input type="file" ref={photoInputRef} onChange={handlePhotoUpload} className="hidden" accept="image/*" />
-
-                <div className="flex-1 lg:w-full space-y-3">
-                  <div className="lg:text-center">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white leading-snug">{previewName}</p>
-                  </div>
-                </div>
               </div>
-            </div>
 
-            {/* ── Right Panel ───────────────────────────────────────────── */}
-            <div className="flex-1 bg-white dark:bg-gray-800 lg:overflow-y-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
-              <div className="p-4 lg:p-6 space-y-4">
-
-                {/* ── Personal Info section ──────────────────────────── */}
-                <SectionCard label="Personal Info">
+                <SectionCard label="Personal info">
                   <div className="space-y-4">
                     {/* Row 1: First Name + M.I. */}
                     <div className="flex gap-3">
-                      <div className="flex-1">
-                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">First Name <span className="text-red-500">*</span></label>
+                      <div className="flex-1 min-w-0" data-invalid={formErrors.firstName || undefined}>
+                        <label className={FIELD_LABEL}>First Name <span className="text-red-500">*</span></label>
                         <input value={fFirstName} onChange={e => { setFFirstName(e.target.value); setFormErrors(p => ({ ...p, firstName: "" })); }} placeholder="Juan" className={inp(formErrors.firstName)} />
                         {formErrors.firstName && <p className="mt-1 text-xs text-red-500">{formErrors.firstName}</p>}
                       </div>
                       <div className="w-16 shrink-0">
-                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">M.I.</label>
+                        <label className={FIELD_LABEL}>M.I.</label>
                         <input value={fMI} maxLength={2} onChange={e => setFMI(e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase())} placeholder="M"
-                          className="w-full px-2 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-900/30 text-center uppercase tracking-widest dark:text-white transition-all" />
+                          className={`${inp()} !px-2 text-center uppercase tracking-widest`} />
                       </div>
                     </div>
                     {/* Row 2: Last Name */}
-                    <div>
-                      <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Last Name <span className="text-red-500">*</span></label>
+                    <div data-invalid={formErrors.lastName || undefined}>
+                      <label className={FIELD_LABEL}>Last Name <span className="text-red-500">*</span></label>
                       <input value={fLastName} onChange={e => { setFLastName(e.target.value); setFormErrors(p => ({ ...p, lastName: "" })); }} placeholder="dela Cruz" className={inp(formErrors.lastName)} />
                       {formErrors.lastName && <p className="mt-1 text-xs text-red-500">{formErrors.lastName}</p>}
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Birthdate <span className="text-red-500">*</span></label>
+                    <div data-invalid={formErrors.birthdate || undefined}>
+                      <label className={FIELD_LABEL}>Birthdate <span className="text-red-500">*</span></label>
                       <DatePicker value={fBirthdate} max={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })} onChange={v => { setFBirthdate(v); setFormErrors(p => ({ ...p, birthdate: "" })); }} error={!!formErrors.birthdate} placeholder="Select birthdate" />
                       {formErrors.birthdate && <p className="mt-1 text-xs text-red-500">{formErrors.birthdate}</p>}
                     </div>
                   </div>
                 </SectionCard>
 
-                {/* ── Contact section ────────────────────────────────── */}
                 <SectionCard label="Contact">
                   <div className="space-y-4">
-                    <div>
-                      <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Phone Number <span className="text-red-500">*</span></label>
+                    <div data-invalid={formErrors.phone || undefined}>
+                      <label className={FIELD_LABEL}>Phone Number <span className="text-red-500">*</span></label>
                       <div className="relative">
                         <Phone size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                         <input type="tel" value={fPhone} onChange={e => { setFPhone(e.target.value); setFormErrors(p => ({ ...p, phone: "" })); }} placeholder="+63 912 345 6789" className={`${inp(formErrors.phone)} pl-9`} />
                       </div>
                       {formErrors.phone && <p className="mt-1 text-xs text-red-500">{formErrors.phone}</p>}
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Email Address <span className="text-red-500">*</span></label>
+                    <div data-invalid={formErrors.email || undefined}>
+                      <label className={FIELD_LABEL}>Email Address <span className="text-red-500">*</span></label>
                       <div className="relative">
                         <Mail size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                         <input type="email" value={fEmail} onChange={e => { setFEmail(e.target.value); setFormErrors(p => ({ ...p, email: "" })); }} placeholder="member@gmail.com" className={`${inp(formErrors.email)} pl-9`} />
@@ -457,7 +459,9 @@ export default function MembersView({
                   </div>
                 </SectionCard>
 
-                {/* ── Roles section ──────────────────────────────────── */}
+            </>
+          ) : (
+            <>
                 <SectionCard
                   label="Roles"
                   right={fRoles.length > 0 ? <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-0.5 rounded-full">{fRoles.length} selected</span> : undefined}
@@ -465,17 +469,17 @@ export default function MembersView({
                   <div className="space-y-4">
                     {ROLE_CATEGORIES.map(cat => (
                       <div key={cat.label}>
-                        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-600 mb-2">{cat.label}</p>
+                        <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">{cat.label}</p>
                         <div className="flex flex-wrap gap-2">
                           {cat.roles.map(role => {
                             const sel = fRoles.includes(role);
                             return (
-                              <button key={role} type="button" onClick={() => setFRoles(p => p.includes(role) ? p.filter(r => r !== role) : [...p, role])}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${sel
-                                  ? "border-indigo-400 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300"
-                                  : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600"
+                              <button key={role} type="button" aria-pressed={sel} onClick={() => setFRoles(p => p.includes(role) ? p.filter(r => r !== role) : [...p, role])}
+                                className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-full text-xs font-semibold border transition-colors ${sel
+                                  ? `border-current ${cat.color}`
+                                  : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-400"
                                 }`}>
-                                {sel && <Check size={10} strokeWidth={3} className="text-indigo-500" />}
+                                {sel && <Check size={12} strokeWidth={3} />}
                                 {role}
                               </button>
                             );
@@ -486,28 +490,30 @@ export default function MembersView({
                   </div>
                 </SectionCard>
 
-                {/* ── Notes section ──────────────────────────────────── */}
-                <SectionCard label="Notes — optional">
+                <SectionCard label="Notes" right={<span className="text-xs text-gray-400">optional</span>}>
                   <AutoTextarea value={fNotes} onChange={e => setFNotes(e.target.value)} minRows={3}
-                    className="w-full px-3.5 py-3 text-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-900/30 outline-none dark:text-white placeholder:text-gray-300 dark:placeholder:text-gray-600 transition-all resize-none"
+                    className={`${inp()} py-3 resize-none`}
                     placeholder="Available weekends only, plays both keys and acoustic..." />
                 </SectionCard>
-              </div>
+            </>
+          )}
 
-            </div>
-          </div>
-
-          {/* ── Sticky footer — OUTSIDE the scroll panels, always visible ── */}
-          <div className="flex justify-end gap-3 px-4 lg:px-6 py-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0">
-            <button onClick={() => setView("list")}
-              className="flex-1 sm:flex-none px-5 py-3 sm:py-2.5 text-sm font-medium text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 rounded-xl hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white transition-all">
-              Cancel
-            </button>
-            <button onClick={handleSave} disabled={isSaving}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-3 sm:py-2.5 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97] transition-all shadow-sm shadow-indigo-500/20">
-              {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-              {isSaving ? "Saving…" : "Save Member"}
-            </button>
+          {/* ── Footer stays in view while scrolling ──────────────────── */}
+          <div className="sticky bottom-0 z-10 flex justify-end gap-2.5 py-3 wf-page-bg">
+            {editStep === 1 ? (
+              <>
+                <button type="button" onClick={() => setView("list")} className={BTN_QUIET}>Cancel</button>
+                <button type="button" onClick={() => setEditStep(2)} className={BTN_MAIN}>Next</button>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={() => setEditStep(1)} className={BTN_QUIET}>Back</button>
+                <button type="button" onClick={handleSave} disabled={isSaving} className={BTN_MAIN}>
+                  {isSaving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                  {isSaving ? "Saving…" : "Save Member"}
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
