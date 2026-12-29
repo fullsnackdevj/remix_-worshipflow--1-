@@ -26,66 +26,13 @@ const isReturning = (() => { try { return !!sessionStorage.getItem('wf_visited')
 const MIN_SPLASH_MS = isReturning ? 400 : 1600;
 try { sessionStorage.setItem('wf_visited', '1'); } catch { /* noop */ }
 
-// ── Service Worker registration with auto-update ──────────────────────────────
-// Strategy: register SW silently; only trigger a page reload when a brand-new
-// SW activates WHILE the page is already open (not on every fresh page load).
-// Guards:
-//   • hadController  — skip reload on very first SW install (no old SW to replace)
-//   • pageAgeOk      — skip reload in first 8s (splash screen still visible)
-//   • reloadCooldown — skip if we reloaded within the last 60s (prevents loops)
-//   • localStorage   — cooldown survives hard-reloads (sessionStorage gets cleared)
+// ── Service Worker registration ───────────────────────────────────────────────
+// Updates take over silently (sw.js calls skipWaiting). Never reload the page from
+// here: it replays the splash screen while the app is in use. HTML is fetched
+// network-first, so the next open already gets the newest build.
 if ('serviceWorker' in navigator) {
-  const hadController = !!navigator.serviceWorker.controller;
-  const pageOpenedAt  = Date.now();
-
-  // 60-second cooldown stored in localStorage so it survives page reloads.
-  const SW_RELOAD_KEY  = 'wf_sw_last_reload';
-  const lastReload     = parseInt(localStorage.getItem(SW_RELOAD_KEY) ?? '0', 10);
-  const reloadCooldown = Date.now() - lastReload < 60_000;
-
-  navigator.serviceWorker.register('/sw.js').then(reg => {
-    // ── DO NOT call SKIP_WAITING on reg.waiting here ──
-    // If a SW is already waiting from a previous deploy, let it activate naturally
-    // on the NEXT page open — calling postMessage here triggers an immediate
-    // controllerchange → reload() which is the main cause of the flicker.
-
-    // Only activate a SW that installs WHILE this page session is open,
-    // and only after the splash screen is gone (10s safety margin).
-    reg.addEventListener('updatefound', () => {
-      const newSW = reg.installing;
-      if (!newSW) return;
-      newSW.addEventListener('statechange', () => {
-        // SW installed & there's already an active controller → safe to activate
-        // BUT wait until the page is past the splash screen to avoid reload-during-load
-        if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
-          const elapsed = Date.now() - pageOpenedAt;
-          if (elapsed > 10_000) {
-            newSW.postMessage({ type: 'SKIP_WAITING' });
-          } else {
-            // Defer activation until splash is definitely gone
-            setTimeout(() => {
-              newSW.postMessage({ type: 'SKIP_WAITING' });
-            }, 10_000 - elapsed);
-          }
-        }
-      });
-    });
-  }).catch(() => { /* SW registration failed silently */ });
-
-  // controllerchange = new SW just took control. Reload to load fresh assets.
-  // All three guards must pass to prevent flicker / infinite loops.
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    const pageAgeOk = Date.now() - pageOpenedAt > 8_000; // splash must be gone
-    if (hadController && !refreshing && !reloadCooldown && pageAgeOk) {
-      refreshing = true;
-      try { localStorage.setItem(SW_RELOAD_KEY, String(Date.now())); } catch { /* noop */ }
-      window.location.reload();
-    }
-  });
+  navigator.serviceWorker.register('/sw.js').catch(() => { /* SW registration failed silently */ });
 }
-
-
 
 function Root() {
   const { status } = useAuth();
