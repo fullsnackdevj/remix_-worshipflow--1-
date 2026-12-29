@@ -212,15 +212,20 @@ function TabbedCard({ labels, children }: { labels: string[]; children: React.Re
 }
 
 // ── Stat strip ────────────────────────────────────────────────────────────────
-function StatStrip({ stats }: { stats: { label: string; value: number; sub: string; onClick?: () => void }[] }) {
+function StatStrip({ stats }: { stats: { label: string; value: number; sub: string; icon: React.ReactNode; tone: string; onClick?: () => void }[] }) {
     return (
-        <div className={`${CARD} grid grid-cols-4 overflow-hidden`}>
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-3">
             {stats.map(st => (
                 <button key={st.label} type="button" onClick={st.onClick} disabled={!st.onClick}
-                    className="min-h-[76px] px-1 py-3 text-center enabled:hover:bg-gray-50 dark:enabled:hover:bg-gray-700/40 transition-colors">
-                    <span className="block text-2xl font-bold tabular-nums text-gray-900 dark:text-white"><CountUp value={st.value} /></span>
-                    <span className="block text-xs text-gray-700 dark:text-gray-200 font-semibold">{st.label}</span>
-                    <span className="block text-xs text-gray-500 dark:text-gray-400">{st.sub}</span>
+                    className={`${CARD} min-w-0 p-3.5 flex flex-col gap-2.5 text-left enabled:hover:border-indigo-400 dark:enabled:hover:border-indigo-500 transition-colors`}>
+                    <span className="flex items-center justify-between gap-2">
+                        <span aria-hidden="true" className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${st.tone}`}>{st.icon}</span>
+                        <span className="text-3xl font-bold leading-none tabular-nums text-gray-900 dark:text-white"><CountUp value={st.value} /></span>
+                    </span>
+                    <span>
+                        <span className="block text-sm font-semibold text-gray-900 dark:text-white">{st.label}</span>
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">{st.sub}</span>
+                    </span>
                 </button>
             ))}
         </div>
@@ -1090,10 +1095,10 @@ export default function AdminDashboard({
                         lineupDisabled={isLineupOpen || isLibraryOpen}
                         lineupTitle={isLineupOpen ? "Now Playing" : isLibraryOpen ? "Close Library Player first" : "Lineup Available"} />
                     <StatStrip stats={[
-                        { label: "Songs", value: songs.length, sub: `${songsUsed} in services`, onClick: () => onNavigate("songs") },
-                        { label: "Members", value: members.length, sub: `${members.length} registered`, onClick: () => onNavigate("members") },
-                        { label: "Events", value: totalEvents, sub: `${upcomingEvents.length} upcoming`, onClick: () => onNavigate("schedule") },
-                        { label: "Issues", value: openBugs + openFeqs, sub: `${openBugs} bugs · ${openFeqs} req` },
+                        { label: "Songs", icon: <Music size={18} />, tone: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300", value: songs.length, sub: `${songsUsed} in services`, onClick: () => onNavigate("songs") },
+                        { label: "Members", icon: <Users size={18} />, tone: "bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300", value: members.length, sub: `${members.length} registered`, onClick: () => onNavigate("members") },
+                        { label: "Events", icon: <Calendar size={18} />, tone: "bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300", value: totalEvents, sub: `${upcomingEvents.length} upcoming`, onClick: () => onNavigate("schedule") },
+                        { label: "Issues", icon: <AlertCircle size={18} />, tone: "bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300", value: openBugs + openFeqs, sub: `${openBugs} bugs · ${openFeqs} req` },
                     ]} />
                     <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} />
                     <TabbedCard labels={["Events", "Songs", "Team", "News"]}>

@@ -284,47 +284,47 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
         <ChevronDown size={14} className="text-gray-400 hidden sm:block" />
       </button>
       {open && (
-        <div className="fixed top-[64px] sm:absolute sm:top-full sm:mt-2 right-2 sm:right-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl z-50 py-1 overflow-hidden dropdown-enter" style={{ width: "min(256px, calc(100vw - 1rem))" }}>
+        <div className="fixed top-[64px] sm:absolute sm:top-full sm:mt-2 right-2 sm:right-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl z-50 overflow-y-auto dropdown-enter" style={{ width: "min(300px, calc(100vw - 1rem))", maxHeight: "calc(100dvh - 80px)" }}>
           {/* Identity */}
-          <div className="px-3 py-2.5 border-b border-gray-100 dark:border-gray-700">
-            <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{user.displayName}</p>
-            <p className="text-xs text-gray-400 truncate">{user.email}</p>
-            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-              {isQA && (
-                <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-semibold ${qaBadge.className}`}>
-                  {qaBadge.label}
+          <div className="flex items-center gap-3 p-4 border-b border-gray-100 dark:border-gray-700">
+            <div className="relative shrink-0">
+              {isAdminUserMenu && <span aria-hidden="true" className="absolute -top-3.5 left-1/2 -translate-x-1/2 text-[13px] leading-none select-none">👑</span>}
+              {user.photoURL
+                ? <img src={user.photoURL} alt="" className="w-12 h-12 rounded-full object-cover" />
+                : <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold">{user.displayName?.[0] ?? user.email?.[0]?.toUpperCase()}</div>}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-gray-900 dark:text-white break-words">{user.displayName}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 break-all">{user.email}</p>
+              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                {isQA && (
+                  <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${qaBadge.className}`}>{qaBadge.label}</span>
+                )}
+                <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${badge.className}`}>
+                  {canSimulate && effectiveDisplay !== userRole ? `Testing: ${badge.label}` : badge.label}
                 </span>
-              )}
-              <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-semibold ${badge.className}`}>
-                {canSimulate && effectiveDisplay !== userRole ? `Testing: ${badge.label}` : badge.label}
-              </span>
-              {plannerAccess && (
-                <span className="relative group/pfabadge flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-semibold"
-                  style={{ background: 'linear-gradient(135deg, rgba(124,58,237,0.15), rgba(168,85,247,0.15), rgba(236,72,153,0.15))', border: '1px solid rgba(168,85,247,0.35)' }}>
-                  <SquareKanban size={10} style={{ color: '#a855f7', filter: 'drop-shadow(0 0 4px #a855f7aa)' }} />
-                  <span style={{ background: 'linear-gradient(90deg, #a855f7, #ec4899)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                  Ministry Hub Full Access
-                  </span>
-                  <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-lg bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover/pfabadge:opacity-100 transition-opacity z-50 shadow-lg">
-                    Full Ministry Hub access granted by Admin
-                  </span>
-                </span>
-              )}
-              {eventsAccess && (
-                <span className="relative group/evabadge flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-semibold"
-                  style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.15), rgba(249,115,22,0.15), rgba(239,68,68,0.15))', border: '1px solid rgba(245,158,11,0.35)' }}>
-                  <Ticket size={10} style={{ color: '#f59e0b', filter: 'drop-shadow(0 0 4px #f59e0baa)' }} />
-                  <span style={{ background: 'linear-gradient(90deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                  Events Full Access
-                  </span>
-                  <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-lg bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover/evabadge:opacity-100 transition-opacity z-50 shadow-lg">
-                    Full Events access granted by Admin
-                  </span>
-                </span>
-              )}
-
+              </div>
             </div>
           </div>
+
+          {/* Extra access granted by an admin */}
+          {(plannerAccess || eventsAccess) && (
+            <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Your access</p>
+              {plannerAccess && (
+                <div className="flex items-center gap-3 py-1.5" title="Full Ministry Hub access granted by Admin">
+                  <span aria-hidden="true" className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300"><SquareKanban size={18} /></span>
+                  <span className="text-sm text-gray-900 dark:text-white">Ministry Hub, full access</span>
+                </div>
+              )}
+              {eventsAccess && (
+                <div className="flex items-center gap-3 py-1.5" title="Full Events access granted by Admin">
+                  <span aria-hidden="true" className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-300"><Ticket size={18} /></span>
+                  <span className="text-sm text-gray-900 dark:text-white">Events, full access</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Role Switcher — for QA Specialist & Admin */}
           {canSimulate && (
@@ -351,9 +351,11 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
           )}
 
           {/* Sign out */}
-          <button onClick={() => { setOpen(false); logOut(); }} className="w-full text-left px-3 py-2.5 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center gap-2">
-            <X size={14} /> Sign out
-          </button>
+          <div className="p-3">
+            <button onClick={() => { setOpen(false); logOut(); }} className="w-full min-h-[44px] rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center justify-center gap-2">
+              <X size={15} /> Sign out
+            </button>
+          </div>
         </div>
       )}
     </div>
