@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { pollWhileVisible } from "./pollWhileVisible";
 import { useAuth } from "./AuthContext";
 import { useTheme } from "./ThemeContext";
+import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import { UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Palette, CheckCircle2, Ticket } from "lucide-react";
 import AutoTextarea from "./AutoTextarea";
 import DateTimePicker from "./DateTimePicker";
@@ -890,36 +891,42 @@ export default function AdminPanel({
                     <button onClick={() => setActiveTab("team")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "team" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
                         <span className="flex items-center gap-1.5"><Users size={14} /> Team Access</span>
                     </button>
-                    <button onClick={() => setActiveTab("planner")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "planner" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
-                        <span className="flex items-center gap-1.5">
-                            <SquareKanban size={14} /> Planner
-                            {plannerMembers.filter(m => m.plannerAccess).length > 0 && (
-                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-violet-500 text-white text-[9px] font-bold leading-none">
-                                    {plannerMembers.filter(m => m.plannerAccess).length}
-                                </span>
-                            )}
-                        </span>
-                    </button>
-                    <button onClick={() => setActiveTab("events")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "events" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
-                        <span className="flex items-center gap-1.5">
-                            <Ticket size={14} /> Events
-                            {eventsMembers.filter(m => m.eventsAccess).length > 0 && (
-                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold leading-none">
-                                    {eventsMembers.filter(m => m.eventsAccess).length}
-                                </span>
-                            )}
-                        </span>
-                    </button>
-                    <button onClick={() => setActiveTab("live-stage")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "live-stage" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
-                        <span className="flex items-center gap-1.5">
-                            <Wifi size={14} /> Live Stage
-                            {liveStageMembers.filter(m => m.liveStageAccess).length > 0 && (
-                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[9px] font-bold leading-none">
-                                    {liveStageMembers.filter(m => m.liveStageAccess).length}
-                                </span>
-                            )}
-                        </span>
-                    </button>
+                    {SHOW_MINISTRY_HUB && (
+                        <button onClick={() => setActiveTab("planner")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "planner" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
+                            <span className="flex items-center gap-1.5">
+                                <SquareKanban size={14} /> Planner
+                                {plannerMembers.filter(m => m.plannerAccess).length > 0 && (
+                                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-violet-500 text-white text-[9px] font-bold leading-none">
+                                        {plannerMembers.filter(m => m.plannerAccess).length}
+                                    </span>
+                                )}
+                            </span>
+                        </button>
+                    )}
+                    {SHOW_EVENTS && (
+                        <button onClick={() => setActiveTab("events")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "events" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
+                            <span className="flex items-center gap-1.5">
+                                <Ticket size={14} /> Events
+                                {eventsMembers.filter(m => m.eventsAccess).length > 0 && (
+                                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold leading-none">
+                                        {eventsMembers.filter(m => m.eventsAccess).length}
+                                    </span>
+                                )}
+                            </span>
+                        </button>
+                    )}
+                    {SHOW_LIVE_STAGE && (
+                        <button onClick={() => setActiveTab("live-stage")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "live-stage" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
+                            <span className="flex items-center gap-1.5">
+                                <Wifi size={14} /> Live Stage
+                                {liveStageMembers.filter(m => m.liveStageAccess).length > 0 && (
+                                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[9px] font-bold leading-none">
+                                        {liveStageMembers.filter(m => m.liveStageAccess).length}
+                                    </span>
+                                )}
+                            </span>
+                        </button>
+                    )}
                     <button onClick={() => setActiveTab("broadcasts")} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === "broadcasts" ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
                         <span className="flex items-center gap-1.5"><Megaphone size={14} /> Broadcasts {broadcasts.filter(b => b.active).length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />}</span>
                     </button>

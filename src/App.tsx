@@ -73,10 +73,8 @@ const EventsView          = lazy(() => import("./EventsView"));
 const PlaylistView        = lazy(() => import("./PlaylistView"));
 // Set to true to bring the Playlist module back (sidebar item and "Add to Playlist" on songs).
 const SHOW_PLAYLIST: boolean = false;
-// Hidden modules. Set to true to bring one back (Ministry Hub: see features.ts).
-const SHOW_EVENTS: boolean = false;
+// Hidden modules. Set to true to bring one back (Ministry Hub, Events, Live Stage: see features.ts).
 const SHOW_FREEDOM_WALL: boolean = false;
-const SHOW_LIVE_STAGE: boolean = false; // Also the only guest screen: guests see a notice while off
 const LiveStageView       = lazy(() => import("./LiveStageView"));
 // AutoTextarea & DatePicker are tiny UI primitives — import statically to avoid extra chunk round-trips
 import AutoTextarea from "./AutoTextarea";
@@ -84,7 +82,7 @@ import DatePicker from "./DatePicker";
 
 import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, ChevronDown, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare } from "lucide-react";
 import { Song, Tag, Member, ScheduleMember, Schedule } from "./types";
-import { SHOW_MINISTRY_HUB } from "./features";
+import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import LineupPlayer, { LineupTrack, CurrentUser } from "./LineupPlayer";
 import SongsLibraryPlayer, { LibraryTrack } from "./SongsLibraryPlayer";
 
