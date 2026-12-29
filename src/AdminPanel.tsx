@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { pollWhileVisible } from "./pollWhileVisible";
 import { useAuth } from "./AuthContext";
@@ -51,49 +51,30 @@ function LastLoginRow({ u, loginDate, opt, viewInfo }: {
 }) {
     const [expanded, setExpanded] = useState(false);
     return (
-        <li
-            className="divide-y divide-gray-50 dark:divide-gray-700/50 cursor-pointer"
-            onClick={() => setExpanded(e => !e)}
-        >
-            {/* Main row */}
-            <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                <div className="relative shrink-0">
-                    {u.photo
-                        ? <img src={u.photo} alt={u.name} className="w-8 h-8 rounded-full object-cover" />
-                        : <div className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-xs">{(u.name || u.email || "?")[0].toUpperCase()}</div>
-                    }
-                    {/* Grey dot — always offline in this list */}
-                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-gray-800 bg-gray-300 dark:bg-gray-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
-                    <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold ${opt.color}`}>{opt.icon} {opt.label}</span>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                    <div className="text-right">
-                        <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                            {loginDate ? loginDate.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) : "—"}
-                        </p>
-                        {loginDate && (
-                            <p className="text-[10px] text-gray-400">{loginDate.toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}</p>
-                        )}
-                    </div>
-                    {/* Expand chevron */}
-                    <span className="text-gray-300 dark:text-gray-600 transition-transform" style={{ transform: expanded ? "rotate(180deg)" : "rotate(0deg)" }}>
-                        <ChevronDown size={14} />
+        <li className="cursor-pointer" onClick={() => setExpanded(e => !e)}>
+            <button type="button" aria-expanded={expanded} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left">
+                {u.photo
+                    ? <img src={u.photo} alt={u.name} className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                    : <span className="shrink-0 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">{(u.name || u.email || "?")[0].toUpperCase()}</span>
+                }
+                <span className="flex-1 min-w-0">
+                    <span className="block text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{u.name || u.email}</span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">{opt.label}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                    <span className="block text-xs font-bold text-gray-700 dark:text-gray-200">
+                        {loginDate ? loginDate.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) : "—"}
                     </span>
-                </div>
-            </div>
-
-            {/* Expanded: last action */}
+                    {loginDate && (
+                        <span className="block text-[11px] text-gray-500 dark:text-gray-400">{loginDate.toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}</span>
+                    )}
+                </span>
+                <ChevronDown size={14} className={`shrink-0 text-gray-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
+            </button>
             {expanded && (
-                <div className="px-4 py-2.5 bg-gray-50 dark:bg-gray-700/30 flex items-center gap-3">
-                    <span className="text-lg">{viewInfo.icon}</span>
-                    <div>
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Last active section</p>
-                        <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">{viewInfo.label}</p>
-                    </div>
-                </div>
+                <p className="pl-[60px] pr-3 pb-2.5 text-xs text-gray-500 dark:text-gray-400">
+                    Last active section: <span className="font-bold text-gray-800 dark:text-gray-200">{viewInfo.label}</span>
+                </p>
             )}
         </li>
     );
@@ -155,6 +136,51 @@ function BirthdayTab({ members }: { members: any[] }) {
     );
 }
 
+// ── PokeSheet — the popup for Poke and Poke All. Closes only with ✕ or Cancel.
+function PokeSheet({ title, quick, message, setMessage, onSend, onClose, sending, sendLabel, inputRef }: {
+    title: string;
+    quick: string[];
+    message: string;
+    setMessage: (m: string) => void;
+    onSend: () => void;
+    onClose: () => void;
+    sending: boolean;
+    sendLabel: string;
+    inputRef: RefObject<HTMLInputElement | null>;
+}) {
+    return createPortal(
+        <div className="fixed inset-0 z-[700] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+            <div role="dialog" aria-label={title} onClick={e => e.stopPropagation()}
+                className="w-full sm:max-w-sm max-h-[94dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-2.5 rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+                <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[19px] font-extrabold text-gray-900 dark:text-white min-w-0 truncate">{title}</h3>
+                    <button onClick={onClose} aria-label="Close" className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"><X size={16} /></button>
+                </div>
+                <div className="space-y-1.5">
+                    {quick.map(q => (
+                        <button key={q} onClick={() => setMessage(q)} aria-pressed={message === q}
+                            className={`w-full min-h-[40px] px-3 rounded-xl text-[13px] font-bold ${message === q ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"}`}>
+                            {q}
+                        </button>
+                    ))}
+                </div>
+                <input ref={inputRef} value={message} onChange={e => setMessage(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") onSend(); }}
+                    aria-label="Message" placeholder="Or type your own message..." maxLength={120}
+                    className="w-full min-h-[42px] px-3 text-sm rounded-xl bg-gray-100 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <div className="flex gap-2 pt-1">
+                    <button onClick={onClose} className="flex-1 min-h-[46px] rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">Cancel</button>
+                    <button onClick={onSend} disabled={!message.trim() || sending}
+                        className="flex-[2] min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40">
+                        {sending ? <Loader2 size={14} className="animate-spin" /> : sendLabel}
+                    </button>
+                </div>
+            </div>
+        </div>,
+        document.body
+    );
+}
+
 // ── PokeButton — admin-only fun button to poke an online user ─────────────────
 function PokeButton({ targetUserId, targetName, senderId, senderName, senderPhoto }: {
     targetUserId: string;
@@ -165,7 +191,6 @@ function PokeButton({ targetUserId, targetName, senderId, senderName, senderPhot
 }) {
     const [state, setState] = useState<"idle" | "composing" | "sending" | "sent" | "error">("idle");
     const [message, setMessage] = useState("");
-    const popoverRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
     const QUICK_MSGS = [
@@ -225,77 +250,15 @@ function PokeButton({ targetUserId, targetName, senderId, senderName, senderPhot
             {/* Poke trigger button */}
             <button
                 onClick={openCompose}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-full border border-amber-300 dark:border-amber-600 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 text-[11px] font-bold hover:bg-amber-100 dark:hover:bg-amber-900/40 active:scale-95 transition-all"
+                className="min-h-[34px] px-3 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"
                 title={`Poke ${targetName}`}
             >
-                👉 Poke
+                Poke
             </button>
 
-            {/* Compose modal — fixed so it's never clipped by parent overflow */}
             {state === "composing" && (
-                <div className="fixed inset-0 z-[700] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4" ref={popoverRef}>
-                    <div
-                        className="w-full max-w-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-2xl shadow-2xl p-4 space-y-3"
-                        onClick={e => e.stopPropagation()}
-                    >
-                        {/* Header */}
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-bold text-gray-800 dark:text-white">
-                                👉 Poke <span className="text-amber-500">{targetName}</span>
-                            </p>
-                            <button
-                                onClick={() => setState("idle")}
-                                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors p-1"
-                            >
-                                <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                            </button>
-                        </div>
-
-                        {/* Quick-pick messages */}
-                        <div className="flex flex-wrap gap-1.5">
-                            {QUICK_MSGS.map(q => (
-                                <button
-                                    key={q}
-                                    onClick={() => setMessage(q)}
-                                    className={`text-[11px] px-2.5 py-1 rounded-full border transition-all ${message === q
-                                        ? "bg-amber-500 text-white border-amber-500"
-                                        : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:border-amber-400"
-                                    }`}
-                                >
-                                    {q}
-                                </button>
-                            ))}
-                        </div>
-
-                        {/* Custom message input */}
-                        <input
-                            ref={inputRef}
-                            value={message}
-                            onChange={e => setMessage(e.target.value)}
-                            onKeyDown={e => { if (e.key === "Enter") sendPoke(); }}
-                            placeholder="Or type your own message..."
-                            maxLength={120}
-                            className="w-full text-sm px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                        />
-
-                        {/* Actions */}
-                        <div className="flex gap-2">
-                            <button
-                                onClick={() => setState("idle")}
-                                className="flex-1 py-2 text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors rounded-xl border border-gray-200 dark:border-gray-600"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={sendPoke}
-                                disabled={!message.trim() || state === "sending"}
-                                className="flex-[2] py-2 text-sm font-bold rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-white hover:from-amber-500 hover:to-orange-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
-                            >
-                                {state === "sending" ? <Loader2 size={14} className="animate-spin" /> : "Send 👉"}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <PokeSheet title={`Poke ${targetName}`} quick={QUICK_MSGS} message={message} setMessage={setMessage}
+                    onSend={sendPoke} onClose={() => setState("idle")} sending={false} sendLabel="Send" inputRef={inputRef} />
             )}
         </div>
     );
@@ -355,46 +318,14 @@ function PokeAll({ onlineUsers, senderId, senderName, senderPhoto }: {
         <>
             <button
                 onClick={() => { setMessage("👉 Hey everyone, are you there?"); setState("composing"); }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white text-[11px] font-bold shadow hover:from-amber-500 hover:to-orange-600 active:scale-95 transition-all"
+                className="shrink-0 min-h-[36px] px-3 rounded-xl text-[13px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
             >
-                👉 Poke All ({targets.length})
+                Poke all ({targets.length})
             </button>
 
             {state === "composing" && (
-                <div className="fixed inset-0 z-[700] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4">
-                    <div className="w-full max-w-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-2xl shadow-2xl p-4 space-y-3" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-bold text-gray-800 dark:text-white">
-                                👉 Poke <span className="text-amber-500">everyone online</span>
-                                <span className="ml-1 text-xs font-normal text-gray-400">({targets.length} users)</span>
-                            </p>
-                            <button onClick={() => setState("idle")} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-1">
-                                <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                            </button>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                            {QUICK_MSGS.map(q => (
-                                <button key={q} onClick={() => setMessage(q)}
-                                    className={`text-[11px] px-2.5 py-1 rounded-full border transition-all ${
-                                        message === q ? "bg-amber-500 text-white border-amber-500" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:border-amber-400"
-                                    }`}>{q}</button>
-                            ))}
-                        </div>
-                        <input ref={inputRef} value={message} onChange={e => setMessage(e.target.value)}
-                            onKeyDown={e => { if (e.key === "Enter") sendAll(); }}
-                            placeholder="Or type your own message..."
-                            maxLength={120}
-                            className="w-full text-sm px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-200 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                        />
-                        <div className="flex gap-2">
-                            <button onClick={() => setState("idle")} className="flex-1 py-2 text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-xl border border-gray-200 dark:border-gray-600">Cancel</button>
-                            <button onClick={sendAll} disabled={!message.trim() || state === "sending"}
-                                className="flex-[2] py-2 text-sm font-bold rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-white hover:from-amber-500 hover:to-orange-600 active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-1.5">
-                                {state === "sending" ? <Loader2 size={14} className="animate-spin" /> : `Send to all ${targets.length} 👉`}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <PokeSheet title={`Poke everyone online (${targets.length})`} quick={QUICK_MSGS} message={message} setMessage={setMessage}
+                    onSend={sendAll} onClose={() => setState("idle")} sending={false} sendLabel={`Send to all ${targets.length}`} inputRef={inputRef} />
             )}
         </>
     );
@@ -1634,31 +1565,22 @@ export default function AdminPanel({
             {/* ── ACTIVITY MONITOR TAB ────────────────────────────────────── */}
             {activeTab === "activity" && (
                 <div className="space-y-5">
-                    {/* Header row */}
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                Live presence updates every <span className="font-semibold text-gray-700 dark:text-gray-300">30s</span>.
-                                Sessions expire after <span className="font-semibold text-gray-700 dark:text-gray-300">2 min</span> of inactivity.
-                            </p>
-                        </div>
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Updates every 30s. Sessions expire after 2 min of inactivity.</p>
                         <button
                             onClick={() => { setActivityLoading(true); fetchActivity().finally(() => setActivityLoading(false)); }}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 transition-all"
+                            className="shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"
                         >
-                            <RefreshCw size={13} className={activityLoading ? "animate-spin" : ""} /> Refresh
+                            <RefreshCw size={14} className={activityLoading ? "animate-spin" : ""} /> Refresh
                         </button>
                     </div>
 
-                    {/* 🟢 Live Now */}
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                        <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse inline-block" />
-                                Live Now
-                                <span className="text-xs bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">
-                                    {activityData.online.length} online
-                                </span>
+                    {/* Live Now */}
+                    <section className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                Live now ({activityData.online.length})
                             </h3>
                             {/* 👉 Poke All — blast everyone online (except self) */}
                             <PokeAll
@@ -1677,7 +1599,7 @@ export default function AdminPanel({
                                 <p className="text-sm">No one is online right now.</p>
                             </div>
                         ) : (
-                            <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                            <ul className="rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
                                 {[...activityData.online].sort((a: any, b: any) => {
                                     if (a.userId === user?.uid) return -1;
                                     if (b.userId === user?.uid) return 1;
@@ -1688,36 +1610,26 @@ export default function AdminPanel({
                                     const elapsedStr = elapsedMin < 1 ? "Just joined" : elapsedMin < 60 ? `${elapsedMin}m` : `${Math.floor(elapsedMin / 60)}h ${elapsedMin % 60}m`;
                                     const opt = ROLE_OPTIONS.find(r => r.value === u.role) ?? ROLE_OPTIONS[0];
                                     return (
-                                        <li key={u.userId} className="flex items-center gap-3 px-4 py-3">
-                                            <div className="relative shrink-0">
-                                                {u.photo
-                                                    ? <img src={u.photo} alt={u.name} className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-400 dark:ring-emerald-500" />
-                                                    : <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-sm">{(u.name || u.email || "?")[0].toUpperCase()}</div>
-                                                }
-                                                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-gray-800" />
-                                            </div>
+                                        <li key={u.userId} className="flex items-center gap-2.5 px-3 py-2.5">
+                                            {u.photo
+                                                ? <img src={u.photo} alt={u.name} className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                                                : <div className="shrink-0 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">{(u.name || u.email || "?")[0].toUpperCase()}</div>
+                                            }
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
-                                                <p className="text-xs text-gray-400 truncate">{u.email}</p>
+                                                <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{u.email}</p>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">{opt.label} · {elapsedStr}</p>
                                             </div>
-                                            {/* 👉 Poke button — hidden for self */}
+                                            {/* Poke button — hidden for self */}
                                             {u.userId !== user?.uid && (
                                                 <PokeButton targetUserId={u.userId} targetName={u.name || u.email} senderId={user?.uid ?? ""} senderName={user?.displayName ?? "Admin"} senderPhoto={user?.photoURL ?? ""} />
                                             )}
-                                            <div className="flex flex-col items-end gap-1 shrink-0">
-                                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${opt.bg} ${opt.color}`}>
-                                                    {opt.icon} {opt.label}
-                                                </span>
-                                                <span className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                                                    <Timer size={11} /> {elapsedStr}
-                                                </span>
-                                            </div>
                                         </li>
                                     );
                                 })}
                             </ul>
                         )}
-                    </div>
+                    </section>
 
                     {/* 👤 Last Login — OFFLINE users only (online users are in Live Now above) */}
                     {(() => {
@@ -1736,24 +1648,14 @@ export default function AdminPanel({
                             (u: any) => !activityData.online.some((o: any) => o.userId === u.userId)
                         );
                         return (
-                            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                                <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-                                    <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                                        <Clock size={14} className="text-indigo-400" /> Last Login
-                                    </h3>
-                                    <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full">
-                                        {offlineLogins.length} offline
-                                    </span>
-                                </div>
+                            <section className="space-y-2">
+                                <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">Last login ({offlineLogins.length} offline)</h3>
                                 {activityLoading && offlineLogins.length === 0 ? (
                                     <div className="flex justify-center py-8"><Loader2 size={18} className="animate-spin text-gray-400" /></div>
                                 ) : offlineLogins.length === 0 ? (
-                                    <div className="flex flex-col items-center py-10 gap-2 text-gray-400">
-                                        <Users size={24} className="opacity-40" />
-                                        <p className="text-sm">Everyone is currently online!</p>
-                                    </div>
+                                    <p className="text-center py-8 text-sm text-gray-400">Everyone is currently online!</p>
                                 ) : (
-                                    <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                                    <ul className="rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
                                         {offlineLogins.map((u: any) => {
                                             const loginTs = u.lastLogin || u.lastSeen;
                                             const loginDate = loginTs ? new Date(loginTs) : null;
@@ -1771,7 +1673,7 @@ export default function AdminPanel({
                                         })}
                                     </ul>
                                 )}
-                            </div>
+                            </section>
                         );
                     })()}
 
@@ -1780,54 +1682,45 @@ export default function AdminPanel({
                         const noCoverage = pushStatus.filter(u => u.deviceCount === 0);
                         const covered    = pushStatus.filter(u => u.deviceCount > 0);
                         return (
-                            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                                {/* Header */}
-                                <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-                                    <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                                        <WifiOff size={14} className="text-rose-400" /> Push Coverage
-                                    </h3>
-                                    <button
-                                        onClick={fetchPushStatus}
-                                        title="Refresh push status"
-                                        className="p-1.5 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-colors"
-                                    >
-                                        <RefreshCw size={13} className={pushLoading ? "animate-spin" : ""} />
+                            <section className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">Push notifications</h3>
+                                    <button onClick={fetchPushStatus} title="Refresh push status"
+                                        className="shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                        <RefreshCw size={14} className={pushLoading ? "animate-spin" : ""} /> Refresh
                                     </button>
                                 </div>
 
-                                {/* Summary stats */}
                                 {pushStatus.length > 0 && (
-                                    <div className="grid grid-cols-2 gap-0 border-b border-gray-100 dark:border-gray-700">
-                                        <div className="px-4 py-3 text-center border-r border-gray-100 dark:border-gray-700">
-                                            <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{covered.length}</p>
-                                            <p className="text-[11px] text-gray-400 mt-0.5">✅ Push enabled</p>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div className="rounded-[18px] border border-gray-200 dark:border-gray-700 py-2.5 text-center">
+                                            <p className="text-2xl font-extrabold text-gray-900 dark:text-white">{covered.length}</p>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">Enabled</p>
                                         </div>
-                                        <div className="px-4 py-3 text-center">
-                                            <p className={`text-xl font-bold ${noCoverage.length > 0 ? "text-rose-500" : "text-gray-400"}`}>{noCoverage.length}</p>
-                                            <p className="text-[11px] text-gray-400 mt-0.5">⚠️ No device registered</p>
+                                        <div className="rounded-[18px] border border-gray-200 dark:border-gray-700 py-2.5 text-center">
+                                            <p className={`text-2xl font-extrabold ${noCoverage.length > 0 ? "text-rose-500" : "text-gray-900 dark:text-white"}`}>{noCoverage.length}</p>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">No device registered</p>
                                         </div>
                                     </div>
                                 )}
 
-                                {/* Member list */}
                                 {pushLoading && pushStatus.length === 0 ? (
                                     <div className="flex justify-center py-8"><Loader2 size={18} className="animate-spin text-gray-400" /></div>
                                 ) : pushStatus.length === 0 ? (
-                                    <div className="text-center py-8 text-sm text-gray-400">No data available.</div>
-                                                                ) : (
-                                    <ul className="divide-y divide-gray-100 dark:divide-gray-700 max-h-80 overflow-y-auto"
-                                        style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(0,0,0,0.15) transparent" }}>
+                                    <p className="text-center py-8 text-sm text-gray-400">No data available.</p>
+                                ) : (
+                                    <ul className="max-h-[360px] overflow-y-auto no-scrollbar rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700">
                                         {pushStatus.map((u: any) => {
                                             const opt = ROLE_OPTIONS.find(r => r.value === u.role) ?? ROLE_OPTIONS[0];
                                             const hasDevices = u.deviceCount > 0;
 
                                             // Prompt status badge
                                             const promptBadge = (() => {
-                                                if (hasDevices) return { label: "\u2705 Enabled", cls: "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400" };
-                                                if (u.browserBlocked) return { label: "\uD83D\uDEAB Blocked", cls: "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400" };
-                                                if (u.lastPromptType === "forced_modal") return { label: "\u26A0\uFE0F Forced modal seen", cls: "bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400" };
-                                                if (u.skipCount >= 1) return { label: `\u23ED Skipped ${u.skipCount}\u00D7`, cls: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400" };
-                                                return { label: "\u2753 Never prompted", cls: "bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400" };
+                                                if (hasDevices) return { label: "Enabled", cls: "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400" };
+                                                if (u.browserBlocked) return { label: "Blocked", cls: "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400" };
+                                                if (u.lastPromptType === "forced_modal") return { label: "Forced modal seen", cls: "bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400" };
+                                                if (u.skipCount >= 1) return { label: `Skipped ${u.skipCount}\u00D7`, cls: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400" };
+                                                return { label: "Never prompted", cls: "bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400" };
                                             })();
 
                                             const lastSeen = u.lastSeenAt?._seconds
@@ -1835,53 +1728,41 @@ export default function AdminPanel({
                                                 : null;
 
                                             return (
-                                                <li key={u.email} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                                                    {u.photo
-                                                        ? <img src={u.photo} alt={u.name || u.email} className="w-8 h-8 rounded-full object-cover shrink-0" />
-                                                        : <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-500 font-bold text-xs shrink-0">{(u.name || u.email || "?")[0].toUpperCase()}</div>
-                                                    }
-                                                    <div className="flex-1 min-w-0">
-                                                        <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
-                                                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${promptBadge.cls}`}>
-                                                                {promptBadge.label}
-                                                            </span>
-                                                            {lastSeen && (
-                                                                <span className="text-[10px] text-gray-400">seen {lastSeen}</span>
-                                                            )}
+                                                    <li key={u.email} className="flex items-center gap-2.5 px-3 py-2.5">
+                                                        {u.photo
+                                                            ? <img src={u.photo} alt={u.name || u.email} className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                                                            : <div className="shrink-0 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">{(u.name || u.email || "?")[0].toUpperCase()}</div>
+                                                        }
+                                                        <div className="flex-1 min-w-0">
+                                                            <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{u.name || u.email}</p>
+                                                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${promptBadge.cls}`}>{promptBadge.label}</span>
+                                                                {lastSeen && <span className="text-[11px] text-gray-500 dark:text-gray-400">seen {lastSeen}</span>}
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                    {hasDevices ? (
-                                                        <span className="flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold shrink-0">
-                                                            <Wifi size={11} /> {u.deviceCount}
+                                                        <span className="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                                                            {u.deviceCount || 0} device{u.deviceCount === 1 ? "" : "s"}
                                                         </span>
-                                                    ) : (
-                                                        <span className="flex items-center gap-1 px-2 py-1 rounded-full bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 text-[11px] font-bold shrink-0">
-                                                            <WifiOff size={11} /> 0
-                                                        </span>
-                                                    )}
-                                                </li>
+                                                    </li>
                                             );
                                         })}
                                     </ul>
                                 )}
 
-                                {/* Legend */}
-                                <div className="px-4 py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 space-y-1">
-                                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1.5">Status Legend</p>
+                                <div className="px-1 space-y-0.5">
                                     {[
-                                        { label: "\u2705 Enabled", desc: "Notifications on — will receive all alerts" },
-                                        { label: "\uD83D\uDEAB Blocked", desc: "Browser is hard-blocked — must change in browser settings" },
-                                        { label: "\u26A0\uFE0F Forced modal seen", desc: "Saw the blocking modal (skipped 2+ times)" },
-                                        { label: "\u23ED Skipped N\u00D7", desc: "Dismissed the banner — hasn't enabled yet" },
-                                        { label: "\u2753 Never prompted", desc: "Hasn't seen any prompt yet" },
+                                        { label: "Enabled", desc: "Notifications on — will receive all alerts" },
+                                        { label: "Blocked", desc: "Browser is hard-blocked — must change in browser settings" },
+                                        { label: "Forced modal seen", desc: "Saw the blocking modal (skipped 2+ times)" },
+                                        { label: "Skipped N×", desc: "Dismissed the banner — hasn't enabled yet" },
+                                        { label: "Never prompted", desc: "Hasn't seen any prompt yet" },
                                     ].map(({ label, desc }) => (
-                                        <p key={label} className="text-[10px] text-gray-400 leading-snug">
-                                            <span className="font-semibold text-gray-500 dark:text-gray-300">{label}</span> — {desc}
+                                        <p key={label} className="text-[11.5px] text-gray-500 dark:text-gray-400">
+                                            <span className="font-bold text-gray-700 dark:text-gray-200">{label}</span>: {desc}
                                         </p>
                                     ))}
                                 </div>
-                            </div>
+                            </section>
                         );
                     })()}
                 </div>
