@@ -505,17 +505,33 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
     }
 
     // ─── AUTH ────────────────────────────────────────────────────────────────────
-    if (rawPath === "/auth/check" && method === "GET") {
-        const email = event.queryStringParameters?.email ?? "";
-        if (!email) return json(400, { error: "Missing email" });
+    const checkEmail = event.queryStringParameters?.email ?? "";
+    // The owner's address, used by the role check and by the sign-in check below
         const ADMIN_EMAIL = "jayfullsnackdev@gmail.com";
-        if (email === ADMIN_EMAIL) return json(200, { approved: true, role: "admin" });
+    if (rawPath === "/auth/check" && method === "GET") {
+        if (!checkEmail) return json(400, { error: "Missing email" });
+        if (checkEmail === ADMIN_EMAIL) return json(200, { approved: true, role: "admin" });
         try {
-            const doc = await firestore?.collection("approved_users").doc(email).get();
+            const doc = await firestore?.collection("approved_users").doc(checkEmail).get();
             if (doc?.exists) return json(200, { approved: true, role: doc.data()?.role ?? "member" });
             return json(200, { approved: false });
         } catch { return json(200, { approved: false }); }
     }
+
+    // ─── SIGN-IN CHECK ───────────────────────────────────────────────────────────
+    // Who is asking, proven by the Google sign-in token the app sends. Null if not signed in or not on the team.
+    const caller = async (): Promise<{ email: string; isAdmin: boolean } | null> => {
+        const token = (event.headers.authorization || event.headers.Authorization || "").replace(/^Bearer /, "");
+        if (!token) return null;
+        try {
+            const { email } = await admin.auth().verifyIdToken(token);
+            if (!email) return null;
+            if (email === ADMIN_EMAIL) return { email, isAdmin: true };
+            const doc = await firestore?.collection("approved_users").doc(email).get();
+            if (!doc?.exists) return null;
+            return { email, isAdmin: doc.data()?.role === "admin" };
+        } catch (e) { console.error("sign-in check failed:", e); return null; }
+    };
 
     if (rawPath === "/auth/approve" && method === "POST") {
         const { email, role = "member" } = body;
@@ -1148,8 +1164,9 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
 
     // ── Broadcasts ─────────────────────────────────────────────────────────
     if (rawPath === "/broadcasts" && method === "GET") {
-        const email = event.queryStringParameters?.email || "";
-        if (!email) return json(200, null);
+        const who = await caller();
+        if (!who) return json(401, null);
+        const email = who.email;
         try {
             // No composite index — filter active only, sort in memory
             const snap = await firestore?.collection("broadcasts").where("active", "==", true).get();
@@ -1171,19 +1188,30 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
     }
 
     if (rawPath === "/broadcasts/all" && method === "GET") {
+        const who = await caller();
+        if (!who) return json(401, []);
         try {
             // No composite index — fetch all, sort in memory
             const snap = await firestore?.collection("broadcasts").get();
             const sorted = (snap?.docs || [])
                 .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
                 .sort((a: any, b: any) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-            return json(200, sorted);
+            if (who.isAdmin) return json(200, sorted);
+            // Members see only what is live and meant for them, without anyone's email
+            const now = Date.now();
+            return json(200, sorted
+                .filter((b: any) => b.active !== false
+                    && !(b.scheduledStart && new Date(b.scheduledStart).getTime() > now)
+                    && !(b.scheduledEnd && new Date(b.scheduledEnd).getTime() < now)
+                    && ((b.targetEmails || []).includes("__all__") || (b.targetEmails || []).includes(who.email)))
+                .map(({ targetEmails, dismissedBy, ...rest }: any) => rest));
         } catch (e) { return json(200, []); }
     }
 
 
     // GET /api/release-notes — auto-generate "What's New" from recent GitHub commits via Gemini AI
     if (rawPath === "/release-notes" && method === "GET") {
+        if (!(await caller())?.isAdmin) return json(403, { error: "Admins only. Please reload and sign in again." });
         try {
             const REPO = "fullsnackdevj/remix_-worshipflow--1-";
 
@@ -1381,6 +1409,7 @@ Rules:
     }
 
     if (rawPath === "/broadcasts" && method === "POST") {
+        if (!(await caller())?.isAdmin) return json(403, { error: "Admins only" });
         const { type, title, message, bulletPoints, targetEmails, scheduledStart, scheduledEnd } = body;
         if (!type || !title || !targetEmails) return json(400, { error: "Missing fields" });
         try {
@@ -1398,6 +1427,7 @@ Rules:
     const broadcastMatch = rawPath.match(/^\/broadcasts\/([^/]+)$/);
     if (broadcastMatch) {
         const bId = broadcastMatch[1];
+        if (!(await caller())?.isAdmin) return json(403, { error: "Admins only" });
         if (method === "PATCH") {
             try { await firestore?.collection("broadcasts").doc(bId).update({ active: body.active }); return json(200, { success: true }); }
             catch (e) { return json(500, { error: "Failed" }); }
@@ -1426,8 +1456,8 @@ Rules:
     const dismissMatch = rawPath.match(/^\/broadcasts\/([^/]+)\/dismiss$/);
     if (dismissMatch && method === "POST") {
         const bId = dismissMatch[1];
-        const { email } = body;
-        if (!email) return json(400, { error: "Missing email" });
+        const email = (await caller())?.email;
+        if (!email) return json(401, { error: "Please sign in" });
         try {
             await firestore?.collection("broadcasts").doc(bId).update({ dismissedBy: admin.firestore.FieldValue.arrayUnion(email) });
             return json(200, { success: true });

@@ -1,3 +1,4 @@
+import { authFetch } from "./authFetch";
 import { pollWhileVisible } from "./pollWhileVisible";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
@@ -41,7 +42,8 @@ export default function BroadcastOverlay() {
 
         const poll = async () => {
             try {
-                const r = await fetch(`/api/broadcasts?email=${encodeURIComponent(email)}`);
+                const r = await authFetch(`/api/broadcasts?email=${encodeURIComponent(email)}`);
+                if (!r.ok) return; // keep what is on screen
                 const data = await r.json();
                 setBroadcast(data?.id ? data : null);
             } catch { /* keep existing state on network error */ }
@@ -76,7 +78,7 @@ export default function BroadcastOverlay() {
     const handleDismiss = async () => {
         if (!user?.email || broadcast.type !== "whats_new") return;
         setDismissing(true);
-        await fetch(`/api/broadcasts/${broadcast.id}/dismiss`, {
+        await authFetch(`/api/broadcasts/${broadcast.id}/dismiss`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email: user.email }),

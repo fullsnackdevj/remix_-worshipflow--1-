@@ -1,3 +1,4 @@
+import { authFetch } from "./authFetch";
 import { useEffect, useState } from "react";
 import { X, Heart } from "lucide-react";
 import { useAuth } from "./AuthContext";
@@ -18,7 +19,7 @@ export default function WelcomeToast() {
                 if (flags?.welcomed) return;
 
                 // Check if there's a live broadcast — if yes, defer welcome toast
-                const broadcastRes = await fetch(`/api/broadcasts?email=${encodeURIComponent(user.email!)}`);
+                const broadcastRes = await authFetch(`/api/broadcasts?email=${encodeURIComponent(user.email!)}`);
                 const broadcast = await broadcastRes.json();
                 if (broadcast?.id) return; // Broadcast takes priority — skip for now
 
