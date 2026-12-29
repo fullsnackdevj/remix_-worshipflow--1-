@@ -1,3 +1,4 @@
+import { authFetch } from "./authFetch";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "./AuthContext";
 import { useTheme } from "./ThemeContext";
@@ -508,7 +509,7 @@ export default function AdminPanel({
                 onToast?.("success", "✨ Maintenance template generated!");
             } else {
                 // What's New — always generate from recent app updates (commits).
-                const res = await fetch("/api/release-notes");
+                const res = await authFetch("/api/release-notes");
                 const data: { title?: string; message?: string; bulletPoints?: string[]; error?: string } = await res.json();
 
                 // Surface the real server error message (e.g. GitHub rate-limit) to the user
@@ -536,7 +537,8 @@ export default function AdminPanel({
     const fetchBroadcasts = async () => {
         setBLoading(true);
         try {
-            const res = await fetch("/api/broadcasts/all");
+            const res = await authFetch("/api/broadcasts/all");
+            if (!res.ok) throw new Error();
             setBroadcasts(await res.json());
         } catch { setBroadcasts([]); }
         finally { setBLoading(false); }
@@ -544,7 +546,8 @@ export default function AdminPanel({
 
     const toggleBroadcast = async (id: string, active: boolean) => {
         try {
-            await fetch(`/api/broadcasts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active }) });
+            const res = await authFetch(`/api/broadcasts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active }) });
+            if (!res.ok) throw new Error();
             onToast?.("success", active ? "Broadcast activated." : "Broadcast deactivated.");
             fetchBroadcasts();
         } catch { onToast?.("error", "Failed to update broadcast."); }
@@ -553,7 +556,8 @@ export default function AdminPanel({
     const deleteBroadcast = async (id: string) => {
         const doDelete = async () => {
             try {
-                await fetch(`/api/broadcasts/${id}`, { method: "DELETE" });
+                const res = await authFetch(`/api/broadcasts/${id}`, { method: "DELETE" });
+                if (!res.ok) throw new Error();
                 onToast?.("success", "Broadcast deleted.");
                 fetchBroadcasts();
 
@@ -574,16 +578,18 @@ export default function AdminPanel({
         if (bScheduleEnd)   schedulePayload.scheduledEnd   = new Date(bScheduleEnd).toISOString();
         try {
             if (editingBroadcastId) {
-                await fetch(`/api/broadcasts/${editingBroadcastId}`, {
+                const res = await authFetch(`/api/broadcasts/${editingBroadcastId}`, {
                     method: "PUT", headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ type: bType, title: bTitle, message: bMessage, bulletPoints, targetEmails, ...schedulePayload }),
                 });
+                if (!res.ok) throw new Error();
                 onToast?.("success", "Broadcast updated!");
             } else {
-                await fetch("/api/broadcasts", {
+                const res = await authFetch("/api/broadcasts", {
                     method: "POST", headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ type: bType, title: bTitle, message: bMessage, bulletPoints, targetEmails, ...schedulePayload }),
                 });
+                if (!res.ok) throw new Error();
                 onToast?.("success", "Broadcast created!");
             }
         } catch { onToast?.("error", "Failed to save broadcast."); }

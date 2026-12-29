@@ -1325,14 +1325,31 @@ app.post("/api/user-flags", async (req, res) => {
   } catch (e) { res.status(500).json({ error: "Failed to set flag" }); }
 });
 
+// ── Sign-in check ──────────────────────────────────────────────────────────
+// Who is asking, proven by the Google sign-in token the app sends. Null if not signed in or not on the team.
+async function caller(req: express.Request): Promise<{ email: string; isAdmin: boolean } | null> {
+  const firestore = getDb();
+  const token = (req.headers.authorization || "").replace(/^Bearer /, "");
+  if (!firestore || !token) return null;
+  try {
+    const { email } = await admin.auth().verifyIdToken(token);
+    if (!email) return null;
+    if (email === ADMIN_EMAIL) return { email, isAdmin: true };
+    const doc = await firestore.collection("approved_users").doc(email).get();
+    if (!doc.exists) return null;
+    return { email, isAdmin: doc.data()?.role === "admin" };
+  } catch (e) { console.error("sign-in check failed:", e); return null; }
+}
+
 // ── Broadcast / App Announcement endpoints ────────────────────────────────
 
 // GET /api/broadcasts — check if there's an active broadcast for this user
 app.get("/api/broadcasts", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.json(null);
-  const email = (req.query.email as string) || "";
-  if (!email) return res.json(null);
+  const who = await caller(req);
+  if (!who) return res.status(401).json(null);
+  const email = who.email;
   try {
     // No composite index needed — filter active only, sort in memory
     const snap = await firestore.collection("broadcasts")
@@ -1364,19 +1381,30 @@ app.get("/api/broadcasts", async (req, res) => {
 app.get("/api/broadcasts/all", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.json([]);
+  const who = await caller(req);
+  if (!who) return res.status(401).json([]);
   try {
     // No composite index — fetch all, sort in memory
     const snap = await firestore.collection("broadcasts").get();
     const sorted = snap.docs
       .map(d => ({ id: d.id, ...d.data() } as any))
       .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    return res.json(sorted);
+    if (who.isAdmin) return res.json(sorted);
+    // Members see only what is live and meant for them, without anyone's email
+    const now = Date.now();
+    return res.json(sorted
+      .filter(b => b.active !== false
+        && !(b.scheduledStart && new Date(b.scheduledStart).getTime() > now)
+        && !(b.scheduledEnd && new Date(b.scheduledEnd).getTime() < now)
+        && ((b.targetEmails || []).includes("__all__") || (b.targetEmails || []).includes(who.email)))
+      .map(({ targetEmails, dismissedBy, ...rest }) => rest));
   } catch (e) { res.status(500).json([]); }
 });
 
 // GET /api/release-notes — generate What's New from recent GitHub commits via Gemini AI
 // Falls back to clean commit parsing if Gemini quota is exceeded
 app.get("/api/release-notes", async (req, res) => {
+  if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only. Please reload and sign in again." });
   const REPO = "fullsnackdevj/remix_-worshipflow--1-";
 
   // 1. Fetch the 10 most recent commits from GitHub
@@ -1496,6 +1524,7 @@ Rules:
 app.post("/api/broadcasts", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.status(503).json({ error: "DB unavailable" });
+  if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only" });
   const { type, title, message, bulletPoints, targetEmails, scheduledStart, scheduledEnd } = req.body;
   if (!type || !title || !targetEmails) return res.status(400).json({ error: "Missing fields" });
   try {
@@ -1514,6 +1543,7 @@ app.post("/api/broadcasts", async (req, res) => {
 app.patch("/api/broadcasts/:id", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.status(503).json({ error: "DB unavailable" });
+  if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only" });
   const { id } = req.params;
   const { active } = req.body;
   try {
@@ -1526,6 +1556,7 @@ app.patch("/api/broadcasts/:id", async (req, res) => {
 app.delete("/api/broadcasts/:id", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.status(503).json({ error: "DB unavailable" });
+  if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only" });
   try {
     await firestore.collection("broadcasts").doc(req.params.id).delete();
     res.json({ success: true });
@@ -1536,6 +1567,7 @@ app.delete("/api/broadcasts/:id", async (req, res) => {
 app.put("/api/broadcasts/:id", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.status(503).json({ error: "DB unavailable" });
+  if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only" });
   const { title, message, bulletPoints, targetEmails, type, scheduledStart, scheduledEnd } = req.body;
   if (!title?.trim()) return res.status(400).json({ error: "Title is required" });
   try {
@@ -1556,8 +1588,8 @@ app.put("/api/broadcasts/:id", async (req, res) => {
 app.post("/api/broadcasts/:id/dismiss", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.status(503).json({ error: "DB unavailable" });
-  const { email } = req.body;
-  if (!email) return res.status(400).json({ error: "Missing email" });
+  const email = (await caller(req))?.email;
+  if (!email) return res.status(401).json({ error: "Please sign in" });
   try {
     await firestore.collection("broadcasts").doc(req.params.id).update({
       dismissedBy: admin.firestore.FieldValue.arrayUnion(email),
