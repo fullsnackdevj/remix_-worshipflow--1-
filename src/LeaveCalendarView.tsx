@@ -670,78 +670,95 @@ export default function LeaveCalendarView({
         );
       })()}
 
-      {/* Leave Details Modal */}
-      {selectedLeave && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-0">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setSelectedLeave(null)} />
-          <div className="relative w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
-              <h3 className="font-bold text-gray-900 dark:text-white">Leave Details</h3>
-              <button 
-                onClick={() => setSelectedLeave(null)}
-                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-400 transition-colors"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            
-            <div className="p-5 space-y-4">
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">Member</p>
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">{selectedLeave.memberName}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">From</p>
-                  <p className="text-sm text-gray-900 dark:text-white">{selectedLeave.startDate}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">To</p>
-                  <p className="text-sm text-gray-900 dark:text-white">{selectedLeave.endDate}</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">Status</p>
-                <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded ${
-                  selectedLeave.status === "approved" ? "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200"
-                  : selectedLeave.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200"
-                  : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
-                }`}>
-                  {selectedLeave.status.toUpperCase()}
+      {/* ── Leave Details ──────────────────────────────────────────────────── */}
+      {selectedLeave && (() => {
+        const leave = selectedLeave;
+        const at = (iso: string) => new Date(iso + "T00:00:00");
+        const start = at(leave.startDate);
+        const end = at(leave.endDate < leave.startDate ? leave.startDate : leave.endDate);
+        // Whole weeks (Sunday to Saturday) covering the leave
+        const weeks: Date[][] = [];
+        const cursor = new Date(start);
+        cursor.setDate(cursor.getDate() - cursor.getDay());
+        while (cursor <= end && weeks.length < 60) {
+          weeks.push(Array.from({ length: 7 }, (_, i) => new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + i)));
+          cursor.setDate(cursor.getDate() + 7);
+        }
+        const shownWeeks = weeks.slice(0, 5);
+        const dayCount = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+        const sundays = weeks.flat().filter(d => d.getDay() === 0 && d >= start && d <= end);
+        const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
+        const range = dayCount === 1 ? fmt(start) : `${fmt(start)} to ${fmt(end)}`;
+        const close = () => setSelectedLeave(null);
+        return (
+          <div className="fixed inset-0 z-[700] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4" onClick={close}>
+            <div role="dialog" aria-label="Leave details" onClick={e => e.stopPropagation()}
+              className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+              <div className="flex items-center gap-3">
+                <span className={`w-11 h-11 shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(leave.id)}`}>
+                  {(leave.memberName || "?")[0].toUpperCase()}
                 </span>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-lg font-bold break-words text-gray-900 dark:text-white">{leave.memberName}</h3>
+                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                    leave.status === "approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+                    : leave.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200"
+                    : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+                  }`}>{leave.status === "pending" ? "Waiting for approval" : leave.status === "approved" ? "Approved" : "Rejected"}</span>
+                </div>
+                <button onClick={close} aria-label="Close" className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+                  <X size={16} />
+                </button>
               </div>
-              {selectedLeave.reason && (
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">Reason</p>
-                  <p className="text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-800 p-3 rounded-xl">{selectedLeave.reason}</p>
+
+              <div className="space-y-1">
+                {shownWeeks.map(week => (
+                  <div key={week[0].getTime()} className="grid grid-cols-7 gap-1 text-center">
+                    {week.map(d => {
+                      const off = d >= start && d <= end;
+                      return (
+                        <span key={d.getTime()} data-off={off || undefined}
+                          className={`rounded-xl py-1.5 border ${off ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white"}`}>
+                          <span className={`block text-[11px] font-bold ${off ? "text-white" : "text-gray-400"}`}>{d.toLocaleDateString("en-US", { weekday: "short" })}</span>
+                          <span className="block text-[15px] font-extrabold">{d.getDate()}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ))}
+                {weeks.length > shownWeeks.length && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">And {weeks.length - shownWeeks.length} more week{weeks.length - shownWeeks.length > 1 ? "s" : ""}.</p>
+                )}
+              </div>
+
+              <p className="text-[13px] font-bold text-gray-900 dark:text-white">
+                {range} · {dayCount} day{dayCount > 1 ? "s" : ""}
+                {sundays.length === 1 ? ` · includes Sunday, ${fmt(sundays[0])}` : sundays.length > 1 ? ` · includes ${sundays.length} Sundays` : ""}
+              </p>
+
+              {leave.reason && (
+                <div className="rounded-xl px-3 py-2.5 bg-gray-100 dark:bg-gray-700/40">
+                  <p className="text-xs font-bold text-gray-500 dark:text-gray-400">Reason</p>
+                  <p className="text-sm whitespace-pre-wrap break-words text-gray-800 dark:text-gray-200">{leave.reason}</p>
                 </div>
               )}
-            </div>
 
-            {/* Actions for Admin / Owner */}
-            <div className="p-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 flex flex-col gap-2">
-              {canApprove && selectedLeave.status === "pending" && (
-                <div className="flex gap-2 w-full">
-                  <button 
-                    onClick={() => { handleUpdateStatus(selectedLeave.id, "approved"); setSelectedLeave(null); }}
-                    className="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl transition-colors"
-                  >Approve</button>
-                  <button 
-                    onClick={() => { handleUpdateStatus(selectedLeave.id, "rejected"); setSelectedLeave(null); }}
-                    className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl transition-colors"
-                  >Reject</button>
+              {canApprove && leave.status === "pending" && (
+                <div className="flex gap-2">
+                  <button onClick={() => { handleUpdateStatus(leave.id, "rejected"); close(); }}
+                    className="flex-1 min-h-[48px] rounded-2xl text-sm font-bold text-white bg-red-600 hover:bg-red-700">Reject</button>
+                  <button onClick={() => { handleUpdateStatus(leave.id, "approved"); close(); }}
+                    className="flex-1 min-h-[48px] rounded-2xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700">Approve</button>
                 </div>
               )}
               {isAdmin && (
-                <button 
-                  onClick={() => { handleDeleteLeave(selectedLeave.id); setSelectedLeave(null); }}
-                  className="w-full bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 font-bold py-2.5 rounded-xl transition-colors"
-                >Delete Request</button>
+                <button onClick={() => { handleDeleteLeave(leave.id); close(); }}
+                  className="w-full min-h-[40px] text-[13px] font-bold text-red-600 dark:text-red-400">Delete request</button>
               )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
     </div>
   );
