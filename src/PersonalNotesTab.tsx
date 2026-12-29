@@ -1,3 +1,4 @@
+import { ensureOk } from "./ensureOk";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -426,7 +427,7 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ userId, ...data }),
         });
-        const { id } = await res.json();
+        const { id } = await ensureOk(res).json();
         if (id) setNotes(prev => prev.map(n => n.id === tempId ? { ...n, id } : n));
         onToast?.("success", "Personal note saved. 🔒");
       } catch {
@@ -445,7 +446,7 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, pinned }),
-      });
+      }).then(ensureOk);
     } catch {
       setNotes(prev => prev.map(n => n.id === id ? { ...n, pinned: !pinned } : n));
       onToast?.("error", "Failed to update pin.");

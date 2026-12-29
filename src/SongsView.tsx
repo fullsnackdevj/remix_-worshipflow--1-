@@ -1,3 +1,4 @@
+import { ensureOk } from "./ensureOk";
 import React, { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } from "react";
 import { gsap } from "gsap";
 import { toSafeTitle } from "./utils/textFormatting";
@@ -1140,7 +1141,7 @@ showToast("error", "Failed to delete song. Please try again.");
       onConfirm: async () => {
         closeConfirm();
         try {
-          await Promise.all(selectedSongIds.map(id => fetch(`/api/songs/${id}`, { method: "DELETE" })));
+          await Promise.all(selectedSongIds.map(id => fetch(`/api/songs/${id}`, { method: "DELETE" }).then(ensureOk)));
           setSelectedSongIds([]);
           setIsSelectionMode(false);
           clearSongsCache();
@@ -1167,7 +1168,7 @@ showToast("error", "Failed to delete some songs. Please try again.");
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: newTagName, color: newTagColor }),
-      });
+      }).then(ensureOk);
       setNewTagName("");
       fetchTags();
 showToast("success", "Tag created!");
@@ -1187,7 +1188,7 @@ showToast("error", "Failed to create tag. Try again.");
       onConfirm: async () => {
         closeConfirm();
         try {
-          await fetch(`/api/tags/${id}`, { method: "DELETE" });
+          await fetch(`/api/tags/${id}`, { method: "DELETE" }).then(ensureOk);
           clearSongsCache();
           fetchSongs();
 showToast("success", "Tag deleted successfully.");

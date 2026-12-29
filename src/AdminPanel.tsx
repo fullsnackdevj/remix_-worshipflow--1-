@@ -273,7 +273,7 @@ function PokeAll({ onlineUsers, senderId, senderName, senderPhoto }: {
     senderName: string;
     senderPhoto: string;
 }) {
-    const [state, setState] = useState<"idle" | "composing" | "sending" | "sent">("idle");
+    const [state, setState] = useState<"idle" | "composing" | "sending" | "sent" | "error">("idle");
     const [message, setMessage] = useState("");
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -297,7 +297,7 @@ function PokeAll({ onlineUsers, senderId, senderName, senderPhoto }: {
         if (state === "sending" || targets.length === 0) return;
         setState("sending");
         const msg = message.trim() || "👉 Hey everyone, are you there?";
-        await Promise.allSettled(
+        const results = await Promise.allSettled(
             targets.map(u =>
                 fetch("/api/poke", {
                     method: "POST",
@@ -306,14 +306,19 @@ function PokeAll({ onlineUsers, senderId, senderName, senderPhoto }: {
                 })
             )
         );
-        setState("sent");
-        setTimeout(() => setState("idle"), 3000);
+        const delivered = results.some(r => r.status === "fulfilled" && r.value.ok);
+        setState(delivered ? "sent" : "error");
+        setTimeout(() => setState("idle"), delivered ? 3000 : 2000);
     };
 
     if (targets.length === 0) return null;
 
     if (state === "sent") return (
         <span className="text-[11px] font-bold text-emerald-500 animate-pulse">✓ Poked everyone!</span>
+    );
+
+    if (state === "error") return (
+        <span role="alert" className="text-[11px] font-bold text-red-500">Couldn't poke. Try again.</span>
     );
 
     return (
@@ -677,7 +682,7 @@ export default function AdminPanel({
         try {
             const res = await fetch("/api/activity/sessions");
             const data = await res.json();
-            setActivityData(data);
+            if (res.ok) setActivityData({ online: data?.online ?? [], lastLogins: data?.lastLogins ?? [] });
         } catch { /* silent */ }
     }, []);
 

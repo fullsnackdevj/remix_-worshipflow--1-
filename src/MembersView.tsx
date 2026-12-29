@@ -1,3 +1,4 @@
+import { ensureOk } from "./ensureOk";
 import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { gsap } from "gsap";
 import DatePicker from "./DatePicker";
@@ -284,8 +285,7 @@ export default function MembersView({
       onConfirm: async () => {
         setAllMembers(prev => { const u = prev.filter(m => m.id !== id); writeCache(u); return u; });
         setView("list"); setSelectedMember(null); closeConfirm();
-        showToast("success", `"${member?.name}" removed.`);
-        try { await fetch(`/api/members/${id}`, { method: "DELETE" }); }
+        try { await fetch(`/api/members/${id}`, { method: "DELETE" }).then(ensureOk); showToast("success", `"${member?.name}" removed.`); }
         catch { showToast("error", "Failed. Restoring..."); clearCache(); fetchMembers(); }
       }
     });

@@ -1,3 +1,4 @@
+import { ensureOk } from "./ensureOk";
 import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -616,7 +617,7 @@ export default function TeamNotesView({
             ...data,
           }),
         });
-        const { id } = await res.json();
+        const { id } = await ensureOk(res).json();
         if (id) setNotes((prev) => prev.map((n) => (n.id === tempId ? { ...n, id } : n)));
       } catch {
         setNotes((prev) => prev.filter((n) => n.id !== tempId));
@@ -634,7 +635,7 @@ export default function TeamNotesView({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pinned }),
-      });
+      }).then(ensureOk);
     } catch {
       setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, pinned: !pinned } : n)));
       onToast?.("error", "Failed to update pin.");
@@ -690,7 +691,7 @@ export default function TeamNotesView({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, liked }),
-      });
+      }).then(ensureOk);
     } catch {
       onToast?.("error", "Failed to update like.");
       fetchNotes();
