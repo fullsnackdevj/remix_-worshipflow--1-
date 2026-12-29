@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { ChevronLeft, ChevronRight, ChevronDown, Plus, CalendarOff, Trash2, X, Loader2, CheckCircle2, AlertCircle, List, Calendar as CalendarIcon, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, Plus, Trash2, X, Loader2, List, Calendar as CalendarIcon, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { Member } from "./types";
-import DatePicker from "./DatePicker";
 
 export interface LeaveRequest {
   id: string;
@@ -59,6 +58,10 @@ export default function LeaveCalendarView({
   const [formReason, setFormReason] = useState("");
   const [formMemberId, setFormMemberId] = useState(""); // For admins to submit on behalf of others
 
+  // Month shown in the form's calendar, and whether the next tap picks the last day
+  const [formMonth, setFormMonth] = useState(() => new Date());
+  const [pickingEnd, setPickingEnd] = useState(false);
+
   const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
 
   // Only admin can approve/reject/delete
@@ -97,6 +100,9 @@ export default function LeaveCalendarView({
     setFormEndDate(date || "");
     setFormReason("");
     setFormMemberId(myMemberProfile?.id || "");
+    const shown = date ? new Date(date + "T00:00:00") : new Date();
+    setFormMonth(new Date(shown.getFullYear(), shown.getMonth(), 1));
+    setPickingEnd(!!date);
     setShowRequestForm(true);
   };
 
@@ -560,113 +566,109 @@ export default function LeaveCalendarView({
         );
       })()}
 
-      {/* ── Request Form Modal ──────────────────────────────────────────────── */}
-      {showRequestForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col border border-gray-200 dark:border-gray-800">
-            {/* Header */}
-            <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gray-50 dark:bg-gray-900/50">
-              <div className="flex items-center gap-2 text-teal-600 dark:text-teal-400">
-                <CalendarOff size={18} />
-                <h3 className="font-bold">Request Leave</h3>
-              </div>
-              <button 
-                onClick={() => setShowRequestForm(false)}
-                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-400 transition-colors"
-              >
-                <X size={16} />
-              </button>
-            </div>
+      {/* ── Request Form ────────────────────────────────────────────────────── */}
+      {showRequestForm && (() => {
+        const year = formMonth.getFullYear();
+        const month = formMonth.getMonth();
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const isoOf = (day: number) => `${year}-${pad(month + 1)}-${pad(day)}`;
+        const short = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        const dayCount = formStartDate && formEndDate
+          ? Math.round((Date.parse(formEndDate) - Date.parse(formStartDate)) / 86400000) + 1 : 0;
+        const pickDay = (iso: string) => {
+          if (pickingEnd && iso >= formStartDate) { setFormEndDate(iso); setPickingEnd(false); }
+          else { setFormStartDate(iso); setFormEndDate(iso); setPickingEnd(true); }
+        };
+        const step = (by: number) => setFormMonth(new Date(year, month + by, 1));
+        const label = "block text-[13px] font-bold text-gray-900 dark:text-white";
+        const field = "mt-1.5 w-full min-h-[44px] rounded-xl px-3 text-sm font-normal bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500";
+        const navBtn = "w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 disabled:opacity-30";
+        return (
+          <div className="fixed inset-0 z-[700] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4" onClick={() => !isSubmitting && setShowRequestForm(false)}>
+            <div role="dialog" aria-label="Request leave" onClick={e => e.stopPropagation()}
+              className="w-full sm:max-w-md max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+              <h3 className="shrink-0 px-5 pt-5 pb-3 text-xl font-extrabold text-gray-900 dark:text-white">Request leave</h3>
 
-            {/* Body */}
-            <div className="p-5 space-y-4">
-              
-              {isAdmin && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                    Member (Admin override)
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-3 space-y-3">
+                {isAdmin && (
+                  <label className={label}>Member
+                    <select value={formMemberId} onChange={(e) => setFormMemberId(e.target.value)} className={field}>
+                      <option value="" disabled>Select member...</option>
+                      {allMembers.map(m => (
+                        <option key={m.id} value={m.id}>{m.name}</option>
+                      ))}
+                    </select>
                   </label>
-                  <select
-                    value={formMemberId}
-                    onChange={(e) => setFormMemberId(e.target.value)}
-                    className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500 outline-none"
-                  >
-                    <option value="" disabled>Select member...</option>
-                    {allMembers.map(m => (
-                      <option key={m.id} value={m.id}>{m.name}</option>
+                )}
+
+                <div className="rounded-2xl p-2.5 border border-gray-200 dark:border-gray-700">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <button type="button" onClick={() => step(-1)} disabled={isoOf(1).slice(0, 7) <= todayStr.slice(0, 7)} aria-label="Previous month" className={navBtn}><ChevronLeft size={16} /></button>
+                    <span className="text-sm font-bold text-gray-900 dark:text-white">{formMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>
+                    <button type="button" onClick={() => step(1)} aria-label="Next month" className={navBtn}><ChevronRight size={16} /></button>
+                  </div>
+                  <div className="grid grid-cols-7 gap-y-0.5 text-center">
+                    {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                      <span key={i} className="text-[11px] font-bold text-gray-400">{d}</span>
                     ))}
-                  </select>
+                    {Array.from({ length: new Date(year, month, 1).getDay() }, (_, i) => <span key={`blank${i}`} />)}
+                    {Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => {
+                      const iso = isoOf(i + 1);
+                      const isEdge = iso === formStartDate || iso === formEndDate;
+                      const isBetween = iso > formStartDate && iso < formEndDate && !!formStartDate;
+                      return (
+                        <button key={iso} type="button" onClick={() => pickDay(iso)} disabled={iso < todayStr}
+                          aria-label={short(iso)} aria-pressed={isEdge || isBetween}
+                          className={`min-h-[40px] text-[13px] font-bold disabled:opacity-30 ${
+                            isEdge ? "rounded-xl bg-indigo-600 text-white"
+                              : isBetween ? "bg-indigo-100 dark:bg-indigo-900/50 text-indigo-900 dark:text-indigo-100"
+                              : "rounded-xl text-gray-900 dark:text-white enabled:hover:bg-gray-100 dark:enabled:hover:bg-gray-700"
+                          }`}>
+                          {i + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                    Start Date
-                  </label>
-                  <DatePicker 
-                    value={formStartDate} 
-                    onChange={setFormStartDate}
-                    className="w-full"
-                    min={todayStr}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                    End Date
-                  </label>
-                  <DatePicker 
-                    value={formEndDate} 
-                    onChange={setFormEndDate}
-                    className="w-full"
-                    min={formStartDate || todayStr}
-                  />
-                </div>
-              </div>
+                <p className="text-sm font-bold text-gray-900 dark:text-white" aria-live="polite">
+                  {!dayCount ? "Tap the first day"
+                    : `${dayCount === 1 ? short(formStartDate) : `${short(formStartDate)} to ${short(formEndDate)}`} · ${dayCount} day${dayCount > 1 ? "s" : ""}`}
+                  {pickingEnd && dayCount > 0 && <span className="block text-xs font-normal text-gray-500 dark:text-gray-400">Tap a later day if you need more than one.</span>}
+                </p>
 
-              <div>
-                <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                  Reason (Required)
+                <label className={label}>Reason
+                  <textarea
+                    value={formReason}
+                    onChange={(e) => setFormReason(e.target.value)}
+                    placeholder="Vacation, sick, personal…"
+                    className={`${field} min-h-[72px] py-2.5 resize-y`}
+                  />
                 </label>
-                <textarea
-                  value={formReason}
-                  onChange={(e) => setFormReason(e.target.value)}
-                  placeholder="e.g. Vacation, Sick, Personal..."
-                  className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-teal-500 outline-none min-h-[80px] resize-y"
-                />
-              </div>
 
-              {/* Notice */}
-              <div className="flex gap-3 items-start bg-teal-50 dark:bg-teal-900/20 text-teal-800 dark:text-teal-300 p-3 rounded-xl text-xs">
-                <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                <p>
-                  All leave requests must be approved by an admin or leader. If your approved leave falls on a Mid-Week or Sunday service date, you won't be added to the schedule lineup.
+                <p className="rounded-xl px-3 py-2.5 text-xs bg-indigo-50 dark:bg-indigo-900/30 text-indigo-900 dark:text-indigo-100">
+                  An admin approves each request. Once approved, you won't be added to the lineup for Midweek or Sunday services on those dates.
                 </p>
               </div>
 
-            </div>
-
-            {/* Footer */}
-            <div className="p-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 flex justify-end gap-2">
-              <button
-                onClick={() => setShowRequestForm(false)}
-                className="px-4 py-2 text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800 rounded-xl transition-colors"
-                disabled={isSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSubmitLeave}
-                disabled={isSubmitting || !formStartDate || !formEndDate || !formMemberId || !formReason.trim()}
-                className="flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all shadow-md shadow-teal-500/20"
-              >
-                {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                Submit Request
-              </button>
+              <div className="shrink-0 flex gap-2 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <button onClick={() => setShowRequestForm(false)} disabled={isSubmitting}
+                  className="min-h-[46px] px-5 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSubmitLeave}
+                  disabled={isSubmitting || !formStartDate || !formEndDate || !formMemberId || !formReason.trim()}
+                  className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+                  Send request
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Leave Details Modal */}
       {selectedLeave && (
