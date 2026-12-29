@@ -139,6 +139,15 @@ function timeAgo(iso: string): string {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
+// Day heading for the notifications list (local calendar days)
+function notifDay(iso: string): "Today" | "Yesterday" | "Earlier" {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const t = new Date(iso).getTime();
+  if (t >= start.getTime()) return "Today";
+  start.setDate(start.getDate() - 1);
+  return t >= start.getTime() ? "Yesterday" : "Earlier";
+}
+
 function eventEmoji(name: string): string {
   const n = name.toLowerCase();
   if (n.includes("sunday")) return "🙌";
@@ -1560,25 +1569,23 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                   {/* Mobile backdrop */}
                   <div className="fixed inset-0 z-[199] sm:hidden" onClick={() => setNotifOpen(false)} />
                   <div
-                    className="fixed inset-x-0 top-[64px] bottom-0 sm:bottom-auto sm:inset-x-auto sm:absolute sm:top-full sm:mt-2 sm:left-auto sm:right-0 z-[200] sm:w-[370px] bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 sm:border sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+                    className="fixed inset-x-0 top-[64px] bottom-0 sm:bottom-auto sm:inset-x-auto sm:absolute sm:top-full sm:mt-2 sm:left-auto sm:right-0 z-[200] sm:w-[390px] bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 sm:border sm:rounded-[22px] shadow-2xl overflow-hidden flex flex-col"
                   >
                     {/* Header */}
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-700 shrink-0">
-                      <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5"><Bell size={14} /> Notifications
-                        {unreadCount > 0 && <span className="ml-2 text-[10px] bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 px-1.5 py-0.5 rounded-full font-bold">{unreadCount} new</span>}
-                      </h3>
-                      <div className="flex items-center gap-2">
-                        {unreadCount > 0 && (
-                          <button onClick={markAllRead} className="text-xs text-indigo-500 hover:text-indigo-700 font-medium transition-colors">Mark all read</button>
-                        )}
-                        {notifications.length > 0 && (
-                          <button onClick={clearAllNotifs} className="text-xs text-red-400 hover:text-red-600 font-medium transition-colors" title="Clear all notifications">Clear all</button>
-                        )}
-                      </div>
+                    <div className="flex flex-wrap items-center gap-1.5 px-3.5 py-3 border-b border-gray-200 dark:border-gray-700 shrink-0">
+                      <h3 className="text-[17px] font-extrabold text-gray-900 dark:text-white whitespace-nowrap">Notifications</h3>
+                      {unreadCount > 0 && <span className="text-[11px] font-extrabold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 rounded-full whitespace-nowrap">{unreadCount} new</span>}
+                      <span className="flex-1" />
+                      {unreadCount > 0 && (
+                        <button onClick={markAllRead} className="min-h-[32px] px-2.5 rounded-[11px] bg-gray-100 dark:bg-gray-800 text-xs font-extrabold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Mark all read</button>
+                      )}
+                      {notifications.length > 0 && (
+                        <button onClick={clearAllNotifs} className="min-h-[32px] px-2.5 rounded-[11px] bg-gray-100 dark:bg-gray-800 text-xs font-extrabold text-red-500 dark:text-red-400 whitespace-nowrap" title="Clear all notifications">Clear all</button>
+                      )}
                     </div>
 
                     {/* List — scrolls freely on mobile (full height), capped on desktop */}
-                    <div className="flex-1 overflow-y-auto sm:max-h-[420px] divide-y divide-gray-100 dark:divide-gray-700/60">
+                    <div className="flex-1 overflow-y-auto sm:max-h-[500px] pb-2">
                       {/* Live Designer Status Reminders (only for assigned designer, removed once Slides Done) */}
                       {myPendingDesigns.map(d => (
                         <button
@@ -1588,74 +1595,79 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                             setPendingDesignDraftId(d.id);
                             setCurrentView("design-requests");
                           }}
-                          className="w-full flex items-start gap-3 px-4 py-3 text-left bg-violet-50/70 dark:bg-violet-900/20 hover:bg-violet-100/70 dark:hover:bg-violet-900/30 transition-colors"
+                          className="w-full flex items-start gap-3 pl-4 pr-3 py-2.5 text-left bg-violet-50 dark:bg-violet-900/20 hover:bg-violet-100 dark:hover:bg-violet-900/30 shadow-[inset_3px_0_0_#8b5cf6] transition-colors"
                         >
-                          <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center text-white shrink-0 mt-0.5">
-                            <Palette size={14} />
+                          <div className="w-[38px] h-[38px] rounded-full bg-violet-600 flex items-center justify-center text-white shrink-0">
+                              <Palette size={17} />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start gap-1">
-                              <p className="text-xs font-bold text-gray-900 dark:text-white leading-tight flex-1">
-                                Design Status Update Needed
+                              <p className="text-[13px] font-extrabold text-gray-900 dark:text-white leading-snug flex-1">
+                                  Design Status Update Needed
                               </p>
                               <span className="shrink-0 w-2 h-2 rounded-full bg-violet-500 mt-1" />
                             </div>
-                            <p className="text-[11px] text-gray-600 dark:text-gray-300 mt-0.5 leading-tight">
-                              &ldquo;{d.title || "Sermon Slides"}&rdquo; is still In Design. Mark it as Slides Done if finished!
+                            <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 leading-snug">
+                                &ldquo;{d.title || "Sermon Slides"}&rdquo; is still In Design. Mark it as Slides Done if finished!
                             </p>
-                            <p className="text-[10px] text-violet-600 dark:text-violet-300 font-semibold mt-1">
-                              Tap to open card &rarr;
+                            <p className="text-[11px] text-violet-600 dark:text-violet-300 font-semibold mt-1">
+                                Tap to open card &rarr;
                             </p>
                           </div>
                         </button>
                       ))}
                       {notifications.length === 0 && myPendingDesigns.length === 0 ? (
-                        <div className="px-4 py-10 text-center">
-                          <Bell size={28} className="text-gray-300 mb-2" />
-                          <p className="text-sm text-gray-400">You're all caught up!</p>
+                        <div className="px-5 py-14 flex flex-col items-center text-center">
+                            <span className="w-16 h-16 rounded-[22px] bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3"><Bell size={28} className="text-gray-400" /></span>
+                            <p className="text-sm font-bold text-gray-500 dark:text-gray-400">You're all caught up!</p>
                         </div>
-                      ) : notifications.map(n => (
-                        <div
-                          key={n.id}
-                          className={`group relative flex items-start gap-3 px-4 py-3 transition-colors ${n.isRead ? "hover:bg-gray-50 dark:hover:bg-gray-700/30" : "bg-indigo-50/40 dark:bg-indigo-900/10 hover:bg-indigo-50/70 dark:hover:bg-indigo-900/20"}`}
-                        >
+                      ) : (["Today", "Yesterday", "Earlier"] as const).map(day => {
+                          const inDay = notifications.filter(n => notifDay(n.createdAt) === day);
+                          return inDay.length === 0 ? null : (
+                          <React.Fragment key={day}>
+                          <p className="px-4 pt-3 pb-1 text-xs font-extrabold text-gray-500 dark:text-gray-400">{day}</p>
+                          {inDay.map(n => (
+                          <div
+                            key={n.id}
+                            className={`relative flex items-start gap-1 pl-4 pr-2 py-2.5 transition-colors ${n.isRead ? "hover:bg-gray-50 dark:hover:bg-gray-800/60" : "bg-indigo-50/70 dark:bg-indigo-900/20 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 shadow-[inset_3px_0_0_#6366f1]"}`}
+                          >
                           {/* Clickable main area */}
                           <button
                             onClick={() => markOneRead(n.id, n.type, n.resourceId, n.resourceDate)}
                             className="flex items-start gap-3 flex-1 min-w-0 text-left"
                             title={`Open ${n.type === "new_song" ? "song" : n.type === "access_request" ? "admin panel" : (n.type === "leave_requested" || n.type === "leave_status_updated" || n.type === "leave_reminder") ? "leave calendar" : "event"}`}
                           >
-                            {/* Actor photo */}
-                            <div className="shrink-0 mt-0.5">
-                              {n.actorPhoto
-                                ? <img src={n.actorPhoto} alt={n.actorName} className="w-8 h-8 rounded-full border-2 border-indigo-400 object-cover" />
-                                : <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white">{notifIcon[n.type] || <Bell size={14} />}</div>
-                              }
-                            </div>
-                            <div className="flex-1 min-w-0 pr-6">
-                              <div className="flex items-start gap-1">
-                                <p className="text-xs font-semibold text-gray-900 dark:text-white leading-tight flex-1">{n.message}</p>
-                                {!n.isRead && <span className="shrink-0 w-2 h-2 rounded-full bg-indigo-500 mt-1" />}
+                              {/* Actor photo, with a small badge for the kind of notice */}
+                              <div className="relative shrink-0">
+                                {n.actorPhoto
+                                  ? <>
+                                      <img src={n.actorPhoto} alt={n.actorName} className="w-[38px] h-[38px] rounded-full object-cover" />
+                                      <span className="absolute -right-1 -bottom-1 w-[19px] h-[19px] rounded-full bg-indigo-600 text-white flex items-center justify-center [&_svg]:w-[11px] [&_svg]:h-[11px] [&_svg]:!text-white">{notifIcon[n.type] || <Bell size={11} />}</span>
+                                    </>
+                                  : <div className="w-[38px] h-[38px] rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white">{notifIcon[n.type] || <Bell size={14} />}</div>
+                                }
                               </div>
-                              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-tight">{n.subMessage}</p>
-                              <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">{timeAgo(n.createdAt)}</p>
-                            </div>
-                          </button>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-[13px] font-extrabold text-gray-900 dark:text-white leading-snug">{n.message}</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">{n.subMessage}</p>
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{timeAgo(n.createdAt)}</p>
+                              </div>
+                            </button>
 
                           {/* Per-item action menu button */}
-                          <div className="absolute right-3 top-3">
-                            <button
+                          <div className="relative shrink-0">
+                              <button
                               onClick={(e) => { e.stopPropagation(); setNotifActionFor(notifActionFor === n.id ? null : n.id); }}
-                              className="opacity-0 group-hover:opacity-100 p-1 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                              className="w-[30px] h-[30px] flex items-center justify-center rounded-[10px] text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                               title="More options"
                             >
                               <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><circle cx="8" cy="2" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="8" cy="14" r="1.5" /></svg>
                             </button>
                             {notifActionFor === n.id && (
-                              <div className="absolute right-0 top-6 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl shadow-lg z-10 overflow-hidden min-w-[140px]">
+                              <div ref={el => el?.scrollIntoView({ block: "nearest" })} className="absolute right-0 top-8 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-[14px] shadow-lg z-10 overflow-hidden min-w-[160px]">
                                 {n.isRead ? (
                                   <button onClick={() => markOneUnread(n.id)} className="w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center gap-2">
-                                    <span>🔵</span> Mark as unread
+                                    <Mail size={13} /> Mark as unread
                                   </button>
                                 ) : (
                                   <button onClick={() => { setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, isRead: true } : x)); setNotifActionFor(null); fetch("/api/notifications/read", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: user?.uid, notifId: n.id }) }); }} className="w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center gap-2">
@@ -1667,9 +1679,12 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                                 </button>
                               </div>
                             )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                          ))}
+                          </React.Fragment>
+                          );
+                        })}
                     </div>
                   </div>
                 </>
