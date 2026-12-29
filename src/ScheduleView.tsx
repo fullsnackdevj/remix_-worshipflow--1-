@@ -39,6 +39,7 @@ function eventColor(name: string): { dot: string; edge: string } {
 const scheduleName = (s: Schedule): string =>
   (s as any).eventName || (s.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
 
+const LIST_CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60";
 const TOOL_BTN = "flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-sm font-bold whitespace-nowrap transition-colors";
 const TOOL_IDLE = "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700";
 
@@ -1032,7 +1033,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                   {[...weeks].map(([weekStart, weekItems]) => (
                     <section key={weekStart} data-week className="mt-5 first:mt-0">
                       <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-1.5">Week of {weekStart}</h3>
-                      <div className="ml-[7px] pl-5 border-l-2 border-gray-200 dark:border-gray-700">
+                      <div className="ml-[7px] pl-5 border-l-2 border-gray-200 dark:border-gray-700 space-y-2">
                         {weekItems.map(item => {
                           const d = new Date(item.date + "T00:00:00");
                           const isPast = item.date < todayStr;
@@ -1041,10 +1042,10 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                           const dot = item.kind === "event" ? eventColor(name).dot : "bg-pink-500";
                           return (
                             <div key={item.kind === "event" ? item.data.id : `bday-${item.date}`}
-                              className={`relative border-b border-gray-200 dark:border-gray-700/60 ${isPast ? "opacity-60" : ""}`}>
-                              <span className={`absolute -left-[27px] top-4 w-3 h-3 rounded-full ${dot}`} />
+                              className={`relative ${isPast ? "opacity-80" : ""}`}>
+                              <span className={`absolute -left-[27px] top-[18px] w-3 h-3 rounded-full ${dot}`} />
                               {item.kind === "bday" ? (
-                                <div data-bday className="py-2.5">
+                                <div data-bday className={`${LIST_CARD} px-4 py-3`}>
                                   <p className="text-xs text-gray-500 dark:text-gray-400">{when}</p>
                                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-gray-900 dark:text-white">
                                     <span>🎂</span>
@@ -1060,7 +1061,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                               ) : (
                                 <>
                                   <button type="button" data-event onClick={() => openEventById(item.data.id, item.date)}
-                                    className={`block w-full text-left py-2.5 pr-14 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800/70 ${selectedEventId === item.data.id ? "bg-gray-100 dark:bg-gray-800" : ""}`}>
+                                    className={`${LIST_CARD} block w-full text-left pl-4 pr-16 py-3 transition-colors hover:border-indigo-400 dark:hover:border-indigo-500 ${selectedEventId === item.data.id ? "ring-2 ring-indigo-500" : ""}`}>
                                     <span className="block text-xs text-gray-500 dark:text-gray-400">{when}</span>
                                     <span className="block text-sm font-bold text-gray-900 dark:text-white">{name}</span>
                                     {item.data.worshipLeader && <span className="block text-xs text-gray-500 dark:text-gray-400">Led by {item.data.worshipLeader.name}</span>}
@@ -1068,7 +1069,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                                   </button>
                                   <button type="button" title="Copy event details" aria-label="Copy event details"
                                     onClick={() => copyEvent(item.data)}
-                                    className={`absolute top-2.5 right-0 ${TOOL_BTN} ${TOOL_IDLE} min-w-[44px]`}>
+                                    className="absolute top-1/2 -translate-y-1/2 right-3 w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
                                     <Copy size={15} />
                                   </button>
                                 </>
