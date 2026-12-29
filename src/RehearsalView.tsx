@@ -172,6 +172,13 @@ interface RehearsalViewProps {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
+// A line made only of chord names (and bar marks) is highlighted on the phone screen
+const CHORD_TOKEN = /^[A-G](#|b)?(maj|min|m|dim|aug|sus|add)?\d*((sus|add|maj)\d+)?(\/[A-G](#|b)?)?$/;
+const isChordLine = (line: string) => {
+    const tokens = line.trim().split(/[\s|()\-–]+/).filter(t => t && !/^x?\d+x?$/i.test(t));
+    return tokens.length > 0 && tokens.every(t => CHORD_TOKEN.test(t));
+};
+
 export default function RehearsalView({
     allSchedules, allSongs, lineupTracks, onOpenLineup, isLineupOpen = false, isLibraryOpen = false,
     currentUser, canEditSong = false, onSongUpdated, showToast, onFullscreenChange,
@@ -187,6 +194,8 @@ export default function RehearsalView({
     const [mobileTab, setMobileTab] = useState<"lyrics" | "chords">("lyrics");
     // Mobile fullscreen overlay — notify parent when it changes so top header can be hidden
     const [mobileFullscreen, setMobileFullscreen] = useState<boolean>(false);
+    // Phone "more" panel: service, text size, edit and lineup
+    const [mobileMenu, setMobileMenu] = useState(false);
     useEffect(() => { onFullscreenChange?.(mobileFullscreen); }, [mobileFullscreen, onFullscreenChange]);
 
     // ── Font-size zoom (11 → 24 px, step 1, persisted) ───────────────────────
@@ -748,78 +757,163 @@ export default function RehearsalView({
         </div>
     );
 
-    // ── Mobile: tab-switcher layout (Lyrics / Chords) ─────────────────────────
+    // ── Mobile: words first, with everything else under ⋯ ─────────────────────
+    const phoneEdit = mobileTab === "lyrics" ? lyricsEdit : chordsEdit;
+    const phoneSaving = mobileTab === "lyrics" ? isSavingLyrics : isSavingChords;
+    const phoneText = mobileTab === "lyrics" ? (currentSong?.lyrics ?? "") : transposedChords;
+    const nameOf = (ev: any) => ev.eventName || (ev.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
+    const shortDate = (date: string) => new Date(date + "T00:00:00").toLocaleDateString("en", { month: "short", day: "numeric" });
+    const PHONE_BTN = "shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 disabled:opacity-30";
+    const lineupBusy = isLineupOpen || isLibraryOpen;
+
     const mobileLayout = (
         <div
-            className="flex md:hidden flex-col h-full overflow-hidden"
+            className="flex md:hidden flex-col h-full overflow-hidden bg-white dark:bg-gray-900"
             onTouchStart={onTouchStart}
             onTouchEnd={onTouchEnd}
         >
-            {/* ── Tab bar ── */}
-            <div className="shrink-0 flex items-center gap-2 px-3 py-2 bg-gray-900 border-b border-white/[0.06]">
-                <div className="flex flex-1 rounded-2xl p-1 gap-1 bg-white/[0.04]">
-                    <button
-                        onClick={() => setMobileTab("lyrics")}
-                        className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all active:scale-95 ${
-                            mobileTab === "lyrics"
-                                ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md"
-                                : "text-white/40"
-                        }`}
-                    >
-                        <BookOpen size={16} />
-                        Lyrics
-                    </button>
-                    <button
-                        onClick={() => setMobileTab("chords")}
-                        className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all active:scale-95 ${
-                            mobileTab === "chords"
-                                ? "bg-gradient-to-r from-violet-700 to-purple-600 text-white shadow-md"
-                                : "text-white/40"
-                        }`}
-                    >
-                        <Guitar size={16} />
-                        Chords
-                    </button>
+            <div className="shrink-0 flex items-center gap-2 px-3 py-2.5 border-b border-gray-200 dark:border-gray-800">
+                <button type="button" onClick={goPrev} disabled={!canPrev} aria-label="Previous song" className={PHONE_BTN}>
+                    <ChevronLeft size={20} />
+                </button>
+                <div className="flex-1 min-w-0 text-center">
+                    <p className="text-base font-extrabold text-gray-900 dark:text-white truncate">
+                        {currentSong?.title ?? (safeActiveSong === "joyful" ? "Joyful" : "Solemn")}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                        {safeActiveSong === "joyful" ? "Joyful" : "Solemn"}
+                        {songs.length > 1 && ` ${songs.indexOf(safeActiveSong) + 1}/${songs.length}`}
+                        {` · ${nameOf(event)}, ${shortDate(event.date)}`}
+                    </p>
                 </div>
+                <button type="button" onClick={goNext} disabled={!canNext} aria-label="Next song" className={PHONE_BTN}>
+                    <ChevronRight size={20} />
+                </button>
+                <button type="button" onClick={() => setMobileMenu(v => !v)} aria-label="More" aria-expanded={mobileMenu}
+                    className={`${PHONE_BTN} text-base font-extrabold`}>
+                    ⋯
+                </button>
             </div>
 
-            {/* ── Panel header with controls ── */}
-            <div className="shrink-0 flex items-center justify-between px-4 py-2 bg-gray-900 border-b border-white/[0.06]">
-                <div className="flex items-center gap-2">
-                    <div className={`w-1.5 h-1.5 rounded-full ${
-                        mobileTab === "lyrics"
-                            ? "bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.5)]"
-                            : "bg-indigo-500 shadow-[0_0_6px_rgba(99,102,241,0.5)]"
-                    }`} />
-                    <span className={`text-[11px] font-bold uppercase tracking-widest ${
-                        mobileTab === "lyrics" ? "text-rose-400" : "text-indigo-400"
-                    }`}>
-                        {mobileTab === "lyrics" ? "Lyrics" : "Chords"}
-                    </span>
-                    {!(mobileTab === "lyrics" ? lyricsEdit : chordsEdit).isEditing && zoomControls}
-                </div>
-                <div className="flex items-center gap-1">
-                    {(mobileTab === "lyrics" ? lyricsEdit : chordsEdit).isEditing
-                        ? editToolbar(mobileTab)
-                        : (
-                            <>
-                                {mobileTab === "chords" && transposeControls}
-                                {pencilBtn(mobileTab)}
-                                <button
-                                    onClick={() => setMobileFullscreen(true)}
-                                    title="Full screen"
-                                    className="w-10 h-10 flex items-center justify-center rounded-xl transition-all active:scale-95 text-white/35 hover:text-indigo-400">
-                                    <Maximize2 size={18} />
+            {mobileMenu && (
+                <div className="shrink-0 max-h-[60%] overflow-y-auto no-scrollbar px-3 py-3 space-y-2.5 border-b border-gray-200 dark:border-gray-800">
+                    {upcomingEvents.length > 1 && (
+                        <div className="flex gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Service">
+                            {upcomingEvents.map((ev, idx) => (
+                                <button key={ev.id ?? idx} type="button" aria-pressed={idx === clampedEventIdx}
+                                    onClick={() => { setSelectedEventIdx(idx); setActiveSong(ev.songLineup?.joyful ? "joyful" : "solemn"); setMobileMenu(false); }}
+                                    className={`shrink-0 min-h-[34px] px-3 rounded-full border text-xs font-bold ${idx === clampedEventIdx
+                                        ? "bg-indigo-600 border-indigo-600 text-white"
+                                        : "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200"}`}>
+                                    {nameOf(ev)} · {shortDate(ev.date)}
                                 </button>
-                            </>
-                        )
-                    }
+                            ))}
+                        </div>
+                    )}
+                    <div className="flex items-center justify-between">
+                        <span className="text-[13px] font-bold text-gray-900 dark:text-white">Text size</span>
+                        <div className="flex items-center gap-1.5">
+                            <button type="button" onClick={zoomOut} disabled={fontSizeIdx === 0} aria-label="Decrease text size" className={PHONE_BTN}><ZoomOut size={17} /></button>
+                            <span className="w-11 text-center text-xs font-bold tabular-nums text-gray-500 dark:text-gray-400">{fontSize}px</span>
+                            <button type="button" onClick={zoomIn} disabled={fontSizeIdx === FONT_SIZES.length - 1} aria-label="Increase text size" className={PHONE_BTN}><ZoomIn size={17} /></button>
+                        </div>
+                    </div>
+                    {currentSong && (currentSong.artist || currentSong.updated_by_name) && (
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                            {[currentSong.artist, currentSong.updated_by_name && `edited by ${currentSong.updated_by_name}`].filter(Boolean).join(" · ")}
+                        </p>
+                    )}
+                    {canEditSong && currentSong && !phoneEdit.isEditing && (
+                        <button type="button" onClick={() => { phoneEdit.startEdit(); setMobileMenu(false); }}
+                            className="w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100">
+                            <Pencil size={15} /> Edit {mobileTab}
+                        </button>
+                    )}
+                    {lineupTracks.length > 0 && (
+                        <button type="button" disabled={lineupBusy} onClick={() => { onOpenLineup(); setMobileMenu(false); }}
+                            className="w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 disabled:opacity-50">
+                            <Headphones size={15} /> {isLineupOpen ? "Now playing" : isLibraryOpen ? "Close Library Player first" : "Play lineup"}
+                        </button>
+                    )}
                 </div>
+            )}
+
+            <div className="flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar">
+                {phoneEdit.isEditing ? (
+                    <textarea
+                        autoFocus
+                        aria-label={`Edit ${mobileTab}`}
+                        className="flex-1 w-full min-h-0 font-mono leading-[1.75] resize-none px-4 py-3 outline-none bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100"
+                        style={{ fontSize }}
+                        value={phoneEdit.draft}
+                        onChange={e => phoneEdit.onChange(e.target.value)}
+                        spellCheck={false}
+                        placeholder={`Enter ${mobileTab} here…`}
+                    />
+                ) : phoneText.trim() ? (
+                    <pre className="font-mono leading-[1.75] px-4 py-3 whitespace-pre-wrap break-words w-full text-gray-900 dark:text-gray-100" style={{ fontSize }}>
+                        {mobileTab === "chords"
+                            ? phoneText.split("\n").map((line, i) => (
+                                <React.Fragment key={i}>
+                                    {i > 0 && "\n"}
+                                    {isChordLine(line) ? <span className="font-extrabold text-indigo-600 dark:text-indigo-300">{line}</span> : line}
+                                </React.Fragment>
+                            ))
+                            : phoneText}
+                    </pre>
+                ) : (
+                    <div className="flex flex-col items-center justify-center py-16 gap-2 text-gray-400">
+                        <Music size={28} className="opacity-40" />
+                        <p className="text-sm">{mobileTab === "lyrics" ? "No lyrics available." : "No chords available."}</p>
+                    </div>
+                )}
             </div>
 
-            {/* ── Scrollable content ── */}
-            <div className="flex-1 overflow-y-auto min-h-0">
-                {columnContent(mobileTab)}
+            {/* Editing tools */}
+            {phoneEdit.isEditing && (
+                <div className="shrink-0 flex items-center gap-1.5 px-3 py-2 border-t border-gray-200 dark:border-gray-800">
+                    <button type="button" onClick={phoneEdit.undo} disabled={!phoneEdit.canUndo} aria-label="Undo" title="Undo" className={PHONE_BTN}><Undo2 size={17} /></button>
+                    <button type="button" onClick={phoneEdit.redo} disabled={!phoneEdit.canRedo} aria-label="Redo" title="Redo" className={PHONE_BTN}><Redo2 size={17} /></button>
+                    <button type="button" onClick={() => { ocrColRef.current = mobileTab; ocrFileRef.current?.click(); }} disabled={isOcrLoading}
+                        aria-label="Upload a screenshot" title="Upload a screenshot — AI will extract the text" className={PHONE_BTN}>
+                        {isOcrLoading ? <Loader2 size={17} className="animate-spin" /> : <ImagePlus size={17} />}
+                    </button>
+                    <button type="button" onClick={() => requestExitEdit(mobileTab)}
+                        className="ml-auto h-10 px-3 rounded-xl text-[13px] font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
+                        Cancel
+                    </button>
+                    <button type="button" onClick={() => requestSave(mobileTab)} disabled={!phoneEdit.isDirty || phoneSaving}
+                        className="h-10 px-4 flex items-center gap-1.5 rounded-xl text-[13px] font-bold bg-indigo-600 text-white disabled:opacity-40">
+                        {phoneSaving && <Loader2 size={14} className="animate-spin" />} Save
+                    </button>
+                </div>
+            )}
+
+            {/* Bottom bar: lyrics or chords, key, full screen */}
+            <div className="shrink-0 flex items-center gap-1.5 px-3 py-2.5 border-t border-gray-200 dark:border-gray-800">
+                <div className="flex-1 min-w-0 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-800">
+                    {(["lyrics", "chords"] as const).map(t => (
+                        <button key={t} type="button" onClick={() => setMobileTab(t)} aria-pressed={mobileTab === t}
+                            className={`min-h-[36px] rounded-xl text-[13px] font-bold ${mobileTab === t ? "bg-indigo-600 text-white" : "text-gray-600 dark:text-gray-300"}`}>
+                            {t === "lyrics" ? "Lyrics" : "Chords"}
+                        </button>
+                    ))}
+                </div>
+                {!phoneEdit.isEditing && mobileTab === "chords" && (
+                    <div className="shrink-0 flex items-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100">
+                        <button type="button" onClick={() => adjustTranspose(-1)} aria-label="Transpose down" className="w-8 h-11 flex items-center justify-center"><Minus size={16} /></button>
+                        <button type="button" onClick={resetTranspose} aria-label="Reset transpose" title="Reset transpose"
+                            className={`min-w-[32px] h-11 text-xs font-extrabold ${currentTranspose !== 0 ? "text-indigo-600 dark:text-indigo-300" : ""}`}>
+                            {currentTranspose > 0 ? `+${currentTranspose}` : currentTranspose === 0 ? "Key" : currentTranspose}
+                        </button>
+                        <button type="button" onClick={() => adjustTranspose(1)} aria-label="Transpose up" className="w-8 h-11 flex items-center justify-center"><Plus size={16} /></button>
+                    </div>
+                )}
+                {!phoneEdit.isEditing && (
+                    <button type="button" onClick={() => setMobileFullscreen(true)} aria-label="Full screen" title="Full screen" className={PHONE_BTN}>
+                        <Maximize2 size={17} />
+                    </button>
+                )}
             </div>
         </div>
     );
@@ -937,6 +1031,8 @@ export default function RehearsalView({
 
     return (
         <div className="flex flex-col h-full overflow-hidden -m-4 sm:-m-6">
+            {/* Desktop top bars — the phone screen has its own header */}
+            <div className="hidden md:contents">
             {/* ── Event label banner ── */}
             <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-700 border-b border-white/10">
                 <span className="text-base">🎵</span>
@@ -976,6 +1072,7 @@ export default function RehearsalView({
                     </p>
                 </div>
             )}
+            </div>
 
             {/* Content area */}
             <div className="flex-1 overflow-hidden min-h-0">
