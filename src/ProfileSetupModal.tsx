@@ -161,14 +161,14 @@ export default function ProfileSetupModal({ user, onSuccess }: ProfileSetupModal
                 {/* Gender */}
                 <div>
                   <span className={label}>Gender *</span>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {["Male", "Female", "Prefer not to say"].map(g => (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {["Male", "Female"].map(g => (
                       <button key={g} type="button" aria-pressed={gender === g}
                         onClick={() => { setGender(g); setErrors(p => ({ ...p, gender: "" })); }}
                         className={`min-h-[40px] rounded-[13px] border text-[13px] font-extrabold transition-colors ${gender === g
                           ? "bg-indigo-600 border-indigo-600 text-white"
                           : "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300"}`}>
-                        {g === "Prefer not to say" ? "Private" : g}
+                        {g}
                       </button>
                     ))}
                   </div>
