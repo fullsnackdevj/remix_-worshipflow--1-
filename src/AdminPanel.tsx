@@ -650,8 +650,9 @@ export default function AdminPanel({
 
     useEffect(() => { fetchAll(); fetchBroadcasts(); }, []);
     useEffect(() => {
-        if (activeTab === "birthdays" && members.length === 0) {
-            fetch("/api/members").then(r => r.json()).then(setMembers).catch(() => {});
+        // Birthdays lists them; Team Access takes each approved email's photo and name from them
+        if ((activeTab === "birthdays" || activeTab === "team") && members.length === 0) {
+            fetch("/api/members").then(r => r.json()).then(d => { if (Array.isArray(d)) setMembers(d); }).catch(() => {});
         }
         if (activeTab === "planner" && plannerMembers.length === 0) {
             fetchPlannerMembers();
@@ -1208,12 +1209,17 @@ export default function AdminPanel({
                         <div className="text-center py-10 text-gray-400 text-sm">No approved members yet.</div>
                     ) : (
                         <ul className="rounded-[18px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden">
-                            {users.map(u => (
+                            {users.map(u => {
+                                const profile = members.find(m => m.email?.trim().toLowerCase() === u.email.toLowerCase());
+                                return (
                                 <li key={u.email} className="px-3 py-2.5">
                                     <div className="flex items-center gap-2.5">
-                                        <div className={AVATAR}>{u.email[0].toUpperCase()}</div>
+                                        {profile?.photo
+                                            ? <img src={profile.photo} alt="" className="shrink-0 w-[38px] h-[38px] rounded-[13px] object-cover" />
+                                            : <div className={AVATAR}>{(profile?.name || u.email)[0].toUpperCase()}</div>}
                                         <div className="min-w-0 flex-1">
-                                            <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{u.email}</p>
+                                            <p className="text-[13.5px] font-bold text-gray-900 dark:text-white truncate">{profile?.name || u.email}</p>
+                                            {profile?.name && <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{u.email}</p>}
                                             <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                                 <RoleBadge role={u.role} />
                                                 {u.approvedAt && (
@@ -1263,7 +1269,8 @@ export default function AdminPanel({
                                         </div>
                                     )}
                                 </li>
-                            ))}
+                                );
+                            })}
                         </ul>
                     )}
                 </section>
