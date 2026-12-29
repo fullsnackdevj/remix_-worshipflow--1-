@@ -1,3 +1,4 @@
+import { authFetch } from "./authFetch";
 import React, { useMemo, useState, useEffect, useCallback } from "react";
 import AdminDashboard from "./AdminDashboard";
 import { Member, ScheduleMember, Schedule } from "./types";
@@ -373,7 +374,7 @@ export default function Dashboard({
             ? Promise.resolve(cachedPending)
             : fetch("/api/auth/pending").then(r => r.json()).catch(() => []))
         : Promise.resolve([]),
-      fetch("/api/broadcasts/all").then(r => r.json()).catch(() => cachedBroadcasts ?? []),
+      authFetch("/api/broadcasts/all").then(r => r.json()).catch(() => cachedBroadcasts ?? []),
     ]).then(([p, b]) => {
       const pending    = Array.isArray(p) ? p : [];
       const broadcasts = Array.isArray(b) ? b : [];
