@@ -71,6 +71,8 @@ const BibleView            = lazy(() => import("./BibleView"));
 const DesignRequestsView  = lazy(() => import("./DesignRequestsView"));
 const EventsView          = lazy(() => import("./EventsView"));
 const PlaylistView        = lazy(() => import("./PlaylistView"));
+// Set to true to bring the Playlist module back (sidebar item and "Add to Playlist" on songs).
+const SHOW_PLAYLIST: boolean = false;
 const LiveStageView       = lazy(() => import("./LiveStageView"));
 // AutoTextarea & DatePicker are tiny UI primitives — import statically to avoid extra chunk round-trips
 import AutoTextarea from "./AutoTextarea";
@@ -410,7 +412,7 @@ export default function App() {
   // 📱 Auto-open mobile sidebar when there are unseen new modules
   // Only on mobile (< 1024px). Stops once all modules are seen.
   useEffect(() => {
-    const hasUnseen = unseenPlanner || unseenFreedomWall || unseenPreaching || unseenDesignRequests || unseenEvents || unseenBible || unseenPlaylist;
+    const hasUnseen = unseenPlanner || unseenFreedomWall || unseenPreaching || unseenDesignRequests || unseenEvents || unseenBible || (SHOW_PLAYLIST && unseenPlaylist);
     if (hasUnseen && window.innerWidth < 1024) {
       // Small delay so the app finishes the initial render before sliding the drawer open
       const t = setTimeout(() => setIsMobileMenuOpen(true), 400);
@@ -1441,6 +1443,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
           {/* Playlist through Freedom Wall — hidden for Guest role */}
           {!isGuest && (<>
           {/* ── Playlist ── */}
+          {SHOW_PLAYLIST && (
           <div className="relative group/tip">
             <button
               onClick={() => { setCurrentView("playlist"); setIsMobileMenuOpen(false); markPlaylistSeen(); }}
@@ -1474,6 +1477,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
             </button>
             {isSidebarCollapsed && <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 rounded-lg bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover/tip:opacity-100 transition-opacity z-50 shadow-lg">Playlist</span>}
           </div>
+          )}
 
           {/* Team Members */}
           <div className="relative group/tip">
@@ -2217,7 +2221,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                   canAddSong={canAddSong}
                   canEditSong={canEditSong}
                   canDeleteSong={canDeleteSong}
-                  canAddToPlaylist={!isGuest}
+                  canAddToPlaylist={SHOW_PLAYLIST && !isGuest}
                   user={user}
                   showToast={showToast}
                   showConfirm={showConfirm}
