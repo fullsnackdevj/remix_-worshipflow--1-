@@ -6,7 +6,7 @@ import { Member } from "./types";
 import { STATUS_CONFIG, ROLE_CATEGORIES, getRoleStyle } from "./constants";
 import {
   Camera, Trash2, X, Phone, Mail, Search, ImagePlus, AlertTriangle,
-  Check, Save, Edit, UserPlus, Users, Loader2, Cake, ChevronRight, Eye, Pencil,
+  Check, Save, Edit, UserPlus, Users, Loader2, Cake, ChevronRight, Eye, Pencil, ArrowLeft,
 } from "lucide-react";
 
 export interface MembersViewProps {
@@ -515,137 +515,96 @@ export default function MembersView({
       {/* ══════════════════════════════════════════════════════════════════════
           DETAIL VIEW
       ══════════════════════════════════════════════════════════════════════ */}
-      {view === "detail" && selectedMember && (
-        <div className="max-w-xl mx-auto space-y-3">
-
-          {/* ── Profile card ──────────────────────────────────────────── */}
-          <div className="wf-card overflow-hidden">
-            {/* Header bar */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-gray-700">
-              <button onClick={() => setView("list")} className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white font-medium transition-colors">
-                ← Back to team
+      {view === "detail" && selectedMember && (() => {
+        const status = getMemberStatus(selectedMember.id) as "active" | "on-leave" | "inactive";
+        const leaveEnd: string | undefined = status === "on-leave" ? getMemberLeave(selectedMember.id)?.endDate : undefined;
+        const [y, m, d] = leaveEnd ? leaveEnd.split("-") : [];
+        const email: string | undefined = (selectedMember as any).email;
+        const birthdate: string | undefined = (selectedMember as any).birthdate;
+        const roles = selectedMember.roles || [];
+        const info = (Icon: typeof Phone, label: string, value: string, href?: string) => {
+          const inner = (
+            <>
+              <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300"><Icon size={17} /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-xs text-gray-500 dark:text-gray-400">{label}</span>
+                <span className="block text-sm font-semibold text-gray-900 dark:text-white truncate">{value}</span>
+              </span>
+            </>
+          );
+          return href
+            ? <a href={href} className="flex items-center gap-3 min-h-[56px] hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors px-4">{inner}<ChevronRight size={16} className="text-gray-400 shrink-0" /></a>
+            : <div className="flex items-center gap-3 min-h-[56px] px-4">{inner}</div>;
+        };
+        return (
+          <div className="max-w-2xl mx-auto space-y-3">
+            {/* ── Top bar ───────────────────────────────────────────────── */}
+            <div className="flex items-center gap-2">
+              <button onClick={() => setView("list")} className="flex items-center gap-2 min-h-[44px] px-3 rounded-xl text-sm font-semibold text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">
+                <ArrowLeft size={17} /> Back to team
               </button>
-              <div className="flex items-center gap-1.5">
-                {canEditMember(selectedMember) && (
-                  <button onClick={() => openEditor(selectedMember)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 transition-all">
-                    <Edit size={12} /> Edit
-                  </button>
-                )}
-                {canDeleteMember && (
-                  <button onClick={() => handleDelete(selectedMember.id)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/10 border border-transparent hover:border-red-200 dark:hover:border-red-800/60 transition-all">
-                    <Trash2 size={12} /> Remove
-                  </button>
-                )}
-              </div>
+              <span className="flex-1" />
+              {canEditMember(selectedMember) && (
+                <button onClick={() => openEditor(selectedMember)} title="Edit" aria-label="Edit" className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] sm:px-4 rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 hover:bg-gray-200 dark:hover:bg-gray-700">
+                  <Pencil size={16} /> <span className="hidden sm:inline">Edit</span>
+                </button>
+              )}
+              {canDeleteMember && (
+                <button onClick={() => handleDelete(selectedMember.id)} title="Remove" aria-label="Remove" className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] sm:px-4 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20">
+                  <Trash2 size={16} /> <span className="hidden sm:inline">Remove</span>
+                </button>
+              )}
             </div>
 
-            {/* Profile identity */}
-            <div className="flex items-center gap-4 px-5 py-5">
-              <div className="w-16 h-16 rounded-2xl overflow-hidden shrink-0 bg-gradient-to-br from-indigo-500 to-indigo-700 shadow-sm">
+            {/* ── Name card ─────────────────────────────────────────────── */}
+            <div className={`${MEMBER_CARD} flex items-center gap-4 p-4`}>
+              <div className="w-[76px] h-[76px] rounded-full overflow-hidden shrink-0 bg-gradient-to-br from-indigo-500 to-indigo-700">
                 {selectedMember.photo
                   ? <img src={selectedMember.photo} alt={selectedMember.name} className="w-full h-full object-cover" />
-                  : <div className="w-full h-full flex items-center justify-center text-xl font-black text-white select-none">{initials(selectedMember.name)}</div>
+                  : <div className="w-full h-full flex items-center justify-center text-xl font-bold text-white select-none">{initials(selectedMember.name)}</div>
                 }
               </div>
-              <div>
-                <h2 className="text-xl font-bold text-gray-900 dark:text-white tracking-tight leading-snug">{selectedMember.name}</h2>
-                <div className="flex items-center gap-1.5 mt-1.5">
-                  <span className={`w-2 h-2 rounded-full ${STATUS_CONFIG[getMemberStatus(selectedMember.id) as "active" | "on-leave" | "inactive"].dot}`} />
-                  <span className="text-sm text-gray-500 dark:text-gray-400">
-                    {STATUS_CONFIG[getMemberStatus(selectedMember.id) as "active" | "on-leave" | "inactive"].label}
-                    {getMemberStatus(selectedMember.id) === "on-leave" && getMemberLeave(selectedMember.id)?.endDate && (
-                      <span className="opacity-80"> ● Ends on {(() => {
-                        const p = getMemberLeave(selectedMember.id).endDate.split('-');
-                        return `${p[1]}-${p[2]}-${p[0].slice(2)}`;
-                      })()}</span>
-                    )}
-                  </span>
-                  {selectedMember.roles?.length > 0 && (
-                    <span className="text-gray-300 dark:text-gray-700 mx-1">·</span>
-                  )}
-                  {selectedMember.roles?.length > 0 && (
-                    <span className="text-sm text-gray-500 dark:text-gray-400">{selectedMember.roles.length} role{selectedMember.roles.length !== 1 ? "s" : ""}</span>
-                  )}
-                </div>
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold leading-snug text-gray-900 dark:text-white">{selectedMember.name}</h2>
+                <span className={`inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_CONFIG[status].badge}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_CONFIG[status].dot}`} />
+                  {STATUS_CONFIG[status].label}{leaveEnd && ` until ${m}-${d}-${y.slice(2)}`}
+                </span>
               </div>
             </div>
+
+            {/* ── Contact ───────────────────────────────────────────────── */}
+            <div className={`${MEMBER_CARD} overflow-hidden`}>
+              <h3 className="px-4 pt-3.5 pb-1 text-sm font-bold text-gray-900 dark:text-white">Contact</h3>
+              <div className="divide-y divide-gray-200 dark:divide-gray-700/60">
+                {info(Phone, "Phone", selectedMember.phone, `tel:${selectedMember.phone}`)}
+                {email && info(Mail, "Email", email, `mailto:${email}`)}
+                {birthdate && info(Cake, "Birthday", fmtDate(birthdate))}
+              </div>
+            </div>
+
+            {/* ── Roles ─────────────────────────────────────────────────── */}
+            {roles.length > 0 && (
+              <div className={`${MEMBER_CARD} p-4`}>
+                <h3 className="mb-2.5 text-sm font-bold text-gray-900 dark:text-white">Roles <span className="ml-1 text-xs font-medium text-gray-400">{roles.length}</span></h3>
+                <div className="flex flex-wrap gap-2">
+                  {roles.map(role => (
+                    <span key={role} className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getRoleStyle(role)}`}>{role}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ── Notes ─────────────────────────────────────────────────── */}
+            {selectedMember.notes && (
+              <div className={`${MEMBER_CARD} p-4`}>
+                <h3 className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Notes</h3>
+                <p className="text-sm leading-relaxed whitespace-pre-wrap text-gray-600 dark:text-gray-300">{selectedMember.notes}</p>
+              </div>
+            )}
           </div>
-
-          {/* ── Contact card ──────────────────────────────────────────── */}
-          <div className="wf-card overflow-hidden">
-            <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">Contact</p>
-            </div>
-            <div className="divide-y divide-gray-100 dark:divide-gray-700/60">
-              <a href={`tel:${selectedMember.phone}`}
-                className="flex items-center gap-3.5 px-5 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors group">
-                <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 flex items-center justify-center shrink-0">
-                  <Phone size={13} className="text-indigo-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] font-semibold text-gray-400 dark:text-gray-600 uppercase tracking-wider mb-0.5">Phone</p>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white">{selectedMember.phone}</p>
-                </div>
-                <ChevronRight size={14} className="text-gray-300 dark:text-gray-600 group-hover:text-indigo-400 shrink-0 transition-colors" />
-              </a>
-
-              {(selectedMember as any).email && (
-                <a href={`mailto:${(selectedMember as any).email}`}
-                  className="flex items-center gap-3.5 px-5 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors group">
-                  <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 flex items-center justify-center shrink-0">
-                    <Mail size={13} className="text-indigo-500" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-semibold text-gray-400 dark:text-gray-600 uppercase tracking-wider mb-0.5">Email</p>
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{(selectedMember as any).email}</p>
-                  </div>
-                  <ChevronRight size={14} className="text-gray-300 dark:text-gray-600 group-hover:text-indigo-400 shrink-0 transition-colors" />
-                </a>
-              )}
-
-              {(selectedMember as any).birthdate && (
-                <div className="flex items-center gap-3.5 px-5 py-3.5">
-                  <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 flex items-center justify-center shrink-0">
-                    <Cake size={13} className="text-indigo-500" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-[10px] font-semibold text-gray-400 dark:text-gray-600 uppercase tracking-wider mb-0.5">Birthday</p>
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white">{fmtDate((selectedMember as any).birthdate)}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* ── Roles card ────────────────────────────────────────────── */}
-          {selectedMember.roles?.length > 0 && (
-            <div className="wf-card overflow-hidden">
-              <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-                <p className="text-[11px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">Roles</p>
-              </div>
-              <div className="px-5 py-4 flex flex-wrap gap-2">
-                {selectedMember.roles.map(role => (
-                  <span key={role} className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-xs font-medium bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300">
-                    {role}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ── Notes card ────────────────────────────────────────────── */}
-          {selectedMember.notes && (
-            <div className="wf-card overflow-hidden">
-              <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
-                <p className="text-[11px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">Notes</p>
-              </div>
-              <div className="px-5 py-4">
-                <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">{selectedMember.notes}</p>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+        );
+      })()}
 
       {/* ══════════════════════════════════════════════════════════════════════
           LIST VIEW
