@@ -9,14 +9,7 @@ import BirthdayCard from "./BirthdayCard";
 import BirthdayBanner from "./BirthdayBanner";
 import AssemblyBell from "./AssemblyBell";
 import { toSafeTitle } from "./utils/textFormatting";
-import {
-    Music, Users, Calendar, NotepadText, ChevronRight, Clock,
-    Bug, Lightbulb, CheckCircle2, AlertCircle, Shield, Bell, UserCheck,
-    AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3,
-    TrendingUp, ArrowUpRight, Star, Mic2, BookOpen, Radio, ListMusic, Headphones, ListTodo,
-    Crown, ClipboardCheck, Music2, User, Flame, Copy, Check, Utensils,
-    GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle,
-} from "lucide-react";
+import { Music, Users, Calendar, NotepadText, ChevronRight, Clock, Bug, Lightbulb, CheckCircle2, AlertCircle, Shield, Bell, UserCheck, AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3, TrendingUp, ArrowUpRight, Star, Mic2, BookOpen, Radio, ListMusic, Headphones, ListTodo, Crown, ClipboardCheck, Music2, User, Flame, Copy, Check, Utensils, GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle, X } from "lucide-react";
 import { formatMinistryScheduleForClipboard, copyTextToClipboard, getRoleLabel } from "./utils/rosterUtils";
 
 // Member, ScheduleMember, Schedule are imported from ./types
@@ -1040,22 +1033,21 @@ export default function AdminDashboard({
                 >
                     {/* Outer wrapper: relative so close btn can be absolute */}
                     <div
-                        className="bd-modal-in relative w-full max-w-sm"
+                        className="bd-modal-in relative w-full max-w-[370px]"
                         onClick={e => e.stopPropagation()}
                     >
-                        {/* Close button — absolute, outside scroll area, no layout shift */}
+                        {/* Close button — sits on the picture, stays put while the cards scroll */}
                         <button
                             onClick={() => setBirthdayModalOpen(false)}
-                            className="absolute -top-3 -right-3 z-30 w-8 h-8 flex items-center justify-center rounded-full bg-gray-900 border border-white/10 hover:bg-gray-700 text-white transition-colors text-sm shadow-lg"
+                            className="absolute top-2.5 right-2.5 z-30 w-10 h-10 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/60 text-white transition-colors"
                             aria-label="Close birthday card"
                         >
-                            ✕
+                            <X size={18} />
                         </button>
 
                         {/* Scrollable card area — no negative margin */}
                         <div
-                            className="max-h-[88vh] overflow-y-auto rounded-2xl flex flex-col gap-3"
-                            style={{ scrollbarWidth: "thin" }}
+                            className="max-h-[88dvh] overflow-y-auto no-scrollbar rounded-[26px] flex flex-col gap-3"
                         >
                             {celebrants.map(m => {
                                 const myMember = members.find(mb =>

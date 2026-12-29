@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Send } from "lucide-react";
+import { Send, Check } from "lucide-react";
+import { popupPrimary, popupSecondary } from "./PopupCard";
 
 import { db } from "./firebase";
 import { doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, onSnapshot } from "firebase/firestore";
@@ -8,97 +9,62 @@ import { Member } from "./types";
 // ── Role theme config ─────────────────────────────────────────────────────────
 interface RoleTheme {
   label: string;
-  emoji: string;
-  headerStyle: React.CSSProperties;
-  ringColor: string;
-  verseColor: string;
   pillBg: string;
   pillText: string;
-  btnStyle: React.CSSProperties;
-  reactionTint: string;
   message: string;
   verse: string;
   verseRef: string;
-  uniqueEmoji: string;
 }
 
 const ROLE_THEMES: Record<string, RoleTheme> = {
   admin: {
-    label: "Admin", emoji: "👑",
-    headerStyle: { background: "linear-gradient(135deg, #d97706 0%, #fbbf24 100%)" },
-    ringColor: "#f59e0b", verseColor: "border-amber-400",
-    pillBg: "bg-amber-500/20", pillText: "text-amber-300",
-    btnStyle: { background: "linear-gradient(135deg, #d97706, #f59e0b)" },
-    reactionTint: "bg-amber-500/15 hover:bg-amber-500/25 text-amber-300",
+    label: "Admin",
+    pillBg: "bg-amber-500/20", pillText: "text-amber-700 dark:text-amber-300",
     message: "Your leadership and heart for ministry keep this team running strong. We are so grateful for everything you do!",
     verse: "\"And whatever you do, whether in word or deed, do it all in the name of the Lord Jesus.\"",
-    verseRef: "— Colossians 3:17 (NIV)", uniqueEmoji: "👑",
+    verseRef: "— Colossians 3:17 (NIV)",
   },
   leader: {
-    label: "Worship Leader", emoji: "🎤",
-    headerStyle: { background: "linear-gradient(135deg, #4338ca 0%, var(--wf-c2-hex) 100%)" },
-    ringColor: "var(--wf-at)", verseColor: "border-indigo-400",
-    pillBg: "bg-indigo-500/20", pillText: "text-indigo-300",
-    btnStyle: { background: "linear-gradient(135deg, #4338ca, var(--wf-c2-hex))" },
-    reactionTint: "bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300",
+    label: "Worship Leader",
+    pillBg: "bg-indigo-500/20", pillText: "text-indigo-700 dark:text-indigo-300",
     message: "Your voice carries the presence of God into our worship every single week. Leading us is your calling!",
     verse: "\"Shout for joy to the LORD, all the earth. Worship the LORD with gladness; come before him with joyful songs.\"",
-    verseRef: "— Psalm 100:1–2 (NIV)", uniqueEmoji: "🎤",
+    verseRef: "— Psalm 100:1–2 (NIV)",
   },
   planning_lead: {
-    label: "Planning Lead", emoji: "📋",
-    headerStyle: { background: "linear-gradient(135deg, #be185d 0%, #f43f5e 100%)" },
-    ringColor: "#fb7185", verseColor: "border-rose-400",
-    pillBg: "bg-rose-500/20", pillText: "text-rose-300",
-    btnStyle: { background: "linear-gradient(135deg, #be185d, #f43f5e)" },
-    reactionTint: "bg-rose-500/15 hover:bg-rose-500/25 text-rose-300",
+    label: "Planning Lead",
+    pillBg: "bg-rose-500/20", pillText: "text-rose-700 dark:text-rose-300",
     message: "Behind every great service is a great plan — and that's you! The team is blessed to have your gifts.",
     verse: "\"Commit to the LORD whatever you do, and he will establish your plans.\"",
-    verseRef: "— Proverbs 16:3 (NIV)", uniqueEmoji: "📋",
+    verseRef: "— Proverbs 16:3 (NIV)",
   },
   musician: {
-    label: "Musician", emoji: "🎵",
-    headerStyle: { background: "linear-gradient(135deg, #6d28d9 0%, #a855f7 100%)" },
-    ringColor: "#c084fc", verseColor: "border-purple-400",
-    pillBg: "bg-purple-500/20", pillText: "text-purple-300",
-    btnStyle: { background: "linear-gradient(135deg, #6d28d9, #a855f7)" },
-    reactionTint: "bg-purple-500/15 hover:bg-purple-500/25 text-purple-300",
+    label: "Musician",
+    pillBg: "bg-purple-500/20", pillText: "text-purple-700 dark:text-purple-300",
     message: "Your musical gift is a blessing to our whole team and congregation. Keep playing for the glory of God!",
     verse: "\"Praise him with the sounding of the trumpet, praise him with the harp and lyre.\"",
-    verseRef: "— Psalm 150:3 (NIV)", uniqueEmoji: "🎵",
+    verseRef: "— Psalm 150:3 (NIV)",
   },
   audio_tech: {
-    label: "Audio / Tech", emoji: "🎛️",
-    headerStyle: { background: "linear-gradient(135deg, #0f766e 0%, #06b6d4 100%)" },
-    ringColor: "#2dd4bf", verseColor: "border-teal-400",
-    pillBg: "bg-teal-500/20", pillText: "text-teal-300",
-    btnStyle: { background: "linear-gradient(135deg, #0f766e, #06b6d4)" },
-    reactionTint: "bg-teal-500/15 hover:bg-teal-500/25 text-teal-300",
+    label: "Audio / Tech",
+    pillBg: "bg-teal-500/20", pillText: "text-teal-700 dark:text-teal-300",
     message: "The ministry wouldn't sound right without you. Your faithful work behind the scenes makes everything possible!",
     verse: "\"Whatever you do, work at it with all your heart, as working for the Lord, not for human masters.\"",
-    verseRef: "— Colossians 3:23 (NIV)", uniqueEmoji: "🎛️",
+    verseRef: "— Colossians 3:23 (NIV)",
   },
   qa_specialist: {
-    label: "QA Specialist", emoji: "🔍",
-    headerStyle: { background: "linear-gradient(135deg, #86198f 0%, #d946ef 100%)" },
-    ringColor: "#e879f9", verseColor: "border-fuchsia-400",
-    pillBg: "bg-fuchsia-500/20", pillText: "text-fuchsia-300",
-    btnStyle: { background: "linear-gradient(135deg, #86198f, #d946ef)" },
-    reactionTint: "bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-300",
+    label: "QA Specialist",
+    pillBg: "bg-fuchsia-500/20", pillText: "text-fuchsia-700 dark:text-fuchsia-300",
     message: "Your attention to detail ensures everything runs smoothly. The whole team benefits from your dedication!",
     verse: "\"The wisdom of the prudent is to give thought to their ways.\"",
-    verseRef: "— Proverbs 14:8 (NIV)", uniqueEmoji: "🔍",
+    verseRef: "— Proverbs 14:8 (NIV)",
   },
   member: {
-    label: "Member", emoji: "🙏",
-    headerStyle: { background: "linear-gradient(135deg, #4338ca 0%, #6d28d9 100%)" },
-    ringColor: "var(--wf-at)", verseColor: "border-indigo-400",
-    pillBg: "bg-indigo-500/20", pillText: "text-indigo-300",
-    btnStyle: { background: "linear-gradient(135deg, #4338ca, #6d28d9)" },
-    reactionTint: "bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300",
+    label: "Member",
+    pillBg: "bg-indigo-500/20", pillText: "text-indigo-700 dark:text-indigo-300",
     message: "We are so blessed to do ministry alongside you. Your presence and heart make our team complete!",
     verse: "\"For I know the plans I have for you, declares the LORD, plans to prosper you and not to harm you, plans to give you hope and a future.\"",
-    verseRef: "— Jeremiah 29:11 (NIV)", uniqueEmoji: "🙏",
+    verseRef: "— Jeremiah 29:11 (NIV)",
   },
 };
 
@@ -130,28 +96,14 @@ function resolveThemeKey(memberRoles: string[], accessRole?: string): string {
 }
 
 // ── Avatar — supports both http URLs and base64 data:image ───────────────────
-function Avatar({ photo, name, size = 64, ring }: { photo?: string | null; name: string; size?: number; ring: string }) {
+function Avatar({ photo, name, className }: { photo?: string | null; name: string; className: string }) {
   const [err, setErr] = useState(false);
   const initials = (name || "?").split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
   // Accept both http(s) URLs and base64 data URLs
   const isValidPhoto = !!photo && !err && (photo.startsWith("http") || photo.startsWith("data:image"));
-  return (
-    <div
-      className="rounded-full overflow-hidden shrink-0"
-      style={{ width: size, height: size, boxShadow: `0 0 0 3px ${ring}, 0 0 14px 3px ${ring}55` }}
-    >
-      {isValidPhoto
-        ? <img src={photo!} alt={name} className="w-full h-full object-cover" onError={() => setErr(true)} />
-        : (
-          <div
-            className="w-full h-full flex items-center justify-center text-white font-bold"
-            style={{ background: `linear-gradient(135deg, ${ring}88, ${ring})`, fontSize: size / 3 }}
-          >
-            {initials}
-          </div>
-        )}
-    </div>
-  );
+  return isValidPhoto
+    ? <img src={photo!} alt={name} className={`rounded-full object-cover shrink-0 ${className}`} onError={() => setErr(true)} />
+    : <span className={`rounded-full shrink-0 flex items-center justify-center font-extrabold text-white bg-gradient-to-br from-cyan-500 to-indigo-600 ${className}`}>{initials}</span>;
 }
 
 // ── Props ─────────────────────────────────────────────────────────────────────
@@ -324,144 +276,94 @@ export default function BirthdayCard({
   };
 
   return (
-    <>
-      <style>{`
-        @keyframes bdShimmer { 0% { transform:translateX(-100%) skewX(-15deg); } 100% { transform:translateX(250%) skewX(-15deg); } }
-        @keyframes bdFloat  { 0%,100% { transform:translateY(0) rotate(0deg); } 50% { transform:translateY(-6px) rotate(4deg); } }
-        .bd-shimmer::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent 20%,rgba(255,255,255,.18) 50%,transparent 80%); animation:bdShimmer 2.8s ease-in-out infinite; pointer-events:none; }
-        .bd-cake { animation:bdFloat 3s ease-in-out infinite; display:inline-block; }
-        .bd-dot  { position:absolute; border-radius:50%; opacity:.55; animation:bdFloat 2.5s ease-in-out infinite; }
-      `}</style>
+    // overflow-clip (not hidden) lets the button area stay in view while the card scrolls
+    <div className="w-full shrink-0 flex flex-col overflow-clip rounded-[26px] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-2xl">
+      {/* Same picture top as the other popups, with the celebrant in its centre */}
+      <div className="shrink-0 h-[112px] sm:h-[128px] bg-[#030108] bg-cover" style={{ backgroundImage: "url(/signin-bg.webp)", backgroundPosition: "center 55%" }} />
 
-      <div className="w-full rounded-2xl overflow-hidden shadow-2xl bg-gray-900 border border-white/5 flex flex-col">
+      <div className="flex flex-col items-center gap-3 px-[18px] pb-4 text-center">
+        <Avatar photo={member.photo} name={member.name} className="relative -mt-[46px] w-[92px] h-[92px] text-[28px] border-4 border-white dark:border-gray-900" />
 
-        {/* ── Themed header ─────────────────────────────────────────────── */}
-        <div
-          className="relative overflow-hidden flex flex-col items-center justify-center pt-6 pb-10 bd-shimmer"
-          style={{ ...theme.headerStyle, minHeight: 100 }}
-        >
-          {/* Floating dots */}
-          {[["#fff",6,"20%","15%","0s"],["#fff9",8,"55%","75%","0.7s"],["#fffd",5,"35%","88%","1.4s"],
-            ["#fff8",4,"70%","30%","0.5s"],["#fffb",5,"25%","50%","1s"],["#fff6",3,"80%","60%","1.5s"]
-          ].map(([c,s,t,l,d],i) => (
-            <span key={i} className="bd-dot" style={{ width:s, height:s, background:c as string, top:t as string, left:l as string, animationDelay:d as string }} />
-          ))}
-          <span className="bd-cake text-4xl z-10">🎂</span>
-        </div>
-
-        {/* ── Avatar overlapping header ──────────────────────────────────── */}
-        <div className="flex flex-col items-center -mt-8 px-5 z-10 pb-5">
-          <Avatar photo={member.photo} name={member.name} size={72} ring={theme.ringColor} />
-
-          {/* Name */}
-          <h2 className="mt-3 text-xl font-bold text-white text-center leading-tight">
-            {isSelf ? `🎉 It's Your Birthday, ${firstName}!` : `Happy Birthday, ${firstName}! 🎉`}
+        <div>
+          <h2 className="text-[22px] font-extrabold leading-tight text-balance break-words text-gray-900 dark:text-white">
+            {isSelf ? `It's your birthday, ${firstName}!` : `Happy birthday, ${firstName}!`}
           </h2>
-
-          {/* Role pill */}
-          <div className={`mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${theme.pillBg} ${theme.pillText}`}>
-            <span>{theme.emoji}</span><span>{theme.label}</span>
-          </div>
-
-          {/* Message (only for non-self) */}
-          {!isSelf && (
-            <p className="mt-3 text-sm text-gray-400 text-center leading-relaxed px-1">{theme.message}</p>
-          )}
-
-          {/* Bible verse */}
-          <div className={`mt-3 w-full border-l-4 ${theme.verseColor} pl-3 py-1`}>
-            <p className="text-xs text-gray-300 italic leading-relaxed">{theme.verse}</p>
-            <p className="text-[11px] text-gray-500 mt-0.5">{theme.verseRef}</p>
-          </div>
-
-
-
-          {/* ── If self: show wish feed ──────────────────────────────────── */}
-          {isSelf && wishes.length > 0 && (
-            <div className="mt-4 w-full">
-              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2 text-center">
-                💌 Birthday Greetings from your team
-              </p>
-              <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
-                {wishes.map((w, i) => (
-                  <div key={i} className="flex items-start gap-2.5 bg-white/5 rounded-xl p-2.5">
-                    <Avatar photo={w.photo} name={w.name} size={30} ring={theme.ringColor} />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-gray-200 leading-tight">{w.name}</p>
-                      <p className="text-xs text-gray-400 leading-relaxed mt-0.5 break-words">{w.message || "Happy Birthday! 🎉"}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="text-[11px] text-gray-500 mt-2 text-center">
-                {wishes.length} teammate{wishes.length !== 1 ? "s" : ""} sent you greetings 🎊
-              </p>
-            </div>
-          )}
-
-          {isSelf && wishes.length === 0 && (
-            <p className="mt-4 text-xs text-gray-500 text-center italic">No greetings yet — your teammates will show up here 🎊</p>
-          )}
-
-          {/* ── If not self: guard entire button area until Firestore confirms ── */}
-          {!isSelf && (
-            !reactionsLoaded ? (
-              /* Shimmer placeholder while Firestore loads — prevents flash of Send button */
-              <div className="mt-4 mb-5 w-full py-3 rounded-xl bg-white/5 animate-pulse" style={{ height: 48 }} />
-            ) : hasReachedLimit ? (
-              /* Already sent a greeting today */
-              <div className="mt-4 mb-5 w-full py-3 rounded-xl text-sm font-bold text-center text-gray-400 bg-white/5">
-                Greeting Sent ✓
-                {wishers.length > 0 && (
-                  <p className="text-[11px] font-normal text-gray-500 mt-0.5">
-                    {wishers.length} teammate{wishers.length !== 1 ? "s" : ""} sent greetings 🎊
-                  </p>
-                )}
-              </div>
-            ) : showWishBox ? (
-              /* Write + send message box */
-              <div className="mt-4 mb-5 w-full space-y-2">
-                <textarea
-                  autoFocus
-                  rows={3}
-                  value={wishText}
-                  onChange={e => setWishText(e.target.value)}
-                  maxLength={200}
-                  placeholder={`Write a message for ${firstName}... (optional)`}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 text-white text-sm placeholder-gray-500 border border-white/10 focus:outline-none focus:border-white/30 resize-none"
-                />
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setShowWishBox(false)}
-                    className="flex-1 py-2 rounded-xl text-sm font-semibold text-gray-400 bg-white/5 hover:bg-white/10 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleSendWish}
-                    disabled={sending}
-                    className="flex-1 py-2 rounded-xl text-sm font-bold text-white transition-all active:scale-[0.98] disabled:opacity-60"
-                    style={theme.btnStyle}
-                  >
-                    {sending ? "Sending..." : <><Send size={14} className="inline mr-1.5" />Send</>}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              /* Send button — only shown when not yet greeted */
-              <button
-                onClick={handleWishClick}
-                className="mt-4 mb-5 w-full py-3 rounded-xl text-sm font-bold text-white transition-all active:scale-[0.98] shadow-lg hover:opacity-90"
-                style={theme.btnStyle}
-              >
-                Send Birthday Greetings 🎉
-              </button>
-            )
-          )}
-
-
+          <span className={`mt-1.5 inline-block px-3 py-1 rounded-full text-[11.5px] font-extrabold ${theme.pillBg} ${theme.pillText}`}>{theme.label}</span>
         </div>
+
+        {!isSelf && <p className="text-[13.5px] font-semibold leading-relaxed text-gray-500 dark:text-gray-400">{theme.message}</p>}
+
+        <div className="w-full rounded-2xl bg-gray-100 dark:bg-gray-800 px-3.5 py-3 text-left">
+          <p className="text-[12.5px] leading-relaxed text-gray-800 dark:text-gray-200">{theme.verse}</p>
+          <p className="mt-1.5 text-[11.5px] font-extrabold text-gray-500 dark:text-gray-400">{theme.verseRef.replace("— ", "")}</p>
+        </div>
+
+        {/* ── Birthday person: the greetings from the team ── */}
+        {isSelf && wishes.length > 0 && (
+          <div className="w-full text-left">
+            <div className="flex justify-between gap-2 mb-2 text-[13px] font-extrabold text-gray-900 dark:text-white">
+              <p>Greetings from your team</p>
+              <span className="text-gray-500 dark:text-gray-400">{wishes.length}</span>
+            </div>
+            <div className="space-y-2 max-h-52 overflow-y-auto no-scrollbar">
+              {wishes.map((w, i) => (
+                <div key={i} className="flex items-start gap-2.5">
+                  <Avatar photo={w.photo} name={w.name} className="w-[34px] h-[34px] text-[11px]" />
+                  <div className="flex-1 min-w-0 rounded-2xl bg-gray-100 dark:bg-gray-800 px-3 py-2">
+                    <p className="text-[12.5px] font-extrabold text-gray-900 dark:text-white">{w.name}</p>
+                    <p className="mt-0.5 text-[13px] leading-snug break-words text-gray-700 dark:text-gray-300">{w.message || "Happy Birthday! 🎉"}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {isSelf && wishes.length === 0 && (
+          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">No greetings yet. Your teammates will show up here.</p>
+        )}
       </div>
-    </>
+
+      {/* ── Teammate: button area, held until Firestore confirms ── */}
+      {!isSelf && (
+        <div className="sticky bottom-0 px-4 pt-3 pb-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+          {!reactionsLoaded ? (
+            <div className="h-12 rounded-2xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
+          ) : hasReachedLimit ? (
+            <div className="text-center">
+              <div className="min-h-[48px] flex items-center justify-center gap-2 rounded-2xl text-sm font-extrabold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                <Check size={17} />Greeting sent
+              </div>
+              {wishers.length > 0 && (
+                <p className="mt-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">
+                  {wishers.length} teammate{wishers.length !== 1 ? "s" : ""} sent greetings
+                </p>
+              )}
+            </div>
+          ) : showWishBox ? (
+            <div className="space-y-2">
+              <textarea
+                autoFocus
+                rows={3}
+                value={wishText}
+                onChange={e => setWishText(e.target.value)}
+                maxLength={200}
+                aria-label="Your birthday message"
+                placeholder={`Write a message for ${firstName}... (optional)`}
+                className="block w-full px-3 py-2.5 rounded-2xl text-sm resize-none bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
+              />
+              <div className="flex gap-2">
+                <button onClick={() => setShowWishBox(false)} className={popupSecondary}>Cancel</button>
+                <button onClick={handleSendWish} disabled={sending} className={popupPrimary}>
+                  {sending ? "Sending..." : <><Send size={16} />Send</>}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button onClick={handleWishClick} className={popupPrimary}>Send birthday greetings</button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
