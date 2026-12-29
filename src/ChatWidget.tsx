@@ -1454,13 +1454,6 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     });
   }, [messages]);
 
-  // ── Shared close button ───────────────────────────────────────────────────
-  const CloseBtn = () => (
-    <button onClick={closeWidget} className="hidden sm:flex p-1.5 text-gray-600 hover:text-gray-300 rounded-lg hover:bg-gray-800 transition-colors">
-      <X size={14} />
-    </button>
-  );
-
   // Back button — mobile only, returns to chat view from any sub-view
   const BackBtn = ({ onBack }: { onBack?: () => void }) => (
     <button
@@ -1607,6 +1600,161 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       </div>
     </>
   );
+
+  // ── Shared in this channel: search, mentions, pinned, pictures and links on one screen ──
+  const SHARED_TABS: { view: SidebarView; label: string }[] = [
+    { view: "search", label: "Search" }, { view: "mentions", label: "Mentions" }, { view: "pinned", label: "Pinned" },
+    { view: "images", label: "Pictures" }, { view: "links", label: "Links" },
+  ];
+  const sharedView = isDevMode ? devSubView : sidebarView;
+  const isSharedView = SHARED_TABS.some(t => t.view === sharedView);
+
+  // Plain function so the search box keeps its focus while typing
+  const renderShared = () => {
+    const ch = isDevMode ? devActiveCh : activeCh;
+    const q = isDevMode ? devSearchQuery : searchQuery;
+    const setQ = isDevMode ? setDevSearchQuery : setSearchQuery;
+    const show = (view: SidebarView) => isDevMode ? setDevSubView(view) : setSidebarView(view);
+    const jump = (id: string) => {
+      if (isDevMode) { setDevHighlightedMsgId(id); setDevSubView("chat"); }
+      else { setHighlightedMsgId(id); setSidebarView("chat"); setSearchQuery(""); }
+    };
+    const accent = isDevMode ? "bg-emerald-600" : "bg-indigo-600";
+    const accentText = isDevMode ? "text-emerald-600 dark:text-emerald-400" : "text-indigo-600 dark:text-indigo-400";
+    const box = "rounded-[20px] border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700 overflow-hidden";
+    const rowCls = "w-full flex items-start gap-2.5 p-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60";
+
+    const face = (m: ChatMessage) => m.userPhoto
+      ? <img src={m.userPhoto} alt="" className={`w-9 h-9 shrink-0 object-cover ${avatarCls}`} />
+      : <span className={`w-9 h-9 shrink-0 flex items-center justify-center text-sm font-bold text-white ${accent} ${avatarCls}`}>{m.userName?.[0]?.toUpperCase() ?? "?"}</span>;
+    const who = (m: ChatMessage) => (
+      <span className="flex items-baseline gap-1.5">
+        <span className="text-[13px] font-extrabold text-gray-900 dark:text-white truncate">{m.userName}</span>
+        <span className="shrink-0 text-[11px] text-gray-500">{timeAgo(m.createdAt)}</span>
+      </span>
+    );
+    const body = "block mt-0.5 text-[13px] leading-snug text-gray-800 dark:text-gray-200 break-words line-clamp-3";
+    const marked = (text: string) => {
+      const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+      return at < 0 ? text : <>{text.slice(0, at)}<mark className="rounded bg-amber-400/40 text-inherit">{text.slice(at, at + q.length)}</mark>{text.slice(at + q.length)}</>;
+    };
+    const mentionsMarked = (text: string) => text.split(/(@\w+)/g).map((part, i) =>
+      part.startsWith("@") ? <span key={i} className={`font-bold ${accentText}`}>{part}</span> : part);
+    const list = (msgs: ChatMessage[], text: (m: ChatMessage) => React.ReactNode) => (
+      <div className={box}>
+        {msgs.map(m => (
+          <button key={m.id} onClick={() => jump(m.id)} className={rowCls}>
+            {face(m)}
+            <span className="flex-1 min-w-0">{who(m)}<span className={body}>{text(m)}</span></span>
+          </button>
+        ))}
+      </div>
+    );
+    const empty = (Icon: React.ElementType, title: string, hint: string) => (
+      <div className="px-6 py-14 text-center">
+        <span className={`mx-auto mb-3 w-[38px] h-[38px] rounded-[13px] flex items-center justify-center bg-gray-100 dark:bg-gray-800 ${accentText}`}><Icon size={18} /></span>
+        <p className="text-[15px] font-extrabold text-gray-900 dark:text-white break-words">{title}</p>
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-gray-500 dark:text-gray-400">{hint}</p>
+      </div>
+    );
+
+    const content = () => {
+      if (sharedView === "search") {
+        const results = isDevMode ? devSearchResults : searchResults;
+        return (
+          <>
+            <div className="flex items-center gap-2 min-h-[44px] px-3.5 mb-2.5 rounded-[14px] bg-gray-100 dark:bg-gray-800 text-gray-500">
+              <Search size={17} className="shrink-0" />
+              <input
+                ref={isDevMode ? devSearchInputRef : searchInputRef}
+                type="text" value={q} onChange={e => setQ(e.target.value)} autoFocus
+                placeholder="Search messages" aria-label="Search messages"
+                className="flex-1 min-w-0 bg-transparent text-sm font-semibold text-gray-900 dark:text-white placeholder-gray-400 outline-none"
+              />
+              {q && <button onClick={() => setQ("")} aria-label="Clear search"><X size={16} /></button>}
+            </div>
+            {!q.trim() ? empty(Search, "Search messages", "Find a message in this channel.")
+              : results.length === 0 ? empty(Search, `No results for “${q}”`, "Try another word.")
+              : list(results, m => marked(m.text))}
+          </>
+        );
+      }
+      if (sharedView === "mentions") {
+        const msgs = isDevMode ? devMentionMessages : mentionMessages;
+        return msgs.length ? list(msgs, m => mentionsMarked(m.text)) : empty(AtSign, "No mentions yet", "Messages that @mention you appear here.");
+      }
+      if (sharedView === "pinned") {
+        const msgs = isDevMode ? devPinnedMessages : pinnedMessages;
+        return msgs.length ? list(msgs, m => m.text || "Picture") : empty(Pin, "Nothing pinned", "Open a message's actions and choose Pin.");
+      }
+      if (sharedView === "images") {
+        const msgs = isDevMode ? devImageMessages : imageMessages;
+        if (!msgs.length) return empty(ImageIcon, "No pictures yet", "Pictures shared in this channel appear here.");
+        return (
+          <div className="grid grid-cols-3 gap-1.5">
+            {msgs.map(m => (
+              <button key={m.id} onClick={() => jump(m.id)} title={`${m.userName} • ${timeAgo(m.createdAt)}`}
+                className="relative aspect-square rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-800">
+                <img src={m.imageUrl!} alt={`Shared by ${m.userName}`} className="w-full h-full object-cover" />
+                <span className="absolute inset-x-0 bottom-0 px-2 pt-4 pb-1 text-left text-[10.5px] font-extrabold text-white truncate bg-gradient-to-t from-black/70 to-transparent">{m.userName?.split(" ")[0]}</span>
+              </button>
+            ))}
+          </div>
+        );
+      }
+      const msgs = isDevMode ? devLinkMessages : linkMessages;
+      if (!msgs.length) return empty(Link2, "No links yet", "Links shared in this channel appear here.");
+      return (
+        <div className={box}>
+          {msgs.map(m => (
+            <div key={m.id}>
+              <button onClick={() => jump(m.id)} className={`${rowCls} pb-1.5`}>
+                {face(m)}
+                <span className="flex-1 min-w-0">{who(m)}<span className={body}>{m.text}</span></span>
+              </button>
+              <div className="flex flex-wrap gap-1.5 pl-[58px] pr-3 pb-3">
+                {m.urls.map((url, i) => {
+                  let domain = "";
+                  try { domain = new URL(url).hostname.replace("www.", ""); } catch {}
+                  return (
+                    <a key={i} href={url} target="_blank" rel="noopener noreferrer"
+                      className={`inline-flex items-center gap-1.5 max-w-full px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-xs font-extrabold ${accentText}`}>
+                      <Link2 size={13} className="shrink-0" />
+                      <span className="truncate">{domain || url.slice(0, 30)}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    };
+
+    return (
+      <>
+        <div className="flex items-center gap-2 px-3 py-3 border-b border-gray-200 dark:border-gray-800 shrink-0">
+          <button className={sqBtn} aria-label="Back to conversation" onClick={() => { setQ(""); show("chat"); }}>
+            <ChevronDown size={18} className="rotate-90" />
+          </button>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-base font-extrabold leading-tight text-gray-900 dark:text-white truncate">{ch.name}</h3>
+            <p className="text-[11.5px] text-gray-500 dark:text-gray-400">Shared in this channel</p>
+          </div>
+          <button className={sqBtn} aria-label="Close chat" title="Close" onClick={closeWidget}><X size={18} /></button>
+        </div>
+        <div className="flex gap-1.5 px-3 pt-2.5 overflow-x-auto no-scrollbar shrink-0">
+          {SHARED_TABS.map(t => (
+            <button key={t.view} onClick={() => show(t.view)} aria-pressed={sharedView === t.view}
+              className={`shrink-0 min-h-[34px] px-3.5 rounded-full text-[12.5px] font-extrabold ${sharedView === t.view ? `${accent} text-white` : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300"}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3">{content()}</div>
+      </>
+    );
+  };
 
   // Plain function (not a component) so the header is not remounted on every render
   const renderThreadHeader = () => {
@@ -1755,6 +1903,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
 
             {!inThread && (sidebarView === "chat" || (sidebarView === "dev" && devSubView === "chat")) && renderChannelList()}
+            {isSharedView && renderShared()}
 
             {/* ══════════ DEV CHAT VIEW (full clone, emerald accents) ══════════ */}
             {sidebarView === "dev" && (
@@ -2006,185 +2155,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
                   </>
                 )}
 
-                {devSubView !== "chat" && (<div className="dark flex-1 min-h-0 flex flex-col bg-[#09090b]">
-                {/* ── Dev Mentions sub-view ── */}
-                {devSubView === "mentions" && (
-                  <>
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800/60 shrink-0">
-                      <div className="flex items-center gap-2">
-                        <AtSign size={14} className="text-emerald-400" />
-                        <div>
-                          <h3 className="text-sm font-bold text-white leading-tight">Mentions</h3>
-                          <p className="text-[10px] text-gray-500 leading-tight">{devActiveCh.emoji} {devActiveCh.name}</p>
-                        </div>
-                      </div>
-                      <BackBtn onBack={() => setDevSubView("chat")} />
-                    </div>
-                    <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
-                      {devMentionMessages.length === 0
-                        ? <div className="flex flex-col items-center justify-center h-full text-center pt-12"><AtSign size={28} className="text-gray-700 mb-2" /><p className="text-xs text-gray-600">No mentions in this channel</p></div>
-                        : devMentionMessages.map(msg => (
-                          <div key={msg.id} className="bg-gray-800/40 rounded-xl p-3 hover:bg-gray-800/60 transition-colors cursor-pointer"
-                            onClick={() => { setDevHighlightedMsgId(msg.id); setDevSubView("chat"); }}>
-                            <div className="flex items-center gap-2 mb-1.5">
-                              {msg.userPhoto ? <img src={msg.userPhoto} alt={msg.userName} className="w-5 h-5 rounded-full object-cover" /> : <div className="w-5 h-5 rounded-full bg-emerald-900/50 flex items-center justify-center text-emerald-300 text-[9px] font-bold">{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>}
-                              <span className="text-xs font-semibold text-gray-200">{msg.userName}</span>
-                              <span className="text-[10px] text-gray-600 ml-auto">{timeAgo(msg.createdAt)}</span>
-                            </div>
-                            <p className="text-xs text-gray-400 leading-relaxed line-clamp-2 break-words">{renderText(msg.text)}</p>
-                          </div>
-                        ))
-                      }
-                    </div>
-                  </>
-                )}
-
-                {/* ── Dev Search sub-view ── */}
-                {devSubView === "search" && (
-                  <>
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800/60 shrink-0">
-                      <div className="flex items-center gap-2">
-                        <Search size={14} className="text-emerald-400" />
-                        <div>
-                          <h3 className="text-sm font-bold text-white leading-tight">Search</h3>
-                          <p className="text-[10px] text-gray-500 leading-tight">{devActiveCh.emoji} {devActiveCh.name}</p>
-                        </div>
-                      </div>
-                      <BackBtn onBack={() => setDevSubView("chat")} />
-                    </div>
-                    <div className="px-3 py-2 border-b border-gray-800/60 shrink-0">
-                      <div className="flex items-center gap-2 bg-gray-800/50 border border-gray-700/50 rounded-xl px-3 py-2 focus-within:border-emerald-500/50 transition-colors">
-                        <Search size={13} className="text-gray-600 shrink-0" />
-                        <input ref={devSearchInputRef} type="text" value={devSearchQuery} onChange={e => setDevSearchQuery(e.target.value)}
-                          placeholder="Search messages…" className="flex-1 bg-transparent text-sm text-gray-200 placeholder-gray-600 outline-none" />
-                        {devSearchQuery && <button onClick={() => setDevSearchQuery("")} className="text-gray-600 hover:text-gray-400 transition-colors"><X size={13} /></button>}
-                      </div>
-                    </div>
-                    <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
-                      {!devSearchQuery.trim()
-                        ? <div className="text-center pt-10"><p className="text-xs text-gray-600">Type to search messages</p></div>
-                        : devSearchResults.length === 0
-                          ? <div className="text-center pt-10"><p className="text-xs text-gray-600">No results for "{devSearchQuery}"</p></div>
-                          : devSearchResults.map(msg => (
-                            <div key={msg.id} className="bg-gray-800/40 rounded-xl p-3 hover:bg-gray-800/60 transition-colors cursor-pointer"
-                              onClick={() => { setDevHighlightedMsgId(msg.id); setDevSubView("chat"); }}>
-                              <div className="flex items-center gap-2 mb-1.5">
-                                {msg.userPhoto ? <img src={msg.userPhoto} alt={msg.userName} className="w-5 h-5 rounded-full object-cover" /> : <div className="w-5 h-5 rounded-full bg-emerald-900/50 flex items-center justify-center text-emerald-300 text-[9px] font-bold">{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>}
-                                <span className="text-xs font-semibold text-gray-200">{msg.userName}</span>
-                                <span className="text-[10px] text-gray-600 ml-auto">{timeAgo(msg.createdAt)}</span>
-                              </div>
-                              <p className="text-xs text-gray-400 leading-relaxed line-clamp-2 break-words">{renderText(msg.text)}</p>
-                            </div>
-                          ))
-                      }
-                    </div>
-                  </>
-                )}
-
-                {/* ── Dev Pinned sub-view ── */}
-                {devSubView === "pinned" && (
-                  <>
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800/60 shrink-0">
-                      <div className="flex items-center gap-2">
-                        <Pin size={14} className="text-emerald-400" />
-                        <div>
-                          <h3 className="text-sm font-bold text-white leading-tight">Pinned</h3>
-                          <p className="text-[10px] text-gray-500 leading-tight">{devActiveCh.emoji} {devActiveCh.name}</p>
-                        </div>
-                      </div>
-                      <BackBtn onBack={() => setDevSubView("chat")} />
-                    </div>
-                    <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
-                      {devPinnedMessages.length === 0
-                        ? <div className="flex flex-col items-center justify-center h-full text-center pt-12"><Pin size={28} className="text-gray-700 mb-2" /><p className="text-xs text-gray-600">No pinned messages</p></div>
-                        : devPinnedMessages.map(msg => (
-                          <div key={msg.id} className="bg-gray-800/40 border border-emerald-900/30 rounded-xl p-3 hover:bg-gray-800/60 transition-colors">
-                            <div className="flex items-center gap-2 mb-1.5">
-                              {msg.userPhoto ? <img src={msg.userPhoto} alt={msg.userName} className="w-5 h-5 rounded-full object-cover" /> : <div className="w-5 h-5 rounded-full bg-emerald-900/50 flex items-center justify-center text-emerald-300 text-[9px] font-bold">{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>}
-                              <span className="text-xs font-semibold text-gray-200">{msg.userName}</span>
-                              <span className="text-[10px] text-gray-600 ml-auto">{timeAgo(msg.createdAt)}</span>
-                            </div>
-                            <p className="text-xs text-gray-400 leading-relaxed line-clamp-2 break-words">{renderText(msg.text)}</p>
-                            <button className="mt-2 text-[10px] text-emerald-400 hover:text-emerald-300 transition-colors font-medium"
-                              onClick={() => { setDevHighlightedMsgId(msg.id); setDevSubView("chat"); }}>
-                              Jump to message →
-                            </button>
-                          </div>
-                        ))
-                      }
-                    </div>
-                  </>
-                )}
-
-                {/* ── Dev Images sub-view ── */}
-                {devSubView === "images" && (
-                  <>
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800/60 shrink-0">
-                      <div className="flex items-center gap-2">
-                        <ImageIcon size={14} className="text-emerald-400" />
-                        <div>
-                          <h3 className="text-sm font-bold text-white leading-tight">Images</h3>
-                          <p className="text-[10px] text-gray-500 leading-tight">{devActiveCh.emoji} {devActiveCh.name}</p>
-                        </div>
-                      </div>
-                      <BackBtn onBack={() => setDevSubView("chat")} />
-                    </div>
-                    <div className="flex-1 overflow-y-auto px-3 py-3">
-                      {devImageMessages.length === 0
-                        ? <div className="flex flex-col items-center justify-center h-full text-center pt-12"><ImageIcon size={28} className="text-gray-700 mb-2" /><p className="text-xs text-gray-600">No images in this channel</p></div>
-                        : <div className="grid grid-cols-2 gap-2">
-                          {devImageMessages.map(msg => (
-                            <div key={msg.id} className="relative group/img cursor-pointer rounded-xl overflow-hidden border border-gray-700/40"
-                              onClick={() => { setDevHighlightedMsgId(msg.id); setDevSubView("chat"); }}>
-                              <img src={msg.imageUrl} alt="attachment" className="w-full h-28 object-cover" />
-                              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-end p-2">
-                                <span className="text-[9px] text-gray-300 leading-tight">{msg.userName} · {timeAgo(msg.createdAt)}</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      }
-                    </div>
-                  </>
-                )}
-
-                {/* ── Dev Links sub-view ── */}
-                {devSubView === "links" && (
-                  <>
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800/60 shrink-0">
-                      <div className="flex items-center gap-2">
-                        <Link2 size={14} className="text-emerald-400" />
-                        <div>
-                          <h3 className="text-sm font-bold text-white leading-tight">Links</h3>
-                          <p className="text-[10px] text-gray-500 leading-tight">{devActiveCh.emoji} {devActiveCh.name}</p>
-                        </div>
-                      </div>
-                      <BackBtn onBack={() => setDevSubView("chat")} />
-                    </div>
-                    <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
-                      {devLinkMessages.length === 0
-                        ? <div className="flex flex-col items-center justify-center h-full text-center pt-12"><Link2 size={28} className="text-gray-700 mb-2" /><p className="text-xs text-gray-600">No links shared yet</p></div>
-                        : devLinkMessages.map(msg => (
-                          <div key={msg.id} className="bg-gray-800/40 rounded-xl p-3 hover:bg-gray-800/60 transition-colors">
-                            <div className="flex items-center gap-2 mb-2">
-                              {msg.userPhoto ? <img src={msg.userPhoto} alt={msg.userName} className="w-5 h-5 rounded-full object-cover" /> : <div className="w-5 h-5 rounded-full bg-emerald-900/50 flex items-center justify-center text-emerald-300 text-[9px] font-bold">{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>}
-                              <span className="text-xs font-semibold text-gray-200">{msg.userName}</span>
-                              <span className="text-[10px] text-gray-600 ml-auto">{timeAgo(msg.createdAt)}</span>
-                            </div>
-                            {(msg as ChatMessage & { urls: string[] }).urls.map((url, i) => (
-                              <a key={i} href={url} target="_blank" rel="noopener noreferrer"
-                                className="flex items-center gap-1.5 text-[11px] text-emerald-400 hover:text-emerald-300 hover:underline transition-colors mb-1 break-all">
-                                <ExternalLink size={10} className="shrink-0" />{url.length > 60 ? url.slice(0, 60) + "…" : url}
-                              </a>
-                            ))}
-                            <button className="mt-1 text-[10px] text-gray-500 hover:text-gray-300 transition-colors" onClick={() => { setDevHighlightedMsgId(msg.id); setDevSubView("chat"); }}>Jump to message →</button>
-                          </div>
-                        ))
-                      }
-                    </div>
-                  </>
-                )}
-
+                {devSubView === "settings" && (<div className="dark flex-1 min-h-0 flex flex-col bg-[#09090b]">
                 {/* ── Dev Settings sub-view (reuses shared theme settings) ── */}
                 {devSubView === "settings" && (
                   <>
@@ -2603,319 +2574,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
               </>
             )}
 
-            {sidebarView !== "chat" && sidebarView !== "dev" && (<div className="dark flex-1 min-h-0 flex flex-col bg-[#09090b]">
-            {/* ══════════ MENTIONS VIEW ══════════ */}
-            {sidebarView === "mentions" && (
-              <>
-              <div className="flex items-center px-3 py-2.5 border-b border-gray-800/60 shrink-0">
-                  <BackBtn />
-                  <AtSign size={14} className="text-indigo-400 shrink-0" />
-                  <h3 className="text-sm font-bold text-white ml-1.5">Mentions</h3>
-                  {mentionMessages.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-600/20 text-indigo-400 font-semibold ml-1.5">{mentionMessages.length}</span>
-                  )}
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gray-800 text-gray-500 ml-2">{activeCh.emoji} {activeCh.name}</span>
-                  <div className="flex-1" />
-
-                </div>
-                <div className="flex-1 overflow-y-auto">
-                  {mentionMessages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                      <div className="w-12 h-12 rounded-2xl bg-gray-800/60 flex items-center justify-center mb-3">
-                        <AtSign size={20} className="text-gray-600" />
-                      </div>
-                      <p className="text-sm font-semibold text-gray-400">No mentions yet</p>
-                      <p className="text-xs text-gray-600 mt-1">Messages where someone @mentioned you will appear here</p>
-                    </div>
-                  ) : (
-                    <div className="py-1">
-                      {mentionMessages.map(msg => (
-                        <button
-                          key={msg.id}
-                          onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
-                          className="w-full flex items-start gap-3 px-4 py-3 hover:bg-gray-800/40 transition-colors text-left border-b border-gray-800/30 last:border-0"
-                        >
-                          {msg.userPhoto
-                            ? <img src={msg.userPhoto} alt={msg.userName} className="w-8 h-8 rounded-full object-cover shrink-0 mt-0.5" />
-                            : <div className="w-8 h-8 rounded-full bg-indigo-900/50 flex items-center justify-center text-indigo-300 text-xs font-bold shrink-0 mt-0.5">{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>
-                          }
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-0.5">
-                              <span className="text-xs font-semibold text-gray-200">{msg.userName}</span>
-                              <span className="text-[10px] text-gray-600 ml-auto">{timeAgo(msg.createdAt)}</span>
-                            </div>
-                            <p className="text-xs text-gray-400 leading-relaxed line-clamp-2 break-words">{msg.text}</p>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-
-            {/* ══════════ SEARCH VIEW ══════════ */}
-            {sidebarView === "search" && (
-              <>
-                {/* Header */}
-                <div className="flex items-center px-3 py-2.5 border-b border-gray-800/60 shrink-0">
-                  <BackBtn onBack={() => { setSidebarView("chat"); setSearchQuery(""); }} />
-                  <Search size={14} className="text-indigo-400 shrink-0" />
-                  <h3 className="text-sm font-bold text-white ml-1.5">Search</h3>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gray-800 text-gray-500 ml-2">{activeCh.emoji} {activeCh.name}</span>
-                  {searchQuery && (
-                    <span className="text-[10px] text-gray-600 ml-2">
-                      {searchResults.length === 0 ? "No results" : `${searchResults.length} result${searchResults.length !== 1 ? "s" : ""}`}
-                    </span>
-                  )}
-                  <div className="flex-1" />
-                </div>
-
-                {/* Desktop-only search input (mobile uses the top nav bar input) */}
-                <div className="flex items-center gap-2 mx-3 my-2.5 px-3 py-2.5 bg-gray-800/50 border border-gray-700/50 rounded-xl focus-within:border-indigo-500/50 transition-colors shrink-0">
-                  <Search size={13} className="text-gray-500 shrink-0" />
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    placeholder="Search messages…"
-                    autoFocus
-                    className="flex-1 bg-transparent text-sm text-gray-200 placeholder-gray-600 outline-none"
-                  />
-                  {searchQuery && (
-                    <button onClick={() => setSearchQuery("")} className="text-gray-500 hover:text-gray-300 transition-colors shrink-0">
-                      <X size={13} />
-                    </button>
-                  )}
-                </div>
-                <div className="flex-1 overflow-y-auto">
-                  {!searchQuery ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                      <div className="w-12 h-12 rounded-2xl bg-gray-800/60 flex items-center justify-center mb-3">
-                        <Search size={20} className="text-gray-600" />
-                      </div>
-                      <p className="text-sm font-semibold text-gray-400">Search messages</p>
-                      <p className="text-xs text-gray-600 mt-1">Find anything across all channels</p>
-                    </div>
-                  ) : searchResults.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                      <p className="text-sm font-semibold text-gray-500">No results for</p>
-                      <p className="text-xs text-indigo-400/60 mt-0.5">"{searchQuery}"</p>
-                    </div>
-                  ) : (
-                    <div className="py-1">
-                      {searchResults.map(msg => {
-                        const q   = searchQuery.toLowerCase();
-                        const txt = msg.text;
-                        const idx = txt.toLowerCase().indexOf(q);
-                        return (
-                          <button
-                            key={msg.id}
-                            onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
-                            className="w-full flex items-start gap-3 px-4 py-3 hover:bg-gray-800/40 transition-colors text-left border-b border-gray-800/30 last:border-0"
-                          >
-                            {msg.userPhoto
-                              ? <img src={msg.userPhoto} alt={msg.userName} className="w-7 h-7 rounded-full object-cover shrink-0 mt-0.5" />
-                              : <div className="w-7 h-7 rounded-full bg-indigo-900/50 flex items-center justify-center text-indigo-300 text-[10px] font-bold shrink-0 mt-0.5">{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>
-                            }
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 mb-0.5">
-                                <span className="text-xs font-semibold text-gray-200">{msg.userName}</span>
-                                <span className="text-[10px] text-gray-600 ml-auto">{timeAgo(msg.createdAt)}</span>
-                              </div>
-                              <p className="text-xs text-gray-400 leading-relaxed break-words">
-                                {idx >= 0 ? (
-                                  <>{txt.slice(0, idx)}<span className="bg-yellow-500/25 text-yellow-300 rounded px-0.5">{txt.slice(idx, idx + q.length)}</span>{txt.slice(idx + q.length)}</>
-                                ) : txt}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-
-            {/* ══════════ PINNED VIEW ══════════ */}
-            {sidebarView === "pinned" && (
-              <>
-                <div className="flex items-center px-3 py-2.5 border-b border-gray-800/60 shrink-0">
-                  <BackBtn />
-                  <Pin size={14} className="text-amber-400 shrink-0" />
-                  <h3 className="text-sm font-bold text-white ml-1.5">Pinned Messages</h3>
-                  {pinnedMessages.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-600/20 text-amber-400 font-semibold ml-1.5">{pinnedMessages.length}</span>
-                  )}
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gray-800 text-gray-500 ml-2">{activeCh.emoji} {activeCh.name}</span>
-                  <div className="flex-1" />
-
-                </div>
-                <div className="flex-1 overflow-y-auto">
-                  {pinnedMessages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                      <div className="w-12 h-12 rounded-2xl bg-gray-800/60 flex items-center justify-center mb-3">
-                        <Pin size={20} className="text-gray-600" />
-                      </div>
-                      <p className="text-sm font-semibold text-gray-400">No pinned messages</p>
-                      <p className="text-xs text-gray-600 mt-1">Hover a message and click 📌 to pin it</p>
-                    </div>
-                  ) : (
-                    <div className="py-2">
-                      {pinnedMessages.map(msg => (
-                        <button
-                          key={msg.id}
-                          onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
-                          className="w-full flex items-start gap-3 px-4 py-3 hover:bg-gray-800/40 transition-colors text-left border-b border-gray-800/30 last:border-0"
-                        >
-                          <Pin size={11} className="text-amber-400 mt-0.5 shrink-0" />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-0.5">
-                              <span className="text-xs font-semibold text-gray-200">{msg.userName}</span>
-                              <span className="text-[9px] text-gray-700 ml-auto">{timeAgo(msg.createdAt)}</span>
-                            </div>
-                            {msg.imageUrl && <span className="text-[10px] text-gray-500 italic">🖼️ Image</span>}
-                            {msg.text && <p className="text-xs text-gray-400 line-clamp-2 break-words">{msg.text}</p>}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-
-            {/* ══════════ IMAGES VIEW ══════════ */}
-            {sidebarView === "images" && (
-              <>
-                <div className="flex items-center px-3 py-2.5 border-b border-gray-800/60 shrink-0">
-                  <BackBtn />
-                  <ImageIcon size={14} className="text-sky-400 shrink-0" />
-                  <h3 className="text-sm font-bold text-white ml-1.5">Images</h3>
-                  {imageMessages.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-600/20 text-sky-400 font-semibold ml-1.5">{imageMessages.length}</span>
-                  )}
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gray-800 text-gray-500 ml-2">{activeCh.emoji} {activeCh.name}</span>
-                  <div className="flex-1" />
-
-                </div>
-                <div className="flex-1 overflow-y-auto">
-                  {imageMessages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                      <div className="w-12 h-12 rounded-2xl bg-gray-800/60 flex items-center justify-center mb-3">
-                        <ImageIcon size={20} className="text-gray-600" />
-                      </div>
-                      <p className="text-sm font-semibold text-gray-400">No images yet</p>
-                      <p className="text-xs text-gray-600 mt-1">Images shared in chat will appear here</p>
-                    </div>
-                  ) : (
-                    <div className="p-3 grid grid-cols-3 gap-1.5">
-                      {imageMessages.map(msg => (
-                        <button
-                          key={msg.id}
-                          onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
-                          title={`${msg.userName} • ${timeAgo(msg.createdAt)}`}
-                          className="relative group/img aspect-square rounded-xl overflow-hidden border border-gray-700/40 hover:border-sky-500/50 transition-all"
-                        >
-                          <img src={msg.imageUrl!} alt="shared" className="w-full h-full object-cover" />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/0 to-black/0 opacity-0 group-hover/img:opacity-100 transition-all flex items-end p-1.5">
-                            <span className="text-[9px] text-white font-semibold leading-tight line-clamp-2">{msg.userName}</span>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-
-            {/* ══════════ LINKS VIEW ══════════ */}
-            {sidebarView === "links" && (
-              <>
-                <div className="flex items-center px-3 py-2.5 border-b border-gray-800/60 shrink-0">
-                  <BackBtn />
-                  <Link2 size={14} className="text-emerald-400 shrink-0" />
-                  <h3 className="text-sm font-bold text-white ml-1.5">Links</h3>
-                  {linkMessages.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-600/20 text-emerald-400 font-semibold ml-1.5">{linkMessages.length}</span>
-                  )}
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gray-800 text-gray-500 ml-2">{activeCh.emoji} {activeCh.name}</span>
-                  <div className="flex-1" />
-
-                </div>
-                <div className="flex-1 overflow-y-auto">
-                  {linkMessages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                      <div className="w-12 h-12 rounded-2xl bg-gray-800/60 flex items-center justify-center mb-3">
-                        <Link2 size={20} className="text-gray-600" />
-                      </div>
-                      <p className="text-sm font-semibold text-gray-400">No links yet</p>
-                      <p className="text-xs text-gray-600 mt-1">URLs shared in chat will appear here</p>
-                    </div>
-                  ) : (
-                    <div className="py-1">
-                      {linkMessages.map(msg => {
-                        return (
-                          <div key={msg.id} className="border-b border-gray-800/30 last:border-0">
-                            {/* Sender info + links */}
-                            <div className="flex items-start gap-2 px-3 pt-3 pb-0.5">
-                              {msg.userPhoto
-                                ? <img src={msg.userPhoto} alt={msg.userName} className="w-6 h-6 rounded-full object-cover shrink-0 mt-0.5" />
-                                : <div className="w-6 h-6 rounded-full bg-emerald-900/50 flex items-center justify-center text-emerald-400 text-[10px] font-bold shrink-0">{msg.userName?.[0]?.toUpperCase() ?? "?"}</div>
-                              }
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-1.5 mb-1.5">
-                                  <span className="text-[11px] font-semibold text-gray-300">{msg.userName}</span>
-                                  <span className="text-[10px] text-gray-700 ml-auto">{timeAgo(msg.createdAt)}</span>
-                                </div>
-                                {/* URL cards */}
-                                <div className="space-y-1">
-                                  {msg.urls.map((url, i) => {
-                                    let domain = "";
-                                    try { domain = new URL(url).hostname.replace("www.", ""); } catch {}
-                                    return (
-                                      <a
-                                        key={i}
-                                        href={url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onClick={e => e.stopPropagation()}
-                                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-950/30 border border-emerald-800/30 hover:border-emerald-600/50 hover:bg-emerald-950/60 transition-all group/link"
-                                      >
-                                        <img
-                                          src={`https://www.google.com/s2/favicons?domain=${domain}&sz=16`}
-                                          alt=""
-                                          className="w-3.5 h-3.5 rounded shrink-0"
-                                          onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
-                                        />
-                                        <span className="text-[11px] text-emerald-400 group-hover/link:text-emerald-300 truncate font-medium flex-1">
-                                          {domain || url.slice(0, 30)}
-                                        </span>
-                                        <ExternalLink size={9} className="shrink-0 text-gray-600 group-hover/link:text-emerald-400 transition-colors" />
-                                      </a>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            </div>
-                            {/* Click to jump to message */}
-                            <button
-                              onClick={() => { setHighlightedMsgId(msg.id); setSidebarView("chat"); setSearchQuery(""); }}
-                              className="w-full px-3 pt-1 pb-2.5 text-left"
-                            >
-                              <p className="text-[10px] text-gray-600 hover:text-gray-400 line-clamp-2 break-words transition-colors pl-8">{msg.text}</p>
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-
+            {sidebarView === "settings" && (<div className="dark flex-1 min-h-0 flex flex-col bg-[#09090b]">
             {/* ══════════ SETTINGS VIEW ══════════ */}
             {sidebarView === "settings" && (
               <>
