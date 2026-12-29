@@ -39,6 +39,8 @@ function eventColor(name: string): { dot: string; edge: string } {
 const scheduleName = (s: Schedule): string =>
   (s as any).eventName || (s.serviceType === "sunday" ? "Sunday Service" : "Midweek Service");
 
+const DETAIL_BTN = "flex items-center justify-center min-w-[40px] h-10 rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700";
+const DETAIL_CARD = "rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/30";
 const DAY_BOX = "w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-left transition-colors";
 const LIST_CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60";
 const TOOL_BTN = "flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-sm font-bold whitespace-nowrap transition-colors";
@@ -137,6 +139,7 @@ const [isSavingSchedule, setIsSavingSchedule] = useState(false);
 const [isNotifying, setIsNotifying] = useState(false);
 const [isAcking, setIsAcking] = useState(false);
 const [showEmailPreview, setShowEmailPreview] = useState(false);
+const [detailTab, setDetailTab] = useState<"team" | "songs" | "notes">("team");
 const [showPreviewBeforeSave, setShowPreviewBeforeSave] = useState(false);
 const [previewTab, setPreviewTab] = useState<"summary" | "email">("summary");
 const [scheduleView, setScheduleView] = useState<"month" | "list">("month");
@@ -448,6 +451,7 @@ const openEventById = (eventId: string, dateStr: string) => {
   setSelectedScheduleDate(dateStr);
   setSelectedEventId(eventId);
   setSchedPanelMode("view");
+  setDetailTab("team");
   onEventPanelOpen?.();
   setEditSchedEventName((ev as any).eventName || (ev.serviceType === "sunday" ? "Sunday Service" : "Midweek Service"));
   setEditSchedServiceType((ev.serviceType as any) || "sunday");
@@ -1215,72 +1219,17 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
           const pickerMembers = schedMemberSearch.trim()
             ? pickerMembersSource.filter(m => m.name.toLowerCase().includes(schedMemberSearch.toLowerCase()))
             : pickerMembersSource;
-          return (
-            <div className="fixed top-1/2 -translate-y-1/2 left-4 right-4 z-50 md:static md:translate-y-0 md:z-auto md:w-80 md:shrink-0 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden max-h-[85dvh] md:max-h-[calc(100vh-200px)] md:self-start md:sticky md:top-0 flex flex-col">
-              {/* Event panel gradient header */}
-              <div className="shrink-0 bg-gradient-to-br from-indigo-600 via-purple-500 to-rose-400 px-5 py-4">
-                {isDatePast && (
-                  <div className="flex items-center gap-1.5 bg-black/20 rounded-xl px-3 py-1.5 mb-3 text-xs text-white/90 font-semibold">
-                    <Lock size={12} className="shrink-0" />
-                    <span>View only — date has passed</span>
-                  </div>
-                )}
+          if (schedPanelMode === "view" && editingExisting) {
+            const picked = new Date(selectedScheduleDate + "T00:00:00");
+            const myUid = getAuth().currentUser?.uid ?? "";
+            const acks = editingExisting.lineupAcks ?? [];
+            const iHaveAcked = acks.some(a => a.userId === myUid);
+            const ackTooltip = acks.length === 0
+              ? "Be the first to acknowledge this event"
+              : acks.slice(0, 5).map(a => a.userName).join(", ") + (acks.length > 5 ? ` +${acks.length - 5} more` : "");
 
-
-              {selectedDateEvents.length >= 1 && selectedEventId && (() => {
-                // Heart pill vars — computed here so both the row and header can use them
-                const cu = getAuth().currentUser;
-                const myUid = cu?.uid ?? "";
-                const acksForThisEvent = editingExisting?.lineupAcks ?? [];
-                const iHaveAcked = acksForThisEvent.some(a => a.userId === myUid);
-                const ackCount = acksForThisEvent.length;
-                const ackTooltip = acksForThisEvent.length === 0
-                  ? "Be the first to acknowledge this event"
-                  : acksForThisEvent.slice(0, 5).map(a => a.userName).join(", ") +
-                    (acksForThisEvent.length > 5 ? ` +${acksForThisEvent.length - 5} more` : "");
-                return (
-                  <div className="flex items-center justify-between mb-3">
-                    <button
-                      onClick={() => { setSelectedEventId(null); setSchedPanelMode("view"); }}
-                      className="flex items-center gap-1 text-xs text-white/80 hover:text-white font-semibold transition-colors"
-                    >
-                      <ChevronLeft size={14} /> All events this day
-                    </button>
-                    {/* Heart ack — only in view mode for upcoming events */}
-                    {schedPanelMode === "view" && editingExisting && !isDatePast && (
-                      <button
-                        onClick={() => handleLineupAck(editingExisting.id)}
-                        disabled={isAcking}
-                        title={ackTooltip}
-                        className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition-all ${
-                          iHaveAcked
-                            ? "bg-white/30 text-white"
-                            : "text-white/60 hover:text-white hover:bg-white/20"
-                        }`}
-                      >
-                        <Heart size={14} className={iHaveAcked ? "fill-white text-white" : ""} />
-                        {ackCount > 0 && <span>{ackCount}</span>}
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-              <div className="flex items-end justify-between">
-                <div className="min-w-0 flex-1 pr-2">
-                  <h3 className="font-extrabold tracking-tight text-white text-base drop-shadow-sm leading-tight">
-                    {schedPanelMode === "view" && editingExisting
-                      ? `${eventEmoji(editSchedEventName)} ${editSchedEventName}`
-                      : editingExisting ? "Edit Event" : "New Event"}
-                  </h3>
-                  <p className="text-xs text-white/70 font-medium mt-0.5">
-                    {new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {schedPanelMode === "view" && editingExisting && !isDatePast && (canWriteSchedule || leaderCanEditEvent) && (
-                    <button
-                      onClick={() => {
-                        // Bug fix: always reload form from latest editingExisting data
+            const startEditing = () => {
+              // Bug fix: always reload form from latest editingExisting data
                         const ev = editingExisting;
                         setEditSchedEventName((ev as any).eventName || (ev.serviceType === "sunday" ? "Sunday Service" : "Midweek Service"));
                         setEditSchedServiceType((ev.serviceType as any) || "sunday");
@@ -1295,13 +1244,256 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                         setSolemnSearch("");
                         setPendingRolePick(null);
                         setSchedPanelMode("edit");
-                      }}
-                      className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-all"
-                    >
-                      <Pencil size={15} />
+            };
+            const copyShownEvent = () => {
+              const label = editSchedEventName || "Event";
+                      const dateLabel = new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+                      const isServiceEvtCopy = ["sunday service", "midweek service"].includes(label.toLowerCase());
+                      const lines: string[] = [];
+                      lines.push(label);
+                      lines.push(dateLabel);
+                      if (isServiceEvtCopy) {
+                        if (editSchedWorshipLeader) { lines.push(""); lines.push(`Worship Leader: ${editSchedWorshipLeader.name}`); }
+                        if (editSchedBackupSingers.length > 0) { lines.push(""); lines.push(`Backup Singers: ${editSchedBackupSingers.map(b => b.name).join(", ")}`); }
+                        if (editSchedMusicians.length > 0) { lines.push(""); lines.push(`Musicians / Instruments: ${editSchedMusicians.map(m => `${m.name} (${m.role})`).join(", ")}`); }
+                        const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
+                        const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
+                        if (jSong || sSong) {
+                          lines.push(""); lines.push("Song Line-up:");
+                          if (jSong) { lines.push(`Joyful: ${toSafeTitle(jSong.title)}${jSong.artist ? ` - ${jSong.artist}` : ""}`); if (jSong.video_url) lines.push(`Link: ${jSong.video_url}`); }
+                          if (sSong) { lines.push(""); lines.push(`Solemn: ${toSafeTitle(sSong.title)}${sSong.artist ? ` - ${sSong.artist}` : ""}`); if (sSong.video_url) lines.push(`Link: ${sSong.video_url}`); }
+                        }
+                      } else {
+                        editSchedAssignments.forEach(asgn => { lines.push(""); lines.push(`${asgn.role}: ${asgn.members.map(m => m.name).join(", ") || "(none)"}`); });
+                      }
+                      if (editSchedNotes) { lines.push(""); lines.push("*Notes:"); lines.push(editSchedNotes); }
+navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", "Copied to clipboard!"));
+            };
+
+            const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
+            const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
+            const songs = [["Joyful", jSong], ["Solemn", sSong]].filter(x => !!x[1]) as [string, Song][];
+            const tabs = [["team", "Team"], ...(isServiceEvent ? [["songs", "Songs"]] : []), ["notes", "Notes"]] as [typeof detailTab, string][];
+            const tab = tabs.some(t => t[0] === detailTab) ? detailTab : "team";
+
+            const groups: { title: string; people: { memberId: string; name: string; photo?: string; role: string }[] }[] = (isServiceEvent
+              ? [
+                  { title: "Worship Leader", people: editSchedWorshipLeader ? [{ ...editSchedWorshipLeader, role: "Worship Leader" }] : [] },
+                  { title: "Backup Singers", people: editSchedBackupSingers.map(m => ({ ...m, role: "Backup Singer" })) },
+                  { title: "Musicians", people: editSchedMusicians.map(m => ({ ...m, role: m.role || "Musician" })) },
+                ].filter(g => g.people.length > 0)
+              : editSchedAssignments.map(a => ({ title: a.role, people: a.members.map(m => ({ ...m, role: a.role })) })));
+
+            const author = editingExisting.created_by_name?.trim();
+            const authorParts = author ? author.split(/\s+/) : [];
+            const authorPhoto = author
+              ? allMembers.find(m => m.name?.toLowerCase().startsWith(authorParts[0].toLowerCase()))?.photo || editingExisting.created_by_photo || ""
+              : "";
+            const bdays = birthdayMap[selectedScheduleDate!.slice(5)] ?? [];
+
+            const lastNotifiedAt = (editingExisting as any).lastNotifiedAt;
+            const lastDate = lastNotifiedAt ? new Date(lastNotifiedAt) : null;
+            const hoursSince = lastDate ? (Date.now() - lastDate.getTime()) / 3_600_000 : 999;
+            const onCooldown = hoursSince < 24;
+            const lastLabel = lastDate ? lastDate.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", hour12: true }) : null;
+
+            return (
+              // Bottom sheet on phones, side panel on larger screens
+              <div role="dialog" aria-label={editSchedEventName}
+                className="fixed bottom-0 left-0 right-0 z-50 max-h-[92dvh] rounded-t-3xl md:static md:z-auto md:w-80 xl:w-96 md:shrink-0 md:rounded-2xl md:max-h-[calc(100dvh-140px)] md:self-start bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col">
+                <div className="md:hidden shrink-0 w-10 h-1 rounded-full mx-auto mt-2 bg-gray-300 dark:bg-gray-600" />
+
+                <div className="shrink-0 flex items-center gap-1 px-3 pt-2">
+                  {selectedDateEvents.length >= 1 && (
+                    <button onClick={() => { setSelectedEventId(null); setSchedPanelMode("view"); }}
+                      className="flex items-center gap-1 min-h-[44px] text-xs font-bold whitespace-nowrap text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                      <ChevronLeft size={14} /> All events this day
                     </button>
                   )}
+                  <span className="flex-1" />
+                  {!isDatePast && (
+                    <button onClick={() => handleLineupAck(editingExisting.id)} disabled={isAcking} title={ackTooltip} aria-label="Acknowledge" aria-pressed={iHaveAcked}
+                      className={`${DETAIL_BTN} px-2 gap-1 ${iHaveAcked ? "!text-pink-500" : ""}`}>
+                      <Heart size={16} className={iHaveAcked ? "fill-pink-500" : ""} />
+                      {acks.length > 0 && <span className="text-xs font-bold">{acks.length}</span>}
+                    </button>
+                  )}
+                  {!isDatePast && (canWriteSchedule || leaderCanEditEvent) && (
+                    <button onClick={startEditing} title="Edit event" aria-label="Edit event" className={DETAIL_BTN}><Pencil size={16} /></button>
+                  )}
+                  <button onClick={copyShownEvent} title="Copy event details" aria-label="Copy event details" className={DETAIL_BTN}><Copy size={16} /></button>
+                  <button onClick={closeScheduleEditor} aria-label="Close" className={DETAIL_BTN}><X size={17} /></button>
+                </div>
 
+                <div className="shrink-0 flex items-center gap-3 px-4 pt-2 pb-3">
+                  <span className="min-w-[56px] h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-3xl leading-none font-extrabold">{picked.getDate()}</span>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold leading-tight text-gray-900 dark:text-white break-words">{editSchedEventName}</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{picked.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
+                  </div>
+                </div>
+
+                <div role="tablist" className="shrink-0 mx-4 mb-3 grid grid-flow-col auto-cols-fr gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60">
+                  {tabs.map(([key, label]) => (
+                    <button key={key} role="tab" aria-selected={tab === key} onClick={() => setDetailTab(key)}
+                      className={`min-h-[40px] rounded-xl text-sm font-bold transition-colors ${tab === key ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-1 pb-4 space-y-2 border-t border-gray-200 dark:border-gray-700">
+                  {tab === "team" && (
+                    <>
+                      {groups.length === 0 && <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No one is assigned yet.</p>}
+                      {groups.map((g, gi) => (
+                        <div key={gi}>
+                          <p className="pt-2 pb-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">{g.title}</p>
+                          <div className={`${DETAIL_CARD} divide-y divide-gray-200 dark:divide-gray-700`}>
+                            {g.people.map((m, i) => {
+                              const photo = allMembers.find(mb => mb.id === m.memberId)?.photo || m.photo || "";
+                              return (
+                                <div key={i} className="flex items-center gap-3 px-3.5 py-2.5">
+                                  {photo
+                                    ? <img src={photo} alt="" className="w-9 h-9 shrink-0 rounded-full object-cover" />
+                                    : <span className="w-9 h-9 shrink-0 rounded-full bg-indigo-500 text-white text-sm font-bold flex items-center justify-center">{m.name[0]}</span>}
+                                  <span className="flex-1 min-w-0">
+                                    <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{m.name}</span>
+                                    <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{m.role}</span>
+                                  </span>
+                                </div>
+                              );
+                            })}
+                            {g.people.length === 0 && <p className="px-3.5 py-3 text-xs text-gray-500 dark:text-gray-400">No members assigned</p>}
+                          </div>
+                        </div>
+                      ))}
+
+                      {bdays.length > 0 && <p className="pt-2 text-xs font-bold text-gray-500 dark:text-gray-400">Birthday celebrants</p>}
+                      {bdays.map(bm => {
+                        const alreadyGreeted = !!greetedMap[bm.id];
+                        const isToday = selectedScheduleDate === todayStr;
+                        return (
+                          <button key={bm.id} onClick={() => openBdayModal(bm, selectedScheduleDate!)}
+                            className={`${DAY_BOX} border-transparent ${alreadyGreeted ? "bg-gray-50 dark:bg-gray-700/30" : "bg-pink-500/10 hover:bg-pink-500/20"}`}>
+                            {bm.photo
+                              ? <img src={bm.photo} alt="" className="w-9 h-9 shrink-0 rounded-full object-cover" />
+                              : <span className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-sm font-bold text-white ${alreadyGreeted ? "bg-gray-400" : "bg-pink-500"}`}>{bm.name[0].toUpperCase()}</span>}
+                            <span className="flex-1 min-w-0">
+                              <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{bm.name}</span>
+                              <span className="block text-xs text-gray-500 dark:text-gray-400">🎂 {isToday ? "Tap to view birthday greetings" : "See all birthday wishes"}</span>
+                            </span>
+                            {alreadyGreeted
+                              ? <CheckCircle2 size={16} className="text-gray-400 shrink-0" />
+                              : isToday && <Heart size={16} className="text-pink-500 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {tab === "songs" && (
+                    songs.length === 0
+                      ? <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No songs in the line-up yet.</p>
+                      : <div className={`${DETAIL_CARD} mt-2 divide-y divide-gray-200 dark:divide-gray-700`}>
+                          {songs.map(([kind, song]) => {
+                            const inner = (
+                              <>
+                                <span className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-sm ${song.video_url ? "bg-indigo-600 text-white" : "bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-300"}`}>{song.video_url ? "▶" : "♪"}</span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block text-sm font-bold text-gray-900 dark:text-white">{toSafeTitle(song.title)}</span>
+                                  <span className="block text-xs text-gray-500 dark:text-gray-400">{kind}{song.artist ? ` · ${song.artist}` : ""}</span>
+                                </span>
+                              </>
+                            );
+                            return song.video_url
+                              ? <button key={kind} onClick={() => onOpenVideo?.(song.video_url!)} className="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700/60">{inner}</button>
+                              : <div key={kind} className="flex items-center gap-3 px-3.5 py-3">{inner}</div>;
+                          })}
+                        </div>
+                  )}
+
+                  {tab === "notes" && (
+                    <>
+                      <div className={`${DETAIL_CARD} mt-2 px-3.5 py-3`}>
+                        {editSchedNotes
+                          ? <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-gray-800 dark:text-gray-200">{editSchedNotes}</p>
+                          : <p className="text-sm text-gray-500 dark:text-gray-400">No notes for this event.</p>}
+                      </div>
+                      {author && (
+                        <div className="flex items-center gap-2 pt-1 text-xs text-gray-500 dark:text-gray-400">
+                          {authorPhoto && <img src={authorPhoto} alt="" className="w-5 h-5 rounded-full object-cover" />}
+                          Posted by {authorParts.length === 1 ? authorParts[0] : `${authorParts[0]} ${authorParts[authorParts.length - 1][0]}.`}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {!isDatePast && (canWriteSchedule || leaderCanAddOnDate) && (
+                    <button onClick={() => openBlankEventForm(selectedScheduleDate!)}
+                      className="w-full flex items-center justify-center gap-2 !mt-4 min-h-[46px] rounded-xl border border-dashed border-gray-300 dark:border-gray-600 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400">
+                      <Plus size={16} /> Add Another Event
+                    </button>
+                  )}
+                </div>
+
+                {(isDatePast || isAdmin || isLeader) && (
+                  <div className="shrink-0 px-4 py-3 border-t border-gray-200 dark:border-gray-700">
+                    {isDatePast ? (
+                      <div className="flex items-center justify-center gap-2 min-h-[44px] rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 text-sm font-semibold">
+                        <Lock size={14} className="shrink-0" /> This date has passed, view only
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex gap-2">
+                          <button onClick={() => setShowEmailPreview(true)} title="Preview email before sending" aria-label="Preview email"
+                            className={`w-12 min-h-[46px] shrink-0 ${TOOL_BTN} ${TOOL_IDLE} !px-0`}><Eye size={17} /></button>
+                          <button onClick={handleNotifyTeam} disabled={isNotifying || onCooldown}
+                            title={onCooldown ? `Already notified today at ${lastLabel} — wait 24h` : "Send schedule email to all team members"}
+                            className={`flex-1 flex items-center justify-center gap-2 min-h-[46px] rounded-xl text-sm font-bold ${onCooldown ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed" : "bg-indigo-600 hover:bg-indigo-700 text-white"}`}>
+                            {isNotifying
+                              ? <><span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />Sending…</>
+                              : <><Mail size={16} />{onCooldown ? `Notified at ${lastLabel}` : "Notify Team"}</>}
+                          </button>
+                        </div>
+                        {onCooldown && <p className="pt-1.5 text-center text-xs text-gray-500 dark:text-gray-400">Next notification available in {Math.ceil(24 - hoursSince)}h</p>}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          }
+          return (
+            <div className="fixed top-1/2 -translate-y-1/2 left-4 right-4 z-50 md:static md:translate-y-0 md:z-auto md:w-80 md:shrink-0 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden max-h-[85dvh] md:max-h-[calc(100vh-200px)] md:self-start md:sticky md:top-0 flex flex-col">
+              {/* Event panel gradient header */}
+              <div className="shrink-0 bg-gradient-to-br from-indigo-600 via-purple-500 to-rose-400 px-5 py-4">
+                {isDatePast && (
+                  <div className="flex items-center gap-1.5 bg-black/20 rounded-xl px-3 py-1.5 mb-3 text-xs text-white/90 font-semibold">
+                    <Lock size={12} className="shrink-0" />
+                    <span>View only — date has passed</span>
+                  </div>
+                )}
+
+
+              {selectedDateEvents.length >= 1 && selectedEventId && (
+                <button
+                  onClick={() => { setSelectedEventId(null); setSchedPanelMode("view"); }}
+                  className="flex items-center gap-1 mb-3 text-xs text-white/80 hover:text-white font-semibold transition-colors"
+                >
+                  <ChevronLeft size={14} /> All events this day
+                </button>
+              )}
+              <div className="flex items-end justify-between">
+                <div className="min-w-0 flex-1 pr-2">
+                  <h3 className="font-extrabold tracking-tight text-white text-base drop-shadow-sm leading-tight">
+                    {editingExisting ? "Edit Event" : "New Event"}
+                  </h3>
+                  <p className="text-xs text-white/70 font-medium mt-0.5">
+                    {new Date(selectedScheduleDate + "T00:00:00").toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
                   {editingExisting && (
                     <button onClick={() => {
                       const label = editSchedEventName || "Event";
@@ -1335,254 +1527,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
               {/* Scrollable panel body */}
               <div className="flex-1 overflow-y-auto p-5">
 
-              {schedPanelMode === "view" && editingExisting ? (
-                /* ── VIEW MODE ── */
-                <>
-                <div className="space-y-3">
-                  {/* Created by */}
-                  {editingExisting.created_by_name && (() => {
-                    const name = editingExisting.created_by_name!;
-                    const photo = allMembers.find(m => m.name?.toLowerCase().startsWith(name.split(" ")[0].toLowerCase()))?.photo || editingExisting.created_by_photo || "";
-                    const colors = ["bg-indigo-500","bg-violet-500","bg-pink-500","bg-emerald-500","bg-amber-500"];
-                    const bg = colors[name.charCodeAt(0) % colors.length];
-                    const parts = name.trim().split(/\s+/);
-                    const fmtName = parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0]}.`;
-                    return (
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700">
-                        {photo
-                          ? <img src={photo} className="w-5 h-5 rounded-full object-cover shrink-0" alt={name} />
-                          : <div className={`w-5 h-5 rounded-full ${bg} flex items-center justify-center text-white text-[9px] font-bold shrink-0`}>{name[0].toUpperCase()}</div>
-                        }
-                        <span className="text-xs text-gray-500 dark:text-gray-400">Posted by <span className="font-semibold text-gray-700 dark:text-gray-200">{fmtName}</span></span>
-                      </div>
-                    );
-                  })()}
-
-                  {isServiceEvent && (() => {
-                    const livePhoto = (memberId: string) => allMembers.find(m => m.id === memberId)?.photo || "";
-                    const MemberRow = ({ m, roleLabel, roleColor }: { m: ScheduleMember; roleLabel: string; roleColor: string }) => {
-                      const photo = livePhoto(m.memberId) || m.photo || "";
-                      return (
-                        <div className="flex items-center gap-2.5">
-                          {photo
-                            ? <img src={photo} className="w-8 h-8 rounded-full object-cover shrink-0 ring-2 ring-white dark:ring-gray-700" alt={m.name} />
-                            : <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${roleColor} flex items-center justify-center text-white text-xs font-bold shrink-0`}>{m.name[0]}</div>
-                          }
-                          <div className="min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 dark:text-white truncate">{m.name}</p>
-                            <p className="text-[10px] text-gray-400 dark:text-gray-500">{roleLabel}</p>
-                          </div>
-                        </div>
-                      );
-                    };
-                    return (
-                      <>
-                        {/* Worship Leader card */}
-                        {editSchedWorshipLeader && (
-                          <div className="rounded-xl border border-indigo-100 dark:border-indigo-900/40 bg-indigo-50/60 dark:bg-indigo-900/10 p-3">
-                            <p className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mb-2">🎤 Worship Leader</p>
-                            <MemberRow m={editSchedWorshipLeader} roleLabel="Worship Leader" roleColor="from-indigo-400 to-violet-500" />
-                          </div>
-                        )}
-                        {/* Backup Singers card */}
-                        {editSchedBackupSingers.length > 0 && (
-                          <div className="rounded-xl border border-pink-100 dark:border-pink-900/40 bg-pink-50/60 dark:bg-pink-900/10 p-3">
-                            <p className="text-[10px] font-bold text-pink-500 dark:text-pink-400 uppercase tracking-widest mb-2">🎙️ Backup Singers</p>
-                            <div className="space-y-2">
-                              {editSchedBackupSingers.map((m, i) => (
-                                <div key={i}><MemberRow m={m} roleLabel="Backup Singer" roleColor="from-pink-400 to-rose-500" /></div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                        {/* Musicians card */}
-                        {editSchedMusicians.length > 0 && (
-                          <div className="rounded-xl border border-teal-100 dark:border-teal-900/40 bg-teal-50/60 dark:bg-teal-900/10 p-3">
-                            <p className="text-[10px] font-bold text-teal-600 dark:text-teal-400 uppercase tracking-widest mb-2">🎸 Musicians</p>
-                            <div className="space-y-2">
-                              {editSchedMusicians.map((m, i) => (
-                                <div key={i}><MemberRow m={m} roleLabel={m.role || "Musician"} roleColor="from-teal-400 to-indigo-600" /></div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                        {/* Song Lineup card */}
-                        {(editSchedSongLineup.joyful || editSchedSongLineup.solemn) && (() => {
-                          const jSong = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
-                          const sSong = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
-                          if (!jSong && !sSong) return null;
-                          return (
-                            <div className="rounded-xl border border-amber-100 dark:border-amber-900/40 bg-amber-50/40 dark:bg-amber-900/10 p-3 space-y-2">
-                              <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest">🎵 Song Line-Up</p>
-                              {jSong && (
-                                <div className="flex items-start gap-2">
-                                  <span className="shrink-0 mt-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-200 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 uppercase">Joyful</span>
-                                  <div className="flex-1 min-w-0">
-                                    {jSong.video_url
-                                      ? <button onClick={() => onOpenVideo?.(jSong.video_url!)} className="text-sm font-semibold text-gray-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 transition-colors text-left">{toSafeTitle(jSong.title)} <span className="text-amber-500 text-xs">▶</span></button>
-                                      : <p className="text-sm font-semibold text-gray-900 dark:text-white">{toSafeTitle(jSong.title)}</p>
-                                    }
-                                    {jSong.artist && <p className="text-[10px] text-gray-400 mt-0.5">{jSong.artist}</p>}
-                                  </div>
-                                </div>
-                              )}
-                              {sSong && (
-                                <div className="flex items-start gap-2">
-                                  <span className="shrink-0 mt-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 uppercase">Solemn</span>
-                                  <div className="flex-1 min-w-0">
-                                    {sSong.video_url
-                                      ? <button onClick={() => onOpenVideo?.(sSong.video_url!)} className="text-sm font-semibold text-gray-900 dark:text-white hover:text-indigo-500 dark:hover:text-indigo-400 transition-colors text-left">{toSafeTitle(sSong.title)} <span className="text-indigo-400 text-xs">▶</span></button>
-                                      : <p className="text-sm font-semibold text-gray-900 dark:text-white">{toSafeTitle(sSong.title)}</p>
-                                    }
-                                    {sSong.artist && <p className="text-[10px] text-gray-400 mt-0.5">{sSong.artist}</p>}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </>
-                    );
-                  })()}
-
-                  {/* Notes */}
-                  {editSchedNotes && (
-                    <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 p-3">
-                      <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-1.5">📝 Notes</p>
-                      <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">{editSchedNotes}</p>
-                    </div>
-                  )}
-
-                  {/* Lead facilitators — non-service events */}
-                  {editSchedAssignments.length > 0 && !isServiceEvent && (
-                    <div className="space-y-2">
-                      <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest flex items-center gap-1.5"><Users size={10} /> Lead Facilitators</p>
-                      {editSchedAssignments.map((asgn, gi) => (
-                        <div key={gi} className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 p-3">
-                          <p className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-2">{asgn.role}</p>
-                          <div className="space-y-1.5">
-                            {asgn.members.map((m, mi) => {
-                              const p = allMembers.find(mb => mb.id === m.memberId)?.photo || m.photo || "";
-                              return (
-                                <div key={mi} className="flex items-center gap-2">
-                                  {p
-                                    ? <img src={p} className="w-7 h-7 rounded-full object-cover shrink-0" alt={m.name} />
-                                    : <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white text-[10px] font-bold shrink-0">{m.name[0]}</div>
-                                  }
-                                  <p className="text-sm text-gray-900 dark:text-white">{m.name}</p>
-                                </div>
-                              );
-                            })}
-                            {asgn.members.length === 0 && <p className="text-xs text-gray-400 italic">No members assigned</p>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {/* ── Notify Team button — Admin/Leader only, future events ── */}
-                {(isAdmin || isLeader) && !isDatePast && editingExisting && schedPanelMode === "view" && (() => {
-                  const lastNotifiedAt = (editingExisting as any).lastNotifiedAt;
-                  const lastDate = lastNotifiedAt ? new Date(lastNotifiedAt) : null;
-                  const hoursSince = lastDate ? (Date.now() - lastDate.getTime()) / 3_600_000 : 999;
-                  const onCooldown = hoursSince < 24;
-                  const lastLabel = lastDate
-                    ? lastDate.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", hour12: true })
-                    : null;
-                  // Build song title labels for preview
-                  const jSongPreview = allSongs.find(sg => sg.id === editSchedSongLineup.joyful);
-                  const sSongPreview = allSongs.find(sg => sg.id === editSchedSongLineup.solemn);
-                  return (
-                    <div className="mt-4 space-y-1.5">
-                      <div className="flex gap-2">
-                        {/* ── Email Preview button ── */}
-                        <button
-                          onClick={() => setShowEmailPreview(true)}
-                          title="Preview email before sending"
-                          className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-400 transition-all bg-white dark:bg-gray-700/50"
-                        >
-                          <Eye size={15} />
-                        </button>
-                        {/* ── Notify Team button ── */}
-                        <button
-                          onClick={handleNotifyTeam}
-                          disabled={isNotifying || onCooldown}
-                          title={onCooldown ? `Already notified today at ${lastLabel} — wait 24h` : "Send schedule email to all team members"}
-                          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                            onCooldown
-                              ? "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
-                              : "bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white shadow-sm shadow-indigo-500/30"
-                          }`}
-                        >
-                          {isNotifying
-                            ? <><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Sending…</>
-                            : <><Mail size={15} />{onCooldown ? `Notified at ${lastLabel}` : "Notify Team"}</>}
-                        </button>
-                      </div>
-                      {onCooldown && (
-                        <p className="text-center text-[11px] text-gray-400">Next notification available in {Math.ceil(24 - hoursSince)}h</p>
-                      )}
-
-                    </div>
-                  );
-                })()}
-
-                {/* ── Birthday celebrant cards (single-event view) ── */}
-                {(() => {
-                  const bdSingle = birthdayMap[selectedScheduleDate!.slice(5)] ?? [];
-                  if (!bdSingle.length) return null;
-                  const bdColors = ["bg-pink-500","bg-rose-500","bg-fuchsia-500","bg-violet-500"];
-                  return (
-                    <div className="mt-4 space-y-2">
-                      <p className="text-xs font-semibold text-pink-400 uppercase tracking-wider">🎂 Birthday Celebrants</p>
-                      {bdSingle.map(bm => {
-                        const bdBg = bdColors[bm.name.charCodeAt(0) % bdColors.length];
-                        const alreadyGreeted = !!greetedMap[bm.id];
-                        const isToday = selectedScheduleDate === todayStr;
-                        const CardEl = "button";
-                        return (
-                          <CardEl
-                            key={bm.id}
-                            {...{ onClick: () => openBdayModal(bm, selectedScheduleDate!) }}
-                            className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
-                              alreadyGreeted
-                                ? "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 opacity-70 cursor-pointer hover:opacity-90 active:scale-[0.98]"
-                                : "bg-pink-50 dark:bg-pink-900/20 border-pink-200 dark:border-pink-800/50 hover:bg-pink-100 dark:hover:bg-pink-900/40 hover:border-pink-300 cursor-pointer active:scale-[0.98]"
-                            }`}
-                          >
-                            <div className="relative shrink-0">
-                              {bm.photo
-                                ? <img src={bm.photo} alt={bm.name} className={`w-9 h-9 rounded-full object-cover ring-2 ${alreadyGreeted ? "ring-gray-300 dark:ring-gray-600" : "ring-pink-300 dark:ring-pink-700"}`} />
-                                : <div className={`w-9 h-9 rounded-full ${alreadyGreeted ? "bg-gray-400" : bdBg} flex items-center justify-center text-white text-sm font-bold ring-2 ${alreadyGreeted ? "ring-gray-300 dark:ring-gray-600" : "ring-pink-300 dark:ring-pink-700"}`}>{bm.name[0].toUpperCase()}</div>
-                              }
-                              <span className="absolute -bottom-0.5 -right-0.5 text-[11px] leading-none">🎂</span>
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-sm font-semibold truncate ${alreadyGreeted ? "text-gray-500 dark:text-gray-400" : "text-pink-700 dark:text-pink-300"}`}>{bm.name}</p>
-                              <p className={`text-xs ${alreadyGreeted ? "text-gray-400 dark:text-gray-500" : "text-pink-500 dark:text-pink-400"}`}>
-                                {isToday ? "🎂 Tap to view birthday greetings" : "🎂 See all birthday wishes"}
-                              </p>
-                            </div>
-                            {alreadyGreeted
-                              ? <CheckCircle2 size={15} className="text-gray-400 shrink-0" />
-                              : isToday && <Heart size={15} className="text-pink-400 shrink-0" />}
-                          </CardEl>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-                {/* ── Add Another Event (view mode only, future dates) ── */}
-                {!isDatePast && (canWriteSchedule || leaderCanAddOnDate) && (
-                  <button
-                    onClick={() => openBlankEventForm(selectedScheduleDate!)}
-                    className="w-full flex items-center justify-center gap-2 mt-5 py-2.5 border-2 border-dashed border-indigo-300 dark:border-indigo-600/60 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm font-semibold transition-all"
-                  >
-                    <Plus size={16} /> Add Another Event
-                  </button>
-                )}
-                </>
-              ) : schedPanelMode === "edit" ? (
+              {schedPanelMode === "edit" ? (
                 /* ── EDIT / NEW MODE ── */
                 <div className="space-y-4">
                   {/* Event Name */}
