@@ -231,6 +231,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const [addedSet, setAddedSet] = useState<Set<string>>(new Set());
   const [copiedRef, setCopiedRef] = useState<string | null>(null);
   const [showPicker, setShowPicker] = useState(false);
+  const [openNotes, setOpenNotes]   = useState<Set<string> | null>(null); // null: only the newest devotion is open
   const [openSaved, setOpenSaved]   = useState<Set<string> | null>(null); // null: only the newest book is open
   const [showSearch, setShowSearch] = useState(false);
   const [selVerse, setSelVerse]     = useState<number | null>(null);
@@ -560,98 +561,74 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
             />
           ) : (
             <>
-              <div className="shrink-0 px-3 pb-2">
+              <div className="shrink-0 px-3 pb-2.5">
                 <button
                   onClick={() => { setEditingId(null); setSoapInitial({ ...blankForm, scriptureRef: `${displayBookName} ${chapter}` }); setShowNewForm(true); }}
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-base font-bold"
-                  style={{ background: "rgba(var(--wf-c1),0.12)", border: "1px solid rgba(var(--wf-c1),0.3)", color: "var(--wf-at2)" }}>
-                  <Plus size={15} /> New SOAP Devotion
+                  className="w-full flex items-center justify-center gap-2 min-h-[44px] rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+                  <Plus size={16} /> New SOAP Devotion
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto px-3 pb-3 space-y-2"
+              <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-2"
                 style={{ scrollbarWidth: "thin", scrollbarColor: "var(--wf-reader-border) transparent" }}>
                 {devotionsLoading ? (
                   <div className="flex flex-col items-center py-16">
-                    <Loader2 size={20} className="animate-spin" style={{ color: "rgba(var(--wf-c1),0.4)" }} />
-                    <p className="text-xs mt-3" style={{ color: "var(--wf-reader-text-4)" }}>Loading devotions…</p>
+                    <Loader2 size={20} className="animate-spin text-indigo-500" />
+                    <p className="text-xs mt-3" style={{ color: "var(--wf-reader-text-3)" }}>Loading devotions…</p>
                   </div>
                 ) : devotions.length === 0 ? (
-                  <div className="flex flex-col items-center py-16 px-4 text-center">
-                    <p className="text-4xl mb-3">✍️</p>
-                    <p className="text-sm font-semibold" style={{ color: "var(--wf-reader-text-3)" }}>No devotions yet</p>
-                    <p className="text-xs mt-2 leading-relaxed" style={{ color: "var(--wf-reader-text-4)" }}>
-                      Tap <strong style={{ color: "rgba(var(--wf-c1),0.6)" }}>New Devotion</strong> to write your first reflection.
-                    </p>
+                  <div className="py-16 px-4 text-center">
+                    <p className="text-sm font-bold" style={{ color: "var(--wf-reader-text-1)" }}>No devotions yet</p>
+                    <p className="text-sm mt-2" style={{ color: "var(--wf-reader-text-3)" }}>Tap New SOAP Devotion to write your first one.</p>
                   </div>
-                ) : devotions.map(note => (
-                  <div key={note.id} className="rounded-2xl p-3"
-                    style={{ background: "var(--wf-reader-surface-f)", border: "1px solid var(--wf-reader-border)" }}>
-                    {/* Header */}
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="min-w-0">
-                        {note.title && <p className="text-sm font-bold truncate" style={{ color: "var(--wf-reader-text-1)" }}>{note.title}</p>}
-                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                          {note.scriptureRef && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
-                              style={{ background: "rgba(99,102,241,0.2)", color: "#a5b4fc", border: "1px solid rgba(99,102,241,0.3)" }}>
-                              📖 {note.scriptureRef}
+                ) : devotions.map(note => {
+                  const open = openNotes ?? new Set(devotions.slice(0, 1).map(d => d.id));
+                  const isOpen = open.has(note.id);
+                  const toggle = () => {
+                    const n = new Set(open); isOpen ? n.delete(note.id) : n.add(note.id); setOpenNotes(n);
+                  };
+                  const parts = ([
+                    ["S", "Scripture", note.scripture || note.body, "bg-indigo-500/20 text-indigo-500"],
+                    ["O", "Observation", note.observation, "bg-orange-500/20 text-orange-500"],
+                    ["A", "Application", note.application, "bg-emerald-500/20 text-emerald-500"],
+                    ["P", "Prayer", note.prayer, "bg-pink-500/20 text-pink-500"],
+                  ] as const).filter(part => !!part[2]);
+                  return (
+                    <div key={note.id} data-note className={`${RESULT_GROUP} overflow-hidden`}>
+                      <button onClick={toggle} aria-expanded={isOpen} className="w-full flex items-center gap-2.5 px-4 py-3 text-left">
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate text-base font-bold text-gray-900 dark:text-white">{note.title || note.scriptureRef || "Devotion"}</span>
+                          <span className="flex flex-wrap gap-x-2 text-xs">
+                            {note.scriptureRef && <span className="font-bold text-indigo-500 dark:text-indigo-300">{note.scriptureRef}</span>}
+                            <span className="text-gray-500 dark:text-gray-400">
+                              {new Date(note.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                             </span>
-                          )}
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-black px-1.5 py-0.5 rounded-full"
-                            style={{ background: "var(--wf-reader-surface)", color: "var(--wf-reader-text-3)" }}>
-                            S · O · A · P
                           </span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button onClick={() => startEdit(note)}
-                          style={{ width: 28, height: 28, color: "var(--wf-reader-text-3)" }}
-                          className="flex items-center justify-center rounded-lg"
-                          onMouseEnter={e => (e.currentTarget.style.color = "var(--wf-reader-text-1)")}
-                          onMouseLeave={e => (e.currentTarget.style.color = "var(--wf-reader-text-3)")}>
-                          <Edit3 size={13} />
-                        </button>
-                        <button onClick={() => deleteDevotion(note.id)}
-                          style={{ width: 28, height: 28, color: "rgba(239,68,68,0.4)" }}
-                          className="flex items-center justify-center rounded-lg"
-                          onMouseEnter={e => (e.currentTarget.style.color = "rgba(239,68,68,0.9)")}
-                          onMouseLeave={e => (e.currentTarget.style.color = "rgba(239,68,68,0.4)")}>
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </div>
-                    {/* SOAP mini-preview */}
-                    <div className="space-y-1.5 mt-2">
-                      {(note.scripture || note.body) && (
-                        <div className="flex gap-2">
-                          <span className="text-[9px] font-black w-4 h-4 flex items-center justify-center rounded shrink-0 mt-0.5" style={{ background: "rgba(99,102,241,0.2)", color: "#a5b4fc" }}>S</span>
-                          <p className="text-sm leading-relaxed" style={{ color: "var(--wf-reader-text-2)", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{note.scripture || note.body}</p>
-                        </div>
-                      )}
-                      {note.observation && (
-                        <div className="flex gap-2">
-                          <span className="text-[9px] font-black w-4 h-4 flex items-center justify-center rounded shrink-0 mt-0.5" style={{ background: "rgba(251,146,60,0.2)", color: "#fdba74" }}>O</span>
-                          <p className="text-sm leading-relaxed" style={{ color: "var(--wf-reader-text-2)", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" }}>{note.observation}</p>
-                        </div>
-                      )}
-                      {note.application && (
-                        <div className="flex gap-2">
-                          <span className="text-[9px] font-black w-4 h-4 flex items-center justify-center rounded shrink-0 mt-0.5" style={{ background: "rgba(16,185,129,0.2)", color: "#6ee7b7" }}>A</span>
-                          <p className="text-sm leading-relaxed" style={{ color: "var(--wf-reader-text-2)", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" }}>{note.application}</p>
-                        </div>
-                      )}
-                      {note.prayer && (
-                        <div className="flex gap-2">
-                          <span className="text-[9px] font-black w-4 h-4 flex items-center justify-center rounded shrink-0 mt-0.5" style={{ background: "rgba(167,139,250,0.2)", color: "#c4b5fd" }}>P</span>
-                          <p className="text-sm leading-relaxed" style={{ color: "var(--wf-reader-text-2)", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" }}>{note.prayer}</p>
+                        </span>
+                        <ChevronDown size={16} className={`shrink-0 text-gray-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                      </button>
+                      {isOpen && (
+                        <div className="px-4 pb-4 pt-3 space-y-3 border-t border-gray-200 dark:border-gray-700/60">
+                          {parts.map(([letter, label, text, color]) => (
+                            <div key={letter} className="flex gap-2.5">
+                              <span title={label} aria-label={label} className={`shrink-0 w-5 h-5 mt-0.5 rounded-md flex items-center justify-center text-[11px] font-black ${color}`}>{letter}</span>
+                              <p className="min-w-0 text-sm leading-relaxed whitespace-pre-wrap break-words text-gray-800 dark:text-gray-200">{text}</p>
+                            </div>
+                          ))}
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <button onClick={() => startEdit(note)}
+                              className={`flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold ${RESULT_BTN}`}>
+                              <Edit3 size={15} /> Edit
+                            </button>
+                            <button onClick={() => deleteDevotion(note.id)}
+                              className="flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-sm font-semibold bg-gray-100 dark:bg-gray-700/60 text-red-500">
+                              <Trash2 size={15} /> Delete
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>
-                    <p className="text-xs mt-2" style={{ color: "var(--wf-reader-text-4)" }}>
-                      {new Date(note.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
