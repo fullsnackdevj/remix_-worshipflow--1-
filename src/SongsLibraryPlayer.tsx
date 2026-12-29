@@ -452,15 +452,17 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
           )}
         </div>
 
-        {/* ── MEDIUM: controls on top, playlist below ─────────────────── */}
+        {/* ── MEDIUM: playlist on top, controls below ─────────────────── */}
         {mode === "medium" && (
           <>
-            <div className="shrink-0 px-3 py-3 space-y-2 border-b border-gray-200 dark:border-gray-700">
-              <div className="flex items-center gap-3"><Thumb />{nowTitle()}</div>
-              <Transport />
-            </div>
-            <div className="min-h-0 overflow-y-auto p-1.5" style={{ maxHeight: 320, WebkitOverflowScrolling: "touch", scrollbarWidth: "thin" }}>
+            <div className="min-h-0 overflow-y-auto p-1.5" style={{ maxHeight: 340, WebkitOverflowScrolling: "touch", scrollbarWidth: "thin" }}>
               {queue.map((t, i) => <React.Fragment key={t.id + i}><TrackRow t={t} i={i}/></React.Fragment>)}
+            </div>
+            <div className="shrink-0 px-3 py-2.5 space-y-1.5 border-t border-gray-200 dark:border-gray-700">
+              <div className="flex items-center gap-3"><Thumb />{nowTitle()}</div>
+              <div className="flex items-center justify-center gap-3">
+                <ShuffleBtn /><PrevBtn /><PlayPauseBtn size={48} /><NextBtn /><LoopBtn />
+              </div>
             </div>
           </>
         )}
