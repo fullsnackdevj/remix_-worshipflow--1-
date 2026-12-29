@@ -388,39 +388,39 @@ function NoteFormModal({
   const hasDraftBanner =
     !initial && !!seedDraft && (seedDraft.title || seedDraft.body);
 
+  const FIELD = "mt-1.5 block w-full rounded-xl px-3.5 text-sm font-normal bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500";
+  const SMALL = "min-h-[30px] rounded-lg px-2.5 text-xs font-bold";
+  const heading = initial ? "Edit note" : "New team note";
+
   return createPortal(
     // ⚠️  Backdrop does NOT call onClose — prevents accidental loss of typed content
-    <div className="fixed inset-0 z-[500] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-[600] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+      <div role="dialog" aria-label={heading}
+        className="w-full sm:max-w-lg max-h-[94dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+        <div className="shrink-0 flex items-center gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h2 className="flex-1 min-w-0 text-xl font-extrabold text-gray-900 dark:text-white">
+            {heading}
+            {isDirty && <span title="Unsaved changes" className="inline-block w-2 h-2 ml-2 align-middle rounded-full bg-amber-500" />}
+          </h2>
+          <button onClick={handleCloseAttempt} title="Close" aria-label="Close"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+            <X size={16} />
+          </button>
+        </div>
+
         {/* ── Discard confirmation banner ────────────────────────────────── */}
         {showDiscard && (
-          <div className="flex items-center justify-between gap-3 px-5 py-3 bg-amber-50 dark:bg-amber-900/30 border-b border-amber-200 dark:border-amber-700/50">
-            <p className="text-sm font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
-              ⚠️ Discard unsaved changes?
-            </p>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => setShowDiscard(false)}
-                className="px-3 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-gray-700 border border-amber-300 dark:border-amber-600 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/40 transition-all"
-              >
-                Keep writing
-              </button>
-              <button
-                onClick={handleConfirmDiscard}
-                className="px-3 py-1 text-xs font-semibold rounded-lg bg-red-500 hover:bg-red-600 text-white transition-all"
-              >
-                Discard
-              </button>
-            </div>
+          <div role="alert" className="shrink-0 flex flex-wrap items-center gap-2 px-5 py-2.5 bg-amber-50 dark:bg-amber-900/30">
+            <p className="flex-1 min-w-[10rem] text-[13px] font-bold text-amber-800 dark:text-amber-200">Discard unsaved changes?</p>
+            <button onClick={() => setShowDiscard(false)} className={`${SMALL} bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200`}>Keep writing</button>
+            <button onClick={handleConfirmDiscard} className={`${SMALL} bg-red-500 text-white`}>Discard</button>
           </div>
         )}
 
         {/* ── Draft restored banner ──────────────────────────────────────── */}
         {hasDraftBanner && !showDiscard && (
-          <div className="flex items-center justify-between gap-3 px-5 py-2.5 bg-indigo-50 dark:bg-indigo-900/30 border-b border-indigo-200 dark:border-indigo-700/50">
-            <p className="text-xs text-indigo-600 dark:text-indigo-300 font-medium">
-              📝 Draft restored from your last session
-            </p>
+          <div className="shrink-0 flex items-center gap-2 px-5 py-2.5 bg-amber-50 dark:bg-amber-900/30">
+            <p className="flex-1 text-[13px] font-bold text-amber-800 dark:text-amber-200">Draft restored from last time</p>
             <button
               onClick={() => {
                 setTitle("");
@@ -432,57 +432,27 @@ function NoteFormModal({
                   /* noop */
                 }
               }}
-              className="text-[10px] font-semibold text-indigo-500 hover:text-red-500 transition-colors"
+              className={`${SMALL} bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200`}
             >
               Clear
             </button>
           </div>
         )}
 
-        {/* Header — indigo gradient top strip */}
-        <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 px-5 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center"><NotebookPen size={14} className="text-white" /></span>
-            <span className="text-sm font-bold text-white tracking-tight">
-              {initial ? "Edit Note" : "New Team Note"}
-            </span>
-            {isDirty && (
-              <span className="w-2 h-2 rounded-full bg-amber-300 shrink-0 shadow-sm shadow-amber-300/50" title="Unsaved changes" />
-            )}
-          </div>
-          <button
-            onClick={handleCloseAttempt}
-            className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 text-white transition-all"
-            title="Close"
-          >
-            <X size={14} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="p-5 space-y-4 overflow-y-auto flex-1" style={{ scrollbarWidth: "thin" }}>
-          {/* Category pills */}
-          <div className="flex flex-wrap gap-2">
+        <div className="no-scrollbar flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
             {CATEGORIES.map((c) => (
-              <button
-                key={c.value}
-                onClick={() => setCategory(c.value)}
-                className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition-all ${
+              <button key={c.value} type="button" onClick={() => setCategory(c.value)} aria-pressed={category === c.value}
+                className={`min-h-[34px] px-3 rounded-full border text-[12.5px] font-bold ${
                   category === c.value
-                    ? c.cls + " scale-105 shadow-sm"
-                    : "border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700"
-                }`}
-              >
-                {c.icon} {c.label}
+                    ? "bg-indigo-600 border-indigo-600 text-white"
+                    : "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200"
+                }`}>
+                {c.label}
               </button>
             ))}
           </div>
-
-          {/* Title */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">
-              Title
-            </label>
+          <label className="block text-[13px] font-bold text-gray-900 dark:text-white">Title
             <input
               value={title}
               onChange={(e) => {
@@ -490,44 +460,33 @@ function NoteFormModal({
                 setShowDiscard(false);
               }}
               placeholder="e.g. Sunday Service Recap — Mar 16"
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition"
+              className={`${FIELD} min-h-[44px]`}
             />
-          </div>
-
-          {/* Body */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">
-              Content
-            </label>
+          </label>
+          <label className="block text-[13px] font-bold text-gray-900 dark:text-white">Content
             <AutoTextarea
               value={body}
               onChange={(e) => {
                 setBody(e.target.value);
                 setShowDiscard(false);
               }}
-              minRows={5}
+              minRows={6}
               maxRows={14}
               placeholder="Write your meeting recap, decisions, or announcements here…"
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition resize-none"
+              className={`${FIELD} no-scrollbar py-3 leading-relaxed resize-none`}
             />
-          </div>
+          </label>
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-gray-100 dark:border-white/10 bg-gray-50 dark:bg-white/5">
-          <button
-            onClick={handleCloseAttempt}
-            className="px-4 py-2 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-white rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 transition-all font-medium"
-          >
+        <div className="shrink-0 flex gap-2 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-200 dark:border-gray-700">
+          <button onClick={handleCloseAttempt}
+            className="min-h-[46px] px-5 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
             Cancel
           </button>
-          <button
-            onClick={handleSave}
-            disabled={!valid || saving}
-            className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-indigo-500/30"
-          >
-            {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-            {initial ? "Save Changes" : "Post Note"}
+          <button onClick={handleSave} disabled={!valid || saving}
+            className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+            {saving && <Loader2 size={15} className="animate-spin" />}
+            {initial ? "Save changes" : "Post note"}
           </button>
         </div>
       </div>
