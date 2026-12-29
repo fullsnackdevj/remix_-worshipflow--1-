@@ -1,3 +1,4 @@
+import { authFetch } from "./authFetch";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import {
     onAuthStateChanged,
@@ -69,7 +70,7 @@ const IS_LOCAL = typeof window !== "undefined" &&
 async function sendAccessRequest(u: User): Promise<RequestState> {
     for (let attempt = 1; attempt <= 3; attempt++) {
         try {
-            const res = await fetch("/api/auth/request", {
+            const res = await authFetch("/api/auth/request", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({

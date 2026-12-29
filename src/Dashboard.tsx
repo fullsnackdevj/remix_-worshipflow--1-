@@ -372,7 +372,7 @@ export default function Dashboard({
       isAdmin
         ? (cachedPending
             ? Promise.resolve(cachedPending)
-            : fetch("/api/auth/pending").then(r => r.json()).catch(() => []))
+            : authFetch("/api/auth/pending").then(r => r.json()).catch(() => []))
         : Promise.resolve([]),
       authFetch("/api/broadcasts/all").then(r => r.json()).catch(() => cachedBroadcasts ?? []),
     ]).then(([p, b]) => {
