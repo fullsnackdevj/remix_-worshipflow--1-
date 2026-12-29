@@ -469,14 +469,14 @@ export default function RehearsalView({
     // ── Empty states ──────────────────────────────────────────────────────────
     if (upcomingEvents.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center h-full py-24 gap-4 text-gray-400">
-                <div className="w-16 h-16 rounded-2xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
-                    <Music size={28} className="text-indigo-500" />
+            <div className="flex flex-col items-center justify-center text-center h-full py-24 px-6">
+                <div className="w-16 h-16 rounded-[22px] bg-indigo-100 dark:bg-indigo-500/15 flex items-center justify-center mb-4">
+                    <Music size={28} className="text-indigo-500 dark:text-indigo-400" />
                 </div>
-                <div className="text-center">
-                    <p className="text-base font-semibold text-gray-600 dark:text-gray-300">No upcoming lineup</p>
-                    <p className="text-sm text-gray-400 mt-1">Add a song lineup to an upcoming event in Scheduling to use Rehearsal mode.</p>
-                </div>
+                <h2 className="text-[19px] font-extrabold text-gray-900 dark:text-white mb-1.5">No upcoming lineup</h2>
+                <p className="max-w-xs text-[13.5px] leading-relaxed text-gray-500 dark:text-gray-400">
+                    Add a song lineup to an upcoming event in Scheduling to use Rehearsal.
+                </p>
             </div>
         );
     }
