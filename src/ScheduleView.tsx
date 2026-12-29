@@ -2035,10 +2035,9 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                             <span>Add new songs in <strong className="text-amber-800 dark:text-amber-300">Song Management</strong> before building the lineup, especially for new songs.</span>
                           </div>
 
-                          {/* Joyful — hidden for Midweek Service */}
-                          {!isMidweek && (
+                          {/* Joyful — optional for Midweek Service */}
                             <div className="mb-3">
-                              <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1.5 flex items-center gap-1.5"><Sun size={12} /> JOYFUL <span className="text-gray-400 font-normal normal-case">(pick one)</span></p>
+                              <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1.5 flex items-center gap-1.5"><Sun size={12} /> JOYFUL <span className="text-gray-400 font-normal normal-case">{isMidweek ? "(optional)" : "(pick one)"}</span></p>
                               {editSchedSongLineup.joyful ? (
                               <div className={`${DETAIL_CARD} flex items-center gap-3 px-3.5 py-2.5`}>
                                 <span className="w-10 h-10 shrink-0 rounded-xl bg-indigo-600 text-white flex items-center justify-center">♪</span>
@@ -2078,7 +2077,6 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                               </>
                             )}
                           </div>
-                          )}
 
                           {/* Solemn */}
                           <div>
