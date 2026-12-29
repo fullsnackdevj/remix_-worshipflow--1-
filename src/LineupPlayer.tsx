@@ -1,7 +1,7 @@
 import { pollWhileVisible } from "./pollWhileVisible";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { X, ListMusic, Shuffle, Repeat, Repeat1, Music2, Play, Pause, ChevronLeft, ChevronRight } from "lucide-react";
+import { X, ListMusic, Shuffle, Repeat, Repeat1, Music2, Play, Pause, ChevronLeft, ChevronRight, Volume2 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 export interface LineupTrack {
@@ -110,6 +110,9 @@ export default function LineupPlayer({ tracks, currentUser, onClose }: Props) {
   const [loopMode, setLoopMode] = useState<LoopMode>("all");
   const [isPlaying, setIsPlaying] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
+  const [needsSound, setNeedsSound] = useState(false); // playing muted because the browser refused sound
+  const soundChecks = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const stopSoundChecks = () => { soundChecks.current.forEach(clearTimeout); soundChecks.current = []; };
   const [thumbErr, setThumbErr] = useState(false);
   const [listens, setListens] = useState<Record<string, ListenEntry[]>>({});
   const [saving, setSaving] = useState<Record<string, boolean>>({});
@@ -198,7 +201,11 @@ export default function LineupPlayer({ tracks, currentUser, onClose }: Props) {
 
   const playPrev = () => setCurrentIdx(i => Math.max(0, i - 1));
   const cycleLoop = () => setLoopMode(m => m === "none" ? "all" : m === "all" ? "one" : "none");
-  const togglePlay = () => { if (!playerRef.current) return; isPlaying ? playerRef.current.pauseVideo() : playerRef.current.playVideo(); };
+  const turnSoundOn = () => {
+    const p = playerRef.current; if (!p) return;
+    p.unMute(); p.setVolume(100); p.playVideo(); setNeedsSound(false);
+  };
+  const togglePlay = () => { if (!playerRef.current) return; stopSoundChecks(); isPlaying ? playerRef.current.pauseVideo() : playerRef.current.playVideo(); };
 
   // ── Create YT Player (once) ───────────────────────────────────────────────
   useEffect(() => {
@@ -207,11 +214,21 @@ export default function LineupPlayer({ tracks, currentUser, onClose }: Props) {
       if (playerRef.current) return;
       const vid = extractVideoId(tracks[0]?.videoUrl ?? "");
       if (!vid || !document.getElementById(playerDivId)) return;
+      loadedId.current = vid; // already loading, so the track effect must not load it again
       playerRef.current = new window.YT.Player(playerDivId, {
         videoId: vid,
         playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0, modestbranding: 1 },
         events: {
-          onReady: (ev: any) => { ev.target.unMute(); ev.target.setVolume(100); ev.target.playVideo(); setIsPlaying(true); setPlayerReady(true); },
+          onReady: (ev: any) => {
+            const p = ev.target;
+            p.unMute(); p.setVolume(100); p.playVideo(); setPlayerReady(true);
+            // Some browsers (phones especially) stop a video that starts with sound.
+            // If it is not playing shortly after, start it muted and offer to turn sound on.
+            soundChecks.current = [1000, 2500].map(ms => setTimeout(() => {
+              if (![-1, 2, 5].includes(p.getPlayerState())) return; // playing or still loading
+              stopSoundChecks(); p.mute(); p.playVideo(); setNeedsSound(true);
+            }, ms));
+          },
           onStateChange: (ev: any) => {
             if (ev.data === 1) setIsPlaying(true);
             if (ev.data === 2) setIsPlaying(false);
@@ -241,7 +258,7 @@ export default function LineupPlayer({ tracks, currentUser, onClose }: Props) {
     }
     if (window.YT?.Player) create();
     else poll = setInterval(() => { if (window.YT?.Player) { clearInterval(poll); create(); } }, 200);
-    return () => { clearInterval(poll); playerRef.current?.destroy(); playerRef.current = null; };
+    return () => { clearInterval(poll); stopSoundChecks(); playerRef.current?.destroy(); playerRef.current = null; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -537,6 +554,13 @@ export default function LineupPlayer({ tracks, currentUser, onClose }: Props) {
             </div>
           )}
         </div>
+
+        {needsSound && (
+          <button type="button" onClick={turnSoundOn}
+            className="shrink-0 mx-3 my-2 min-h-[40px] flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[13px] font-bold">
+            <Volume2 size={15} /> Tap for sound
+          </button>
+        )}
 
         {/* ── MEDIUM: playlist on top, controls below ─────────────────── */}
         {mode === "medium" && (
