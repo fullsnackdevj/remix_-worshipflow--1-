@@ -24,94 +24,54 @@ const SoapForm = memo(function SoapForm({ initialValues, editingId, saving, onSa
 
   const canSave = f.title.trim() || f.scripture.trim() || f.observation.trim();
 
-  const fieldCls = "w-full rounded-xl px-3 py-2.5 text-sm outline-none resize-none";
+  const fieldCls = "w-full rounded-xl px-3 py-2.5 text-base outline-none border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-indigo-500";
+
+  const parts = [
+    ["scripture", "S", "Scripture", "Write out the verse word-for-word", '"For God so loved the world that he gave his one and only Son..." (write the verse out yourself)', "bg-indigo-500/20 text-indigo-500"],
+    ["observation", "O", "Observation", "What is happening? Who is the audience?", "What did you notice? What is the context of this passage?", "bg-orange-500/20 text-orange-500"],
+    ["application", "A", "Application", "How does this change my behavior today?", "What specific action or change will you make today based on this truth?", "bg-emerald-500/20 text-emerald-500"],
+    ["prayer", "P", "Prayer", "Ask God to help you live it out", "Lord, help me to... (write your personal prayer here)", "bg-pink-500/20 text-pink-500"],
+  ] as const;
 
   return (
-    <div className="flex-1 overflow-y-auto px-3 pt-3 pb-4"
-      style={{ scrollbarWidth: "thin", scrollbarColor: "var(--wf-reader-border) transparent" }}>
-
-      {/* Title */}
-      <input value={f.title} onChange={set("title")}
-        placeholder="Devotion title (e.g. Walking in Faith)"
-        className="w-full rounded-xl px-3 py-2.5 text-sm font-semibold outline-none mb-4"
-        style={{ background: "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border-s)", color: "var(--wf-reader-text-1)" }} />
-
-      {/* S — Scripture */}
-      <div className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="w-6 h-6 flex items-center justify-center rounded-lg text-[11px] font-black" style={{ background: "rgba(99,102,241,0.25)", color: "#a5b4fc", border: "1px solid rgba(99,102,241,0.4)" }}>S</span>
-          <div>
-            <p className="text-sm font-bold" style={{ color: "#a5b4fc" }}>Scripture</p>
-            <p className="text-sm" style={{ color: "var(--wf-reader-text-3)" }}>Write out the verse word-for-word</p>
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="flex-1 overflow-y-auto px-3 pb-4"
+        style={{ scrollbarWidth: "thin", scrollbarColor: "var(--wf-reader-border) transparent" }}>
+        <input value={f.title} onChange={set("title")} aria-label="Devotion title"
+          placeholder="Devotion title (e.g. Walking in Faith)"
+          className={`${fieldCls} font-semibold`} />
+        {parts.map(([key, letter, label, help, placeholder, color]) => (
+          <div key={key} className="mt-4">
+            <div className="flex items-center gap-2.5 mb-2">
+              <span className={`shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-[13px] font-black ${color}`}>{letter}</span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold" style={{ color: "var(--wf-reader-text-1)" }}>{label}</p>
+                <p className="text-xs" style={{ color: "var(--wf-reader-text-3)" }}>{help}</p>
+              </div>
+            </div>
+            {key === "scripture" && (
+              <input value={f.scriptureRef} onChange={set("scriptureRef")} aria-label="Reference"
+                placeholder="Reference (e.g. John 3:16)" className={`${fieldCls} mb-1.5`} />
+            )}
+            <textarea value={f[key]} onChange={set(key)} aria-label={label} placeholder={placeholder}
+              rows={4} className={`${fieldCls} resize-y leading-relaxed`} />
           </div>
-        </div>
-        <input value={f.scriptureRef} onChange={set("scriptureRef")}
-          placeholder="Reference (e.g. John 3:16)"
-          className="w-full rounded-xl px-3 py-2 text-[12px] outline-none mb-1.5"
-          style={{ background: "rgba(99,102,241,0.08)", border: "1px solid rgba(99,102,241,0.2)", color: "var(--wf-reader-text-1)" }} />
-        <textarea value={f.scripture} onChange={set("scripture")}
-          placeholder='"For God so loved the world that he gave his one and only Son..." (write the verse out yourself)'
-          rows={4} className={fieldCls}
-          style={{ background: "rgba(99,102,241,0.08)", border: "1px solid rgba(99,102,241,0.2)", color: "var(--wf-reader-text-1)", lineHeight: 1.7 }} />
+        ))}
       </div>
 
-      {/* O — Observation */}
-      <div className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="w-6 h-6 flex items-center justify-center rounded-lg text-[11px] font-black" style={{ background: "rgba(251,146,60,0.2)", color: "#fdba74", border: "1px solid rgba(251,146,60,0.35)" }}>O</span>
-          <div>
-            <p className="text-sm font-bold" style={{ color: "#fdba74" }}>Observation</p>
-            <p className="text-sm" style={{ color: "var(--wf-reader-text-3)" }}>What is happening? Who is the audience?</p>
-          </div>
-        </div>
-        <textarea value={f.observation} onChange={set("observation")}
-          placeholder="What did you notice? What is the context of this passage?"
-          rows={4} className={fieldCls}
-          style={{ background: "rgba(251,146,60,0.07)", border: "1px solid rgba(251,146,60,0.2)", color: "var(--wf-reader-text-1)", lineHeight: 1.7 }} />
-      </div>
-
-      {/* A — Application */}
-      <div className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="w-6 h-6 flex items-center justify-center rounded-lg text-[11px] font-black" style={{ background: "rgba(16,185,129,0.2)", color: "#6ee7b7", border: "1px solid rgba(16,185,129,0.35)" }}>A</span>
-          <div>
-            <p className="text-sm font-bold" style={{ color: "#6ee7b7" }}>Application</p>
-            <p className="text-sm" style={{ color: "var(--wf-reader-text-3)" }}>How does this change my behavior today?</p>
-          </div>
-        </div>
-        <textarea value={f.application} onChange={set("application")}
-          placeholder="What specific action or change will you make today based on this truth?"
-          rows={4} className={fieldCls}
-          style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.2)", color: "var(--wf-reader-text-1)", lineHeight: 1.7 }} />
-      </div>
-
-      {/* P — Prayer */}
-      <div className="mb-5">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="w-6 h-6 flex items-center justify-center rounded-lg text-[11px] font-black" style={{ background: "rgba(167,139,250,0.2)", color: "#c4b5fd", border: "1px solid rgba(167,139,250,0.35)" }}>P</span>
-          <div>
-            <p className="text-sm font-bold" style={{ color: "#c4b5fd" }}>Prayer</p>
-            <p className="text-sm" style={{ color: "var(--wf-reader-text-3)" }}>Ask God to help you live it out</p>
-          </div>
-        </div>
-        <textarea value={f.prayer} onChange={set("prayer")}
-          placeholder="Lord, help me to... (write your personal prayer here)"
-          rows={4} className={fieldCls}
-          style={{ background: "rgba(167,139,250,0.07)", border: "1px solid rgba(167,139,250,0.2)", color: "var(--wf-reader-text-1)", lineHeight: 1.7 }} />
-      </div>
-
-      {/* Actions */}
-      <div className="flex gap-2">
+      {/* Actions stay at the bottom */}
+      {!canSave && (
+        <p className="shrink-0 px-3 pt-2 text-xs text-center" style={{ color: "var(--wf-reader-text-3)" }}>Add a title, scripture or observation to save.</p>
+      )}
+      <div className="shrink-0 flex gap-2 px-3 py-2.5" style={{ borderTop: "1px solid var(--wf-reader-surface-hi)" }}>
         <button onClick={onCancel}
-          className="flex-1 py-3 rounded-xl text-base font-semibold"
-          style={{ background: "var(--wf-reader-surface)", border: "1px solid var(--wf-reader-border-s)", color: "var(--wf-reader-text-2)" }}>
+          className="flex-1 min-h-[44px] rounded-xl text-sm font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
           Cancel
         </button>
         <button onClick={() => onSave(f)}
           disabled={saving || !canSave}
-          className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-base font-bold disabled:opacity-40"
-          style={{ background: "linear-gradient(135deg,rgba(var(--wf-c1),0.9),rgba(var(--wf-c2),0.8))", color: "#fff" }}>
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+          className="flex-1 flex items-center justify-center gap-2 min-h-[44px] rounded-xl text-sm font-bold bg-indigo-600 text-white disabled:opacity-40">
+          {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
           {editingId ? "Update" : "Save Devotion"}
         </button>
       </div>
