@@ -90,46 +90,37 @@ function ConfirmModal({
 }) {
   if (!open) return null;
   return (
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
-      style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
-      onClick={onCancel}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl overflow-hidden"
-        style={{ background: "var(--wf-bg3)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 24px 64px rgba(0,0,0,0.8)" }}
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Icon strip */}
-        <div className="flex items-start gap-3 px-5 pt-5 pb-4">
-          <div className="flex items-center justify-center rounded-xl shrink-0"
-            style={{ width: 40, height: 40, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.25)", marginTop: 1 }}>
-            <AlertTriangle size={18} style={{ color: "#fbbf24" }} />
-          </div>
-          <div>
-            <p className="font-bold text-white" style={{ fontSize: 15, letterSpacing: "-0.01em" }}>{title}</p>
-            <p className="mt-1" style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", lineHeight: 1.5 }}>{message}</p>
-            {detail && <p className="mt-1" style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>{detail}</p>}
-          </div>
-        </div>
-        {/* Actions */}
-        <div className="flex gap-2 px-5 pb-5">
-          <button
-            onClick={onCancel}
-            disabled={loading}
-            className="flex-1 rounded-xl font-semibold transition-all active:scale-95"
-            style={{ height: 42, fontSize: 13, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", cursor: loading ? "not-allowed" : "pointer" }}
-          >Cancel</button>
-          <button
-            onClick={onConfirm}
-            disabled={loading}
-            className="flex-1 rounded-xl font-semibold transition-all active:scale-95 flex items-center justify-center gap-2"
-            style={{ height: 42, fontSize: 13, background: confirmColor, border: "none", color: "#fff", opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
-          >
-            {loading && <Loader2 size={14} className="animate-spin" />}
-            {confirmLabel}
-          </button>
-        </div>
+    <Popup onClose={onCancel}>
+      <div>
+        <p className="text-[17px] font-bold text-gray-900 dark:text-white">{title}</p>
+        <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{message}</p>
+        {detail && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{detail}</p>}
+      </div>
+      <div className="flex gap-2">
+        <button onClick={onCancel} disabled={loading} className={`${SOFT} flex-1`}>Cancel</button>
+        <button onClick={onConfirm} disabled={loading} className={`${PRIMARY} flex-1`} style={{ background: confirmColor }}>
+          {loading && <Loader2 size={14} className="animate-spin" />}
+          {confirmLabel}
+        </button>
+      </div>
+    </Popup>
+  );
+}
+
+// ── Shared styles ─────────────────────────────────────────────────────────────
+const SOFT = "min-h-[42px] rounded-xl px-3.5 text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-60";
+const PRIMARY = "min-h-[42px] rounded-xl px-3.5 text-sm font-bold text-white flex items-center justify-center gap-2 disabled:opacity-60";
+const INPUT = "w-full min-h-[42px] rounded-xl px-3.5 text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500";
+const BOX = "rounded-xl p-3 bg-gray-100 dark:bg-gray-700/40";
+const SMALL = "flex items-center gap-1 min-h-[32px] px-2.5 rounded-lg text-xs font-bold bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200";
+
+// Bottom sheet on phones, centred on larger screens
+function Popup({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4" onClick={onClose}>
+      <div role="dialog" onClick={e => e.stopPropagation()}
+        className="w-full sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 space-y-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+        {children}
       </div>
     </div>
   );
@@ -138,12 +129,12 @@ function ConfirmModal({
 // ── Section label ─────────────────────────────────────────────────────────────
 function Section({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
-    <div className="mb-5">
-      <div className="flex items-center gap-2 mb-2">
-        <span className="text-indigo-400/70 flex">{icon}</span>
-        <span className="text-xs font-bold text-white/40 uppercase tracking-widest">{label}</span>
+    <div className="mb-4">
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className="text-indigo-500 dark:text-indigo-400 flex">{icon}</span>
+        <span className="text-xs font-bold text-gray-500 dark:text-gray-400">{label}</span>
       </div>
-      <div className="text-sm text-white/75 leading-relaxed">{children}</div>
+      <div className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed break-words">{children}</div>
     </div>
   );
 }
@@ -196,57 +187,6 @@ function buildCopyText(item: SermonDraft): string {
   return lines.join("\n").trim();
 }
 
-// ── Design Status Badge ───────────────────────────────────────────────────────
-function DesignStatusBadge({ item }: { item: SermonDraft }) {
-  const [showTooltip, setShowTooltip] = useState(false);
-
-  if (item.designStatus === "design_done") {
-    return (
-      <div className="flex items-center gap-1.5 rounded-full px-3 py-1 bg-emerald-500/12 border border-emerald-400/30">
-        <CheckCheck size={12} className="text-emerald-400" />
-        <span className="text-xs font-bold text-emerald-400 uppercase tracking-wide">Slides Done</span>
-        {item.designerName && (
-          <span className="text-xs text-emerald-400/65 font-medium">· {item.designerName.split(" ")[0]}</span>
-        )}
-      </div>
-    );
-  }
-
-  if (item.designStatus === "in_design") {
-    return (
-      <div className="relative">
-        <div
-          className="flex items-center gap-1.5 rounded-full px-3 py-1 cursor-default bg-violet-500/12 border border-violet-400/30"
-          onMouseEnter={() => setShowTooltip(true)}
-          onMouseLeave={() => setShowTooltip(false)}
-        >
-          <Brush size={12} className="text-violet-300" />
-          <span className="text-xs font-bold text-violet-300 uppercase tracking-wide">In Design</span>
-          {item.designerName && (
-            <span className="text-xs text-violet-300/65 font-medium">· {item.designerName.split(" ")[0]}</span>
-          )}
-        </div>
-        {showTooltip && item.designerName && (
-          <div className="absolute bottom-full left-0 mb-1.5 z-50 rounded-xl px-3 py-2 whitespace-nowrap bg-gray-900/97 border border-violet-400/30 shadow-[0_8px_24px_rgba(0,0,0,0.6)]">
-            <p className="text-xs text-white/50 mb-0.5">Designer</p>
-            <p className="text-sm font-bold text-white">{item.designerName}</p>
-            {item.designClaimedAt && (
-              <p className="text-xs text-white/30 mt-0.5">Claimed {timeAgo(item.designClaimedAt)}</p>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-1.5 rounded-full px-3 py-1 bg-white/[0.04] border border-white/[0.08]">
-      <Clock size={12} className="text-white/30" />
-      <span className="text-xs font-semibold text-white/30 uppercase tracking-wide">Awaiting Designer</span>
-    </div>
-  );
-}
-
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function DesignRequestsView({ currentUserId, currentUserName, currentUserPhoto = "", isAdmin, onToast, pendingDraftId, onPendingDraftHandled, onStatusChanged }: Props) {
   const [items, setItems] = useState<SermonDraft[]>([]);
@@ -254,6 +194,9 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [showShare, setShowShare] = useState(false);
+  const [tab, setTab] = useState<"pending" | "in_design" | "design_done">("pending");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
   const { userRole } = useAuth();
   // Same roles that could create preacher links before
   const canShare = userRole === "admin" || userRole === "audio_tech" || userRole === "qa_specialist";
@@ -278,7 +221,6 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
   const [deleteModal, setDeleteModal] = useState<{ open: boolean; ids: string[]; isBulk: boolean; title: string } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  const isBulkMode = selectedIds.size > 0;
 
   // ── Confirm modal state ───────────────────────────────────────────────────
   const [confirmState, setConfirmState] = useState<{
@@ -369,8 +311,8 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === items.length) setSelectedIds(new Set());
-    else setSelectedIds(new Set(items.map(i => i.id)));
+    if (selectedIds.size === shownItems.length) setSelectedIds(new Set());
+    else setSelectedIds(new Set(shownItems.map(i => i.id)));
   };
 
   const fetchItems = useCallback(async () => {
@@ -511,470 +453,231 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
     setSavingLink(false);
   };
 
+  useEffect(() => {
+    const target = highlightedId ? items.find(d => d.id === highlightedId) : undefined;
+    if (!target) return;
+    setShowTrash(!!target.deletedAt);
+    if (!target.deletedAt) setTab(target.designStatus === "in_design" || target.designStatus === "design_done" ? target.designStatus : "pending");
+    setTimeout(() => cardRefs.current[target.id]?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+  }, [highlightedId]);
+
   const activeItems = items.filter(d => !d.deletedAt);
   const trashedItems = items.filter(d => !!d.deletedAt);
-  const displayedItems = showTrash ? trashedItems : activeItems;
 
   const isMyDesign = (item: SermonDraft) =>
     item.designStatus === "in_design" && item.designerId === currentUserId;
 
+  const statusOf = (item: SermonDraft) =>
+    item.designStatus === "in_design" || item.designStatus === "design_done" ? item.designStatus : "pending";
+  const shownItems = showTrash ? trashedItems : activeItems.filter(d => statusOf(d) === tab);
+  const toggleTrash = () => { setShowTrash(t => !t); setSelectedIds(new Set()); setSelectMode(false); setMenuOpen(false); };
+
   return (
     <>
-    <div className="flex flex-col h-full overflow-hidden bg-gray-950" style={{ minHeight: 0 }}>
-      {/* ── Header ── */}
-      <div className="flex-shrink-0 flex items-center justify-between px-4 pt-5 pb-4 border-b border-white/[0.06]">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center rounded-xl w-10 h-10 bg-gradient-to-br from-violet-500/25 to-indigo-500/25 border border-violet-500/40 shadow-[0_0_12px_rgba(139,92,246,0.2)]">
-            <Palette size={20} className="text-violet-300" />
-          </div>
-          <div>
-            <h1 className="text-[18px] font-extrabold text-white tracking-tight">Design Requests</h1>
-            <p className="text-[11px] text-white/35 font-medium">
-              {loading
-                ? "Loading…"
-                : showTrash
-                  ? `Trash • ${trashedItems.length} deleted item${trashedItems.length !== 1 ? "s" : ""} (auto-purged after 7d)`
-                  : `${activeItems.length} submitted sermon${activeItems.length !== 1 ? "s" : ""}`}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* View mode toggle — extra right margin for clean separation */}
-          <div className="flex items-center rounded-xl overflow-hidden border border-white/[0.08] mr-2.5" style={{ background: "rgba(255,255,255,0.03)" }}>
-            {(["list", "grid2"] as const).map((m, i) => {
-              const icons = [<LayoutList size={15} />, <LayoutGrid size={15} />];
-              const titles = ["List view", "2-column grid"];
-              return (
-                <button key={m} onClick={() => setView(m)} title={titles[i]}
-                  className="flex items-center justify-center transition-all active:scale-90"
-                  style={{
-                    width: 34, height: 34,
-                    background: viewMode === m ? "rgba(139,92,246,0.25)" : "transparent",
-                    color: viewMode === m ? "#c4b5fd" : "rgba(255,255,255,0.3)",
-                    borderRight: i < 1 ? "1px solid rgba(255,255,255,0.06)" : "none",
-                  }}
-                >{icons[i]}</button>
-              );
-            })}
-          </div>
-          {/* Trash / Deleted Items toggle */}
-          <button
-            onClick={() => { setShowTrash(t => !t); setSelectedIds(new Set()); }}
-            title={showTrash ? "Back to Design Requests" : `Deleted Items (${trashedItems.length})`}
-            className={`relative flex items-center justify-center rounded-full w-9 h-9 border transition-all active:scale-95 ${
-              showTrash
-                ? "bg-red-500/20 border-red-400/40 text-red-300"
-                : "bg-white/5 border-white/10 text-white/50 hover:text-white/80"
-            }`}
-          >
-            <Trash2 size={15} />
-            {trashedItems.length > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
-                {trashedItems.length}
-              </span>
-            )}
-          </button>
-          {/* Info button */}
-          <button
-            onClick={() => { setInfoOpen(true); if (infoGlowing) { localStorage.setItem("wf_design_requests_info_seen", "1"); setInfoGlowing(false); } }}
-            title="How Design Requests Works"
-            className={`flex items-center justify-center rounded-full w-9 h-9 transition-all active:scale-95 ${
-              infoGlowing
-                ? "bg-violet-500/15 border border-violet-400/40 text-violet-300 shadow-[0_0_10px_rgba(139,92,246,0.2)]"
-                : "bg-white/5 border border-white/10 text-white/50 hover:text-white/80"
-            }`}
-            style={{ animation: infoGlowing ? "newModulePulse 2s ease-in-out infinite" : "none" }}
-          >
-            <Info size={16} />
-          </button>
-          {/* Refresh */}
-          <button
-            onClick={fetchItems}
-            disabled={loading}
-            title="Refresh"
-            className="flex items-center justify-center rounded-full w-9 h-9 bg-white/5 border border-white/10 text-white/50 hover:text-white/80 transition-all active:scale-95"
-          >
-            {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-          </button>
-        </div>
-      </div>
+    <div className="wf-page-bg flex flex-col h-full overflow-hidden" style={{ minHeight: 0 }}>
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="w-full max-w-5xl mx-auto px-3 sm:px-5 py-4 pb-24">
 
-      {canShare && (
-        <div className="shrink-0 px-4 pt-3 flex justify-end">
-          <button onClick={() => setShowShare(true)}
-            className="w-full sm:w-auto min-h-[42px] px-4 flex items-center justify-center gap-2 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
-            <Link2 size={15} /> Share with preacher
-          </button>
-        </div>
-      )}
-      {showShare && (
-        <PreacherShareModal currentUserId={currentUserId} currentUserName={currentUserName} onClose={() => setShowShare(false)} onToast={onToast} />
-      )}
-
-      {/* ── Bulk action toolbar ── */}
-      {isBulkMode && (
-        <div className="flex-shrink-0 flex items-center gap-3 px-4 py-2.5 border-b border-white/[0.06]" style={{ background: "rgba(139,92,246,0.08)" }}>
-          <button onClick={toggleSelectAll}
-            className="flex items-center gap-1.5 text-xs font-semibold text-violet-300"
-          >
-            {selectedIds.size === items.length ? <CheckSquare size={14} /> : <Square size={14} />}
-            {selectedIds.size === items.length ? "Deselect All" : "Select All"}
-          </button>
-          <span className="text-xs text-white/30 font-medium">{selectedIds.size} selected</span>
-          <div className="flex-1" />
-          <button
-            onClick={() => openDeleteModal(Array.from(selectedIds), true)}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-red-400 border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 transition-all active:scale-95"
-          >
-            <Trash2 size={13} /> Delete {selectedIds.size}
-          </button>
-          <button onClick={() => setSelectedIds(new Set())} className="text-white/30 hover:text-white/60 transition-colors">
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      {/* ── Banner ── */}
-      <div className="flex-shrink-0 mx-4 mt-3 mb-2 rounded-xl px-4 py-3 flex items-start gap-3 bg-indigo-500/[0.07] border border-indigo-400/20">
-        <Palette size={16} className="text-indigo-300 mt-0.5 shrink-0" />
-        <p className="text-[12px] text-white/55 leading-relaxed">
-          Sermons submitted by the preacher will appear here. Volunteer to design the slides, then mark them done.
-        </p>
-      </div>
-
-      {/* ── Content ── */}
-      <div className="flex-1 overflow-y-auto px-4 pb-6 pt-2" style={{ scrollbarWidth: "none" }}>
-
-        {/* Loading skeleton */}
-        {loading && (
-          <div className="space-y-3 mt-2">
-            {[1, 2, 3].map(i => (
-              <div key={i} className="rounded-2xl overflow-hidden animate-pulse h-[90px] bg-white/[0.04] border border-white/[0.06]" />
-            ))}
-          </div>
-        )}
-
-        {/* Empty state */}
-        {!loading && displayedItems.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 px-4">
-            <div className="flex items-center justify-center rounded-3xl mb-4 w-16 h-16 bg-violet-500/[0.08] border border-violet-400/15">
-              {showTrash ? <Trash2 size={28} className="text-white/25" /> : <InboxIcon size={28} className="text-violet-400/40" />}
+          {/* ── Top row ── */}
+          <div className="flex items-center gap-2 mb-3">
+            {showTrash ? (
+              <>
+                <button onClick={toggleTrash} className={`${SOFT} shrink-0`}>Back</button>
+                <h2 className="flex-1 min-w-0 text-base font-bold text-gray-900 dark:text-white">Deleted items ({trashedItems.length})</h2>
+              </>
+            ) : canShare ? (
+              <button onClick={() => setShowShare(true)}
+                className="flex-1 sm:flex-none sm:ml-auto min-h-[44px] px-5 flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+                <Link2 size={15} /> Share with preacher
+              </button>
+            ) : <span className="flex-1" />}
+            <div className="relative shrink-0">
+              <button onClick={() => setMenuOpen(v => !v)} aria-label="More" aria-expanded={menuOpen}
+                className="relative w-11 h-11 flex items-center justify-center rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-xl font-extrabold leading-none">
+                ⋯
+                {infoGlowing && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-500" />}
+              </button>
+              {menuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+                  <div className="absolute right-0 top-full mt-2 z-50 w-56 p-1 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-xl">
+                    {([
+                      [viewMode === "grid2" ? "Show as one column" : "Show as two columns", () => setView(viewMode === "grid2" ? "list" : "grid2")],
+                      ["Select requests", () => setSelectMode(true)],
+                      [showTrash ? "Back to requests" : `Deleted items (${trashedItems.length})`, toggleTrash],
+                      ["Refresh", () => fetchItems()],
+                      ["How it works", () => { setInfoOpen(true); if (infoGlowing) { localStorage.setItem("wf_design_requests_info_seen", "1"); setInfoGlowing(false); } }],
+                    ] as [string, () => void][]).map(([label, run]) => (
+                      <button key={label} onClick={() => { setMenuOpen(false); run(); }}
+                        className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
-            <p className="font-bold text-center text-[15px] text-white/30">
-              {showTrash ? "Trash is empty" : "No design requests yet"}
-            </p>
-            <p className="text-center mt-1 text-[12px] text-white/15">
-              {showTrash
-                ? "Deleted requests and items 15+ days old appear here for 7 days before permanent removal."
-                : <>When a preacher submits a sermon draft,<br />it will appear here for your review.</>}
-            </p>
           </div>
-        )}
+          {showShare && (
+            <PreacherShareModal currentUserId={currentUserId} currentUserName={currentUserName} onClose={() => setShowShare(false)} onToast={onToast} />
+          )}
 
-        {/* Cards ── dynamic grid based on viewMode */}
-        <div className={`grid gap-3 items-start ${
-          viewMode === "list" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"
-        }`}>
-        {!loading && displayedItems.map(item => {
-          const isSelected = selectedIds.has(item.id);
-          const isExpanded = expandedId === item.id;
-          const scriptureText = item.scriptures?.[0]?.text || item.mainVerse || "";
-          const hasMore = (item.scriptures?.length ?? 0) > 1;
-          const isMine = isMyDesign(item);
-          const isPending = !item.designStatus || item.designStatus === "pending";
-          const isDone = item.designStatus === "design_done";
-          const inDesign = item.designStatus === "in_design";
-
-          return (
-            <div
-              key={item.id}
-              ref={el => { cardRefs.current[item.id] = el; }}
-              className={`rounded-2xl overflow-hidden transition-all border ${
-                highlightedId === item.id
-                  ? "border-amber-400/80 shadow-[0_0_0_3px_rgba(245,158,11,0.2),0_8px_32px_rgba(0,0,0,0.4)]"
-                  : isSelected
-                    ? "border-violet-400/60 shadow-[0_0_0_2px_rgba(139,92,246,0.25)]"
-                    : isDone
-                      ? "border-emerald-500/25 bg-white/[0.025]"
-                      : inDesign
-                        ? "border-violet-500/25 bg-white/[0.025]"
-                        : isExpanded
-                          ? "border-indigo-400/30 shadow-[0_8px_32px_rgba(0,0,0,0.4)] bg-white/[0.025]"
-                          : "border-white/[0.08] bg-white/[0.025]"
-              }`}
-              style={{ transition: "border 0.3s ease, box-shadow 0.3s ease" }}
-            >
-              {/* ── Selection checkbox strip ── */}
-              <div
-                className="flex items-center gap-2 px-4 pt-3 pb-0 cursor-pointer"
-                onClick={() => toggleSelect(item.id)}
-                style={{ display: "flex" }}
-              >
-                <div style={{
-                  width: 18, height: 18, borderRadius: 5, flexShrink: 0,
-                  border: isSelected ? "none" : "1.5px solid rgba(255,255,255,0.15)",
-                  background: isSelected ? "rgba(139,92,246,0.8)" : "rgba(255,255,255,0.03)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  transition: "all 0.15s",
-                }}>
-                  {isSelected && <Check size={11} style={{ color: "#fff", strokeWidth: 3 }} />}
-                </div>
-                <span style={{ fontSize: 10, color: isSelected ? "#c4b5fd" : "rgba(255,255,255,0.2)", fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>
-                  {isSelected ? "Selected" : "Select"}
-                </span>
-                {/* Delete single button — right side of strip */}
-                <div style={{ flex: 1 }} />
-                <button
-                  onClick={e => { e.stopPropagation(); openDeleteModal([item.id]); }}
-                  title="Delete this request"
-                  className="flex items-center justify-center rounded-lg transition-all active:scale-90"
-                  style={{ width: 26, height: 26, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.18)", color: "rgba(239,68,68,0.5)" }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = "#f87171"; (e.currentTarget as HTMLElement).style.background = "rgba(239,68,68,0.16)"; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = "rgba(239,68,68,0.5)"; (e.currentTarget as HTMLElement).style.background = "rgba(239,68,68,0.08)"; }}
-                >
-                  <Trash2 size={12} />
+          {/* ── Status tabs ── */}
+          {!showTrash && (
+            <div className="grid grid-cols-3 gap-1 p-1 mb-3 rounded-2xl bg-gray-100 dark:bg-gray-700/60" role="group" aria-label="Status">
+              {([["pending", "Waiting"], ["in_design", "In design"], ["design_done", "Done"]] as const).map(([value, label]) => (
+                <button key={value} onClick={() => { setTab(value); setSelectedIds(new Set()); }} aria-pressed={tab === value}
+                  className={`min-h-[40px] rounded-xl text-[13px] font-bold ${tab === value ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+                  {label} ({activeItems.filter(d => statusOf(d) === value).length})
                 </button>
-              </div>
-              {/* ── Card Body ── */}
-              <div className="px-5 pt-6 pb-0">
+              ))}
+            </div>
+          )}
 
-                {/* Row 1: Status badge + time-ago */}
-                <div className="flex items-center justify-between mb-5">
-                  {(item.submissionVersion ?? 1) > 1 ? (
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-2 rounded-full px-3 py-1.5 bg-amber-500/15 border border-amber-400/30">
-                        <RefreshCw size={12} className="text-amber-400" />
-                        <span className="text-xs font-bold text-amber-400 uppercase tracking-widest">Latest Version</span>
+          {/* ── Selection bar ── */}
+          {selectMode && (
+            <div className="flex flex-wrap items-center gap-2 mb-3 p-2 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30">
+              <button onClick={toggleSelectAll} className={SOFT}>{shownItems.length > 0 && selectedIds.size === shownItems.length ? "Deselect all" : "Select all"}</button>
+              <span className="text-xs font-bold text-gray-600 dark:text-gray-300">{selectedIds.size} selected</span>
+              <span className="flex-1" />
+              <button onClick={() => openDeleteModal(Array.from(selectedIds), true)} disabled={!selectedIds.size} className={`${PRIMARY} bg-red-600 hover:bg-red-700`}>
+                <Trash2 size={14} /> Delete
+              </button>
+              <button onClick={() => { setSelectMode(false); setSelectedIds(new Set()); }} className={SOFT}>Cancel</button>
+            </div>
+          )}
+
+          {/* ── Requests ── */}
+          {loading ? (
+            <div className="space-y-2.5">
+              {[1, 2, 3].map(i => <div key={i} className="h-28 rounded-2xl animate-pulse bg-gray-200 dark:bg-gray-800" />)}
+            </div>
+          ) : shownItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+              {showTrash ? "Nothing has been deleted. Deleted requests stay here for 7 days."
+                : tab === "pending" ? "No requests are waiting. When a preacher sends one, it appears here."
+                : tab === "in_design" ? "Nothing is being designed right now."
+                : "No finished slides yet."}
+            </div>
+          ) : (
+            <div className={`grid gap-2.5 items-start grid-cols-1 ${viewMode === "grid2" ? "md:grid-cols-2" : ""}`}>
+              {shownItems.map(item => {
+                const isSelected = selectedIds.has(item.id);
+                const isExpanded = expandedId === item.id;
+                const scriptureText = item.scriptures?.[0]?.text || item.mainVerse || "";
+                const isMine = isMyDesign(item);
+                const status = statusOf(item);
+                const canEditLink = status === "design_done" && (isAdmin || item.designerId === currentUserId) && !showTrash;
+                const date = item.scheduledDate ? new Date(item.scheduledDate + "T00:00:00") : null;
+                const designer = item.designerName ? ` · ${item.designerName.split(" ")[0]}` : "";
+                return (
+                  <div key={item.id} data-request ref={el => { cardRefs.current[item.id] = el; }}
+                    className={`min-w-0 rounded-2xl p-3.5 bg-white dark:bg-gray-800/90 border transition-shadow ${
+                      highlightedId === item.id ? "border-amber-400 ring-2 ring-amber-400/40"
+                        : isSelected ? "border-indigo-500 ring-2 ring-indigo-500/30" : "border-gray-200 dark:border-gray-700/60"
+                    }`}>
+                    <div className="flex items-start gap-3">
+                      {selectMode && (
+                        <button onClick={() => toggleSelect(item.id)} role="checkbox" aria-checked={isSelected} aria-label={`Select ${item.title || "request"}`}
+                          className="shrink-0 mt-3 text-indigo-600 dark:text-indigo-400">
+                          {isSelected ? <CheckSquare size={22} /> : <Square size={22} />}
+                        </button>
+                      )}
+                      <span className="w-11 min-h-[52px] shrink-0 rounded-xl flex flex-col items-center justify-center leading-tight bg-gray-100 dark:bg-gray-700/60">
+                        {date ? (
+                          <>
+                            <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">{date.toLocaleDateString("en", { month: "short" })}</span>
+                            <span className="text-xl font-extrabold text-gray-900 dark:text-white">{date.getDate()}</span>
+                          </>
+                        ) : <CalendarDays size={18} className="text-gray-400" aria-label="No date" />}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-[15px] font-bold break-words text-gray-900 dark:text-white">{item.title || "Untitled Sermon"}</h3>
+                        {item.subtitle && <p className="text-[13px] break-words text-gray-600 dark:text-gray-300">{item.subtitle}</p>}
+                        <p className="text-[13px] break-words text-gray-500 dark:text-gray-400">{[item.submittedByName, item.serviceType].filter(Boolean).join(" · ")}</p>
+                        <p className="text-xs text-gray-400 dark:text-gray-500">
+                          Sent {timeAgo(item.submittedAt)}{(item.submissionVersion ?? 1) > 1 ? ` · latest version (v${item.submissionVersion})` : ""}
+                        </p>
+                        {scriptureText && (
+                          <p className="mt-1 text-xs italic line-clamp-2 text-indigo-600 dark:text-indigo-300">
+                            {scriptureText}{(item.scriptures?.length ?? 0) > 1 ? ` +${item.scriptures!.length - 1}` : ""}
+                          </p>
+                        )}
                       </div>
-                      <span className="text-xs text-white/25 font-semibold" title={`Submitted ${item.submissionVersion} time(s)`}>
-                        v{item.submissionVersion}
-                      </span>
                     </div>
-                  ) : (
-                    <div className="flex items-center gap-2 rounded-full px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                      <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest">Submitted</span>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1.5 text-xs text-white/30 font-medium">
-                    <Clock size={12} />
-                    <span className="uppercase tracking-wide">{timeAgo(item.submittedAt)}</span>
-                  </div>
-                </div>
 
-                {/* Row 2: Big title */}
-                <h2 className="text-2xl font-extrabold text-white tracking-tight leading-tight uppercase mb-2">
-                  {item.title || "Untitled Sermon"}
-                </h2>
-                {item.subtitle && (
-                  <p className="text-xs text-white/35 font-semibold uppercase tracking-widest mb-4">
-                    {item.subtitle}
-                  </p>
-                )}
-
-                {/* Scripture */}
-                {scriptureText && (
-                  <div className="flex items-center gap-2 mb-5">
-                    <BookOpen size={13} className="text-indigo-400/60 shrink-0" />
-                    <p className="text-sm text-indigo-300/80 font-medium truncate">
-                      {scriptureText}
-                      {hasMore && <span className="text-indigo-400/40"> +{item.scriptures!.length - 1}</span>}
-                    </p>
-                  </div>
-                )}
-
-                {/* Row 3: Meta pills */}
-                <div className="flex items-center gap-2 flex-wrap mb-6">
-                  {item.submittedByName && (
-                    <span className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 bg-white/[0.05] border border-white/10">
-                      <User2 size={13} className="text-white/50" />
-                      <span className="text-xs text-white/75 font-semibold">{item.submittedByName}</span>
-                    </span>
-                  )}
-                  {item.scheduledDate && (
-                    <span className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 bg-white/[0.05] border border-white/10">
-                      <CalendarDays size={13} className="text-white/50" />
-                      <span className="text-xs text-white/75 font-semibold uppercase tracking-wide">
-                        {new Date(item.scheduledDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                      </span>
-                    </span>
-                  )}
-                  {item.serviceType && (
-                    <span className="rounded-xl px-3 py-2.5 bg-indigo-500/10 border border-indigo-400/20 text-xs text-indigo-300 font-bold uppercase tracking-widest">
-                      {item.serviceType}
-                    </span>
-                  )}
-                </div>
-
-                {/* Row 4: Design status block — copy button lives here */}
-                <div className="flex items-center gap-4 mb-6 p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
-                  {/* Status icon */}
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
-                    isDone
-                      ? "bg-emerald-500/20 border border-emerald-500/30"
-                      : inDesign
-                        ? "bg-violet-500/20 border border-violet-500/30"
-                        : "bg-white/[0.06] border border-white/10"
-                  }`}>
-                    {isDone
-                      ? <CheckCheck size={20} className="text-emerald-400" />
-                      : inDesign
-                        ? <Brush size={20} className="text-violet-300" />
-                        : <Clock size={20} className="text-white/30" />
-                    }
-                  </div>
-                  {/* Status text + clickable design link (no underline) */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-1">Design Status</p>
-                    <p className="text-sm font-bold text-white leading-none">
-                      {isDone
-                        ? `Slides Done${item.designerName ? " • " + item.designerName.split(" ")[0] : ""}`
-                        : inDesign
-                          ? `In Design${item.designerName ? " • " + item.designerName.split(" ")[0] : ""}`
-                          : "Awaiting Designer"
-                      }
-                    </p>
-                    {item.designLink && (
-                      <div className="flex items-center gap-2 mt-2 flex-wrap">
-                        <a
-                          href={item.designLink.startsWith("http") ? item.designLink : `https://${item.designLink}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ textDecoration: "none" }}
-                          className="no-underline inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-semibold transition-all"
-                        >
-                          <ExternalLink size={12} />
-                          <span>Open Design Link</span>
-                        </a>
-                        {isDone && (isAdmin || item.designerId === currentUserId) && !showTrash && (
-                          <button
-                            type="button"
-                            onClick={() => { setEditingLinkItem(item); setEditingLinkValue(item.designLink || ""); }}
-                            className="text-[11px] text-white/40 hover:text-white/80 font-medium"
-                          >
-                            Edit link
+                    {(status !== "pending" || showTrash) && (
+                      <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                        {status !== "pending" && (
+                          <span title={item.designClaimedAt ? `Claimed ${timeAgo(item.designClaimedAt)}` : undefined}
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold ${status === "design_done"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+                              : "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200"}`}>
+                            {status === "design_done" ? "Slides done" : "In design"}{designer}
+                          </span>
+                        )}
+                        {showTrash && item.deletedAt && (
+                          <span className="text-xs font-bold text-red-600 dark:text-red-400">
+                            Deletes forever in {Math.max(1, 7 - Math.floor((Date.now() - new Date(item.deletedAt).getTime()) / 86400000))}d
+                          </span>
+                        )}
+                        {canEditLink && !item.designLink && (
+                          <button onClick={() => { setEditingLinkItem(item); setEditingLinkValue(""); }} className="text-xs font-bold text-indigo-600 dark:text-indigo-300 min-h-[28px]">
+                            + Add Canva / design link
                           </button>
                         )}
                       </div>
                     )}
-                    {!item.designLink && isDone && (isAdmin || item.designerId === currentUserId) && !showTrash && (
-                      <button
-                        type="button"
-                        onClick={() => { setEditingLinkItem(item); setEditingLinkValue(""); }}
-                        className="inline-flex items-center gap-1 mt-2 text-[11px] font-semibold text-violet-300 hover:text-violet-200"
-                      >
-                        <Link2 size={11} /> Add Canva / Design Link
+
+                    {item.designLink && !showTrash && (
+                      <div className="flex gap-2 mt-2.5">
+                        <a href={item.designLink.startsWith("http") ? item.designLink : `https://${item.designLink}`} target="_blank" rel="noopener noreferrer"
+                          className={`${SOFT} flex-1 flex items-center justify-center gap-2`}>
+                          <ExternalLink size={14} /> Open design link
+                        </a>
+                        {canEditLink && (
+                          <button onClick={() => { setEditingLinkItem(item); setEditingLinkValue(item.designLink || ""); }} className={SOFT}>Edit link</button>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2 mt-2.5">
+                      <button onClick={() => setExpandedId(isExpanded ? null : item.id)} aria-expanded={isExpanded}
+                        className={`${SOFT} ${status !== "pending" && !isMine && !showTrash ? "flex-1" : ""}`}>
+                        {isExpanded ? "Hide" : "Preview"}
                       </button>
-                    )}
-                    {showTrash && item.deletedAt && (
-                      <p className="text-[11px] text-red-300/70 mt-1.5 font-medium">
-                        Deletes forever in {Math.max(1, 7 - Math.floor((Date.now() - new Date(item.deletedAt).getTime()) / 86400000))}d
-                      </p>
-                    )}
-                  </div>
-                  {/* Copy button — lives here, contextually relevant */}
-                  <button
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(buildCopyText(item));
-                        setCopiedId(item.id);
-                        setTimeout(() => setCopiedId(id => id === item.id ? null : id), 2000);
-                        onToast?.("success", "Sermon copied to clipboard!");
-                      } catch {
-                        onToast?.("error", "Could not copy. Please try again.");
-                      }
-                    }}
-                    title="Copy sermon content"
-                    className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border transition-all active:scale-95 ${
-                      copiedId === item.id
-                        ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-400"
-                        : "bg-white/[0.04] border-white/[0.08] text-white/30 hover:text-white/70 hover:bg-white/[0.08]"
-                    }`}
-                  >
-                    {copiedId === item.id ? <Check size={15} /> : <Copy size={15} />}
-                  </button>
-                </div>
-              </div>
-
-
-              {/* ── Bottom Action Bar ── */}
-              <div className="flex border-t border-white/[0.06] min-w-0">
-                {/* Left: Details (expand) */}
-                <div className="flex items-center flex-1 min-w-0 px-4 py-4 bg-white/[0.02]">
-                  <button
-                    onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                    className="flex items-center gap-3 flex-1 min-w-0 group transition-all active:scale-95"
-                  >
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-white/[0.06] border border-white/10 group-hover:bg-white/10 transition-colors">
-                      {isExpanded ? <ChevronUp size={15} className="text-white/70" /> : <ChevronsUpDown size={15} className="text-white/70" />}
+                      <button
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(buildCopyText(item));
+                            setCopiedId(item.id);
+                            setTimeout(() => setCopiedId(id => id === item.id ? null : id), 2000);
+                            onToast?.("success", "Sermon copied to clipboard!");
+                          } catch {
+                            onToast?.("error", "Could not copy. Please try again.");
+                          }
+                        }}
+                        title="Copy sermon content" aria-label="Copy sermon content" className={`${SOFT} flex items-center`}>
+                        {copiedId === item.id ? <Check size={16} /> : <Copy size={16} />}
+                      </button>
+                      {showTrash ? (
+                        <>
+                          <button onClick={() => handleRestore(item)} className={`${PRIMARY} flex-1 bg-indigo-600 hover:bg-indigo-700`}><RotateCcw size={14} /> Restore</button>
+                          <button onClick={() => openDeleteModal([item.id], false)} className={`${SOFT} !text-red-600 dark:!text-red-400`}>Delete forever</button>
+                        </>
+                      ) : status === "pending" ? (
+                        <button onClick={() => handleClaim(item)} disabled={claimingId === item.id} className={`${PRIMARY} flex-1 bg-indigo-600 hover:bg-indigo-700`}>
+                          {claimingId === item.id && <Loader2 size={15} className="animate-spin" />} I'll design this
+                        </button>
+                      ) : isMine ? (
+                        <button onClick={() => handleComplete(item)} disabled={completingId === item.id} className={`${PRIMARY} flex-1 bg-emerald-600 hover:bg-emerald-700`}>
+                          {completingId === item.id ? <Loader2 size={15} className="animate-spin" /> : <CheckCheck size={15} />} Mark as done
+                        </button>
+                      ) : null}
                     </div>
-                    <div className="text-left min-w-0">
-                      <p className="text-[9px] font-bold text-white/30 uppercase tracking-widest whitespace-nowrap">Details</p>
-                      <p className="text-xs font-extrabold text-white uppercase tracking-wide leading-none whitespace-nowrap">
-                        {isExpanded ? "Hide Preview" : "Preview Sermon"}
-                      </p>
-                    </div>
-                  </button>
-                </div>
 
-
-                {/* Right: Primary action (or Restore / Delete Forever in Trash view) */}
-                {showTrash ? (
-                  <>
-                    <button
-                      onClick={() => handleRestore(item)}
-                      className="flex items-center gap-1.5 px-3.5 py-3 shrink-0 border-l border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-bold transition-all"
-                    >
-                      <RotateCcw size={14} /> Restore
-                    </button>
-                    <button
-                      onClick={() => openDeleteModal([item.id], false)}
-                      className="flex items-center gap-1.5 px-3.5 py-3 shrink-0 border-l border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 text-xs font-bold transition-all"
-                    >
-                      <Trash2 size={14} /> Purge
-                    </button>
-                  </>
-                ) : (
-                  <>
-                {isPending && (
-                  <button
-                    onClick={() => handleClaim(item)}
-                    disabled={claimingId === item.id}
-                    className="flex items-center gap-2 px-4 py-3 shrink-0 border-l border-violet-500/30 bg-violet-500/10 hover:bg-violet-500/20 transition-all active:scale-[0.98]"
-                  >
-                    <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-violet-500/20 border border-violet-400/30">
-                      {claimingId === item.id ? <Loader2 size={15} className="animate-spin text-violet-300" /> : <Sparkles size={15} className="text-violet-300" />}
-                    </div>
-                    <div className="text-left">
-                      <p className="text-[9px] font-bold text-violet-400/60 uppercase tracking-widest whitespace-nowrap">Action</p>
-                      <p className="text-xs font-extrabold text-violet-300 uppercase tracking-wide leading-none whitespace-nowrap">I'll Design This</p>
-                    </div>
-                  </button>
-                )}
-                {isMine && (
-                  <button
-                    onClick={() => handleComplete(item)}
-                    disabled={completingId === item.id}
-                    className="flex items-center gap-2 px-4 py-3 shrink-0 border-l border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all active:scale-[0.98]"
-                  >
-                    <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-emerald-500/20 border border-emerald-400/30">
-                      {completingId === item.id ? <Loader2 size={15} className="animate-spin text-emerald-400" /> : <CheckCheck size={15} className="text-emerald-400" />}
-                    </div>
-                    <div className="text-left">
-                      <p className="text-[9px] font-bold text-emerald-400/60 uppercase tracking-widest whitespace-nowrap">Action</p>
-                      <p className="text-xs font-extrabold text-emerald-400 uppercase tracking-wide leading-none whitespace-nowrap">Mark as Done!</p>
-                    </div>
-                  </button>
-                )}
-                  </>
-                )}
-              </div>
-
-
-
-                  {/* Expanded detail panel */}
-                  {isExpanded && (
-                    <div className="px-4 pb-4 pt-3 border-t border-white/[0.06] bg-black/15">
+                    {isExpanded && (
+                      <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
 
                       {/* ── External submission content ── */}
                       {item.isExternal && (
@@ -987,7 +690,7 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
                       <ul className="space-y-1">
                         {item.scriptures.map((s, i) => (
                           <li key={s.id || i} className="flex items-start gap-2">
-                            <span style={{ color: "rgba(var(--wf-c1),0.5)", fontWeight: 700, fontSize: 11, marginTop: 1, flexShrink: 0 }}>•</span>
+                            <span className="shrink-0 font-bold text-indigo-500">•</span>
                             <span>{s.text}</span>
                           </li>
                         ))}
@@ -1012,20 +715,19 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
                       <div className="space-y-3">
                         {item.keyPoints.map((kp, idx) => (
                           <div key={kp.id || idx}
-                            className="rounded-xl px-3 py-2.5"
-                            style={{ background: "rgba(var(--wf-c1),0.06)", border: "1px solid rgba(var(--wf-c1),0.12)" }}>
+                            className={BOX}>
                             {kp.heading && (
-                              <p className="font-bold mb-1" style={{ fontSize: 13, color: "rgba(255,255,255,0.85)" }}>
+                              <p className="font-bold mb-1 text-[13px] text-gray-900 dark:text-white">
                                 {idx + 1}. {kp.heading}
                               </p>
                             )}
                             {(kp.scriptures?.length ?? 0) > 0 && kp.scriptures[0]?.text && (
-                              <p className="mb-1" style={{ fontSize: 11, color: "rgba(var(--wf-c1),0.75)", fontStyle: "italic" }}>
+                              <p className="mb-1 text-xs italic text-indigo-600 dark:text-indigo-300">
                                 {kp.scriptures.map(s => s.text).filter(Boolean).join(" • ")}
                               </p>
                             )}
                             {kp.body && (
-                              <p className="whitespace-pre-wrap" style={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}>{kp.body}</p>
+                              <p className="whitespace-pre-wrap text-xs text-gray-600 dark:text-gray-300">{kp.body}</p>
                             )}
                           </div>
                         ))}
@@ -1055,24 +757,30 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
                     <Section icon={<BookMarked size={13} />} label={`Collected Verses (${item.collectedVerses!.length})`}>
                       <div className="space-y-2">
                         {item.collectedVerses!.map((v, i) => (
-                          <div key={i} className="rounded-lg px-3 py-2"
-                            style={{ background: "rgba(var(--wf-c2),0.06)", border: "1px solid rgba(var(--wf-c2),0.12)" }}>
+                          <div key={i} className={BOX}>
                             <div className="flex items-center gap-1.5 mb-0.5">
-                              <span style={{ fontSize: 10, fontWeight: 700, color: "rgba(var(--wf-c2),0.8)" }}>{v.ref}</span>
-                              <span style={{ fontSize: 9, color: "rgba(255,255,255,0.2)", fontWeight: 600 }}>·</span>
-                              <span style={{ fontSize: 9, color: "rgba(255,255,255,0.3)", fontWeight: 600 }}>{v.translation}</span>
+                              <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-300">{v.ref}</span>
+                              <span className="text-[10px] font-semibold text-gray-500">·</span>
+                              <span className="text-[10px] font-semibold text-gray-500">{v.translation}</span>
                             </div>
-                            <p style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>{v.text}</p>
+                            <p className="text-xs text-gray-700 dark:text-gray-300">{v.text}</p>
                           </div>
                         ))}
                       </div>
                     </Section>
                   )}
-                </div>
-              )}
+                        {!showTrash && (
+                          <button onClick={() => openDeleteModal([item.id])} className={`${SOFT} w-full mt-1 flex items-center justify-center gap-2 !text-red-600 dark:!text-red-400`}>
+                            <Trash2 size={14} /> Delete request
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+          )}
         </div>
       </div>
     </div>
@@ -1090,172 +798,59 @@ export default function DesignRequestsView({ currentUserId, currentUserName, cur
       onCancel={closeConfirm}
     />
 
-    {/* ── Premium Delete Confirmation Modal ── */}
+    {/* ── Delete ── */}
     {deleteModal?.open && (
-      <div
-        className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
-        style={{ background: "rgba(0,0,0,0.82)", backdropFilter: "blur(12px)" }}
-        onClick={() => !deleteLoading && setDeleteModal(null)}
-      >
-        <div
-          className="w-full max-w-sm rounded-2xl overflow-hidden"
-          style={{ background: "linear-gradient(160deg, rgba(25,10,10,1) 0%, rgba(18,10,15,1) 100%)", border: "1px solid rgba(239,68,68,0.25)", boxShadow: "0 0 0 1px rgba(239,68,68,0.1), 0 32px 80px rgba(0,0,0,0.9)" }}
-          onClick={e => e.stopPropagation()}
-        >
-          {/* Red top accent bar */}
-          <div style={{ height: 3, background: "linear-gradient(90deg, #ef4444, #f97316, #ef4444)", backgroundSize: "200% 100%", animation: "shimmer 2s linear infinite" }} />
-          <style>{`@keyframes shimmer { from { background-position: 0% 0% } to { background-position: 200% 0% } }`}</style>
-
-          <div className="px-6 pt-6 pb-5">
-            {/* Icon + title */}
-            <div className="flex items-start gap-4 mb-5">
-              <div className="flex items-center justify-center rounded-2xl shrink-0"
-                style={{ width: 48, height: 48, background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", boxShadow: "0 0 16px rgba(239,68,68,0.15)" }}>
-                <Trash2 size={22} style={{ color: "#f87171" }} />
-              </div>
-              <div>
-                <p className="font-extrabold text-white" style={{ fontSize: 16, letterSpacing: "-0.02em", marginBottom: 4 }}>
-                  {deleteModal.title}
-                </p>
-                <p style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", lineHeight: 1.5 }}>
-                  {deleteModal.isBulk
-                    ? "These submissions will be permanently removed from the Design Requests queue."
-                    : "This submission will be permanently removed from the Design Requests queue."}
-                </p>
-              </div>
-            </div>
-
-            {/* Warning box */}
-            <div className="rounded-xl px-4 py-3 mb-5 flex items-center gap-3"
-              style={{ background: "rgba(239,68,68,0.07)", border: "1px solid rgba(239,68,68,0.15)" }}>
-              <AlertTriangle size={14} style={{ color: "#f87171", flexShrink: 0 }} />
-              <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", lineHeight: 1.4 }}>
-                <strong style={{ color: "rgba(255,255,255,0.65)" }}>This action cannot be undone.</strong> The record will be deleted from Firestore permanently.
-              </p>
-            </div>
-
-            {/* Buttons */}
-            <div className="flex gap-3">
-              <button
-                onClick={() => !deleteLoading && setDeleteModal(null)}
-                disabled={deleteLoading}
-                className="flex-1 rounded-xl py-3 font-bold text-sm transition-all active:scale-95"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.5)" }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDeleteConfirm}
-                disabled={deleteLoading}
-                className="flex-1 rounded-xl py-3 font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95"
-                style={{ background: deleteLoading ? "rgba(239,68,68,0.3)" : "linear-gradient(135deg, #ef4444, #dc2626)", border: "none", color: "#fff", opacity: deleteLoading ? 0.7 : 1, boxShadow: "0 4px 16px rgba(239,68,68,0.3)" }}
-              >
-                {deleteLoading ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
-                {deleteLoading ? "Deleting…" : deleteModal.isBulk ? `Delete ${deleteModal.ids.length}` : "Delete"}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    )}
-
-    {/* ── Mark as Done Modal (with optional Canva / Design Link) ── */}
-    {completeModalItem && (
-      <div
-        className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
-        style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
-        onClick={() => !completingId && setCompleteModalItem(null)}
-      >
-        <div
-          className="w-full max-w-md rounded-2xl overflow-hidden p-5 space-y-4"
-          style={{ background: "var(--wf-bg3)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 24px 64px rgba(0,0,0,0.8)" }}
-          onClick={e => e.stopPropagation()}
-        >
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-emerald-500/15 border border-emerald-500/30">
-              <CheckCheck size={18} className="text-emerald-400" />
-            </div>
-            <div>
-              <p className="font-bold text-white text-sm">Mark Slides as Done</p>
-              <p className="text-xs text-white/55 mt-1">
-                Confirm slides for &ldquo;{completeModalItem.title || "this sermon"}&rdquo; are ready.
-              </p>
-            </div>
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-white/50 uppercase tracking-wider mb-1.5">
-              Design Link (Optional — e.g. Canva link)
-            </label>
-            <input
-              type="url"
-              value={completeLinkInput}
-              onChange={e => setCompleteLinkInput(e.target.value)}
-              placeholder="https://www.canva.com/design/..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder-white/25 focus:outline-none focus:border-emerald-400/60"
-            />
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setCompleteModalItem(null)}
-              disabled={!!completingId}
-              className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-white/[0.06] border border-white/10 text-white/60"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={submitComplete}
-              disabled={!!completingId}
-              className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              {completingId ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={14} />}
-              Slides are Done!
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
-
-    {/* ── Edit Design Link Modal ── */}
-    {editingLinkItem && (
-      <div
-        className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
-        style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
-        onClick={() => !savingLink && setEditingLinkItem(null)}
-      >
-        <div
-          className="w-full max-w-md rounded-2xl overflow-hidden p-5 space-y-4"
-          style={{ background: "var(--wf-bg3)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 24px 64px rgba(0,0,0,0.8)" }}
-          onClick={e => e.stopPropagation()}
-        >
-          <p className="font-bold text-white text-sm flex items-center gap-2">
-            <Link2 size={16} className="text-violet-400" /> Attach Design Link
+      <Popup onClose={() => !deleteLoading && setDeleteModal(null)}>
+        <div>
+          <p className="text-[17px] font-bold text-gray-900 dark:text-white">{deleteModal.title}</p>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+            {showTrash
+              ? "This removes it permanently. This cannot be undone."
+              : "It moves to Deleted items, where you can restore it for 7 days."}
           </p>
-          <input
-            type="url"
-            value={editingLinkValue}
-            onChange={e => setEditingLinkValue(e.target.value)}
-            placeholder="https://www.canva.com/design/..."
-            className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder-white/25 focus:outline-none focus:border-violet-400/60"
-          />
-          <div className="flex gap-2">
-            <button
-              onClick={() => setEditingLinkItem(null)}
-              disabled={savingLink}
-              className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-white/[0.06] border border-white/10 text-white/60"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={submitEditLink}
-              disabled={savingLink}
-              className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              {savingLink ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-              Save Link
-            </button>
-          </div>
         </div>
-      </div>
+        <div className="flex gap-2">
+          <button onClick={() => setDeleteModal(null)} disabled={deleteLoading} className={`${SOFT} flex-1`}>Cancel</button>
+          <button onClick={handleDeleteConfirm} disabled={deleteLoading} className={`${PRIMARY} flex-1 bg-red-600 hover:bg-red-700`}>
+            {deleteLoading && <Loader2 size={15} className="animate-spin" />}
+            {deleteLoading ? "Deleting…" : deleteModal.isBulk ? `Delete ${deleteModal.ids.length}` : "Delete"}
+          </button>
+        </div>
+      </Popup>
+    )}
+
+    {/* ── Mark as done, with an optional design link ── */}
+    {completeModalItem && (
+      <Popup onClose={() => !completingId && setCompleteModalItem(null)}>
+        <div>
+          <p className="text-[17px] font-bold text-gray-900 dark:text-white">Mark slides as done</p>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Confirm slides for &ldquo;{completeModalItem.title || "this sermon"}&rdquo; are ready.</p>
+        </div>
+        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400">
+          Design link (optional, for example Canva)
+          <input type="url" value={completeLinkInput} onChange={e => setCompleteLinkInput(e.target.value)} placeholder="https://www.canva.com/design/..." className={`${INPUT} mt-1.5 font-normal`} />
+        </label>
+        <div className="flex gap-2">
+          <button onClick={() => setCompleteModalItem(null)} disabled={!!completingId} className={`${SOFT} flex-1`}>Cancel</button>
+          <button onClick={submitComplete} disabled={!!completingId} className={`${PRIMARY} flex-1 bg-emerald-600 hover:bg-emerald-700`}>
+            {completingId ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={14} />} Slides are done
+          </button>
+        </div>
+      </Popup>
+    )}
+
+    {/* ── Edit design link ── */}
+    {editingLinkItem && (
+      <Popup onClose={() => !savingLink && setEditingLinkItem(null)}>
+        <p className="text-[17px] font-bold text-gray-900 dark:text-white">Design link</p>
+        <input type="url" aria-label="Design link" value={editingLinkValue} onChange={e => setEditingLinkValue(e.target.value)} placeholder="https://www.canva.com/design/..." className={INPUT} />
+        <div className="flex gap-2">
+          <button onClick={() => setEditingLinkItem(null)} disabled={savingLink} className={`${SOFT} flex-1`}>Cancel</button>
+          <button onClick={submitEditLink} disabled={savingLink} className={`${PRIMARY} flex-1 bg-indigo-600 hover:bg-indigo-700`}>
+            {savingLink && <Loader2 size={14} className="animate-spin" />} Save link
+          </button>
+        </div>
+      </Popup>
     )}
 
     {/* ── Design Requests Info Modal ── */}
@@ -1309,118 +904,66 @@ function ExternalSubmissionPanel({ item, onToast }: { item: SermonDraft; onToast
     }
   };
 
+  const label = "text-xs font-bold text-gray-500 dark:text-gray-400";
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-
-      {/* Notes */}
+    <div className="flex flex-col gap-2.5 mb-3">
       {item.externalNotes && (
-        <div style={{ borderRadius: 14, padding: "14px 16px", background: "rgba(99,102,241,0.06)", border: "1px solid rgba(99,102,241,0.15)" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <FileText size={13} style={{ color: "rgba(var(--wf-c1),0.7)" }} />
-              <span style={{ fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.35)", letterSpacing: "0.07em", textTransform: "uppercase" }}>Sermon Notes</span>
-            </div>
-            <button
-              onClick={() => copyText(item.externalNotes!, setCopiedNotes)}
-              style={{ display: "flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 6, background: copiedNotes ? "rgba(52,211,153,0.12)" : "rgba(255,255,255,0.06)", border: copiedNotes ? "1px solid rgba(52,211,153,0.3)" : "1px solid rgba(255,255,255,0.1)", color: copiedNotes ? "#34d399" : "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
-            >
-              {copiedNotes ? <Check size={11} /> : <Copy size={11} />}
-              {copiedNotes ? "Copied!" : "Copy"}
+        <div className={BOX}>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <span className={label}>Sermon notes</span>
+            <button onClick={() => copyText(item.externalNotes!, setCopiedNotes)} className={SMALL}>
+              {copiedNotes ? <Check size={12} /> : <Copy size={12} />} {copiedNotes ? "Copied!" : "Copy"}
             </button>
           </div>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", lineHeight: 1.6, whiteSpace: "pre-wrap", margin: 0 }}>{item.externalNotes}</p>
+          <p className="text-[13px] leading-relaxed whitespace-pre-wrap break-words text-gray-800 dark:text-gray-200">{item.externalNotes}</p>
         </div>
       )}
 
-      {/* Reference link */}
       {item.externalLink && (
-        <div style={{ borderRadius: 14, padding: "12px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 9, background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.2)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <Link2 size={15} style={{ color: "rgba(var(--wf-c1),0.8)" }} />
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.07em", textTransform: "uppercase", marginBottom: 2 }}>Reference Link</p>
-            <p style={{ fontSize: 12, color: "rgba(165,180,252,0.9)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.externalLink}</p>
-          </div>
-          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-            <button
-              onClick={() => copyText(item.externalLink!, setCopiedLink)}
-              style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 10px", borderRadius: 8, background: copiedLink ? "rgba(52,211,153,0.12)" : "rgba(99,102,241,0.12)", border: copiedLink ? "1px solid rgba(52,211,153,0.3)" : "1px solid rgba(99,102,241,0.25)", color: copiedLink ? "#34d399" : "var(--wf-at2)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
-            >
-              {copiedLink ? <Check size={12} /> : <Copy size={12} />}
-              {copiedLink ? "Copied!" : "Copy"}
+        <div className={BOX}>
+          <p className={label}>Reference link</p>
+          <p className="text-xs truncate mb-2 text-indigo-600 dark:text-indigo-300">{item.externalLink}</p>
+          <div className="flex gap-2">
+            <button onClick={() => copyText(item.externalLink!, setCopiedLink)} className={SMALL}>
+              {copiedLink ? <Check size={12} /> : <Copy size={12} />} {copiedLink ? "Copied!" : "Copy"}
             </button>
-            <a
-              href={item.externalLink} target="_blank" rel="noopener noreferrer"
-              style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, borderRadius: 8, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.4)" }}
-            >
-              <ExternalLink size={13} />
-            </a>
+            <a href={item.externalLink} target="_blank" rel="noopener noreferrer" className={SMALL}><ExternalLink size={12} /> Open</a>
           </div>
         </div>
       )}
 
-      {/* File attachment */}
       {item.externalFileUrl && (
-        <div style={{ borderRadius: 14, padding: "12px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: isImage ? 12 : 0 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 9, background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.2)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <FileText size={15} style={{ color: "rgba(245,158,11,0.9)" }} />
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={{ fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.07em", textTransform: "uppercase", marginBottom: 2 }}>Attached File</p>
-              <p style={{ fontSize: 12, color: "rgba(255,255,255,0.65)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.externalFileName || "attachment"}</p>
-            </div>
-            <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-              <a
-                href={item.externalFileUrl} download={item.externalFileName || "attachment"} target="_blank" rel="noopener noreferrer"
-                style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.25)", color: "#fbbf24", fontSize: 12, fontWeight: 600, textDecoration: "none" }}
-              >
-                <Download size={12} /> Download
-              </a>
-            </div>
+        <div className={BOX}>
+          <p className={label}>Attached file</p>
+          <p className="text-xs truncate mb-2 text-gray-800 dark:text-gray-200">{item.externalFileName || "attachment"}</p>
+          {isImage && <img src={item.externalFileUrl} alt="Attached" className="w-full max-h-72 object-cover rounded-lg mb-2" />}
+          <div className="flex flex-wrap gap-2">
+            <a href={item.externalFileUrl} download={item.externalFileName || "attachment"} target="_blank" rel="noopener noreferrer" className={SMALL}>
+              <Download size={12} /> Download
+            </a>
+            {isImage && (
+              <button onClick={handleOcr} disabled={ocrLoading} className={`${SMALL} disabled:opacity-60`}>
+                {ocrLoading ? <Loader2 size={12} className="animate-spin" /> : <ScanText size={12} />}
+                {ocrLoading ? "Converting image to text…" : "Convert image to text"}
+              </button>
+            )}
           </div>
-          {/* Image preview */}
-          {isImage && (
-            <div style={{ borderRadius: 10, overflow: "hidden", border: "1px solid rgba(255,255,255,0.08)", marginBottom: 10 }}>
-              <img src={item.externalFileUrl} alt="Attached" style={{ width: "100%", maxHeight: 280, objectFit: "cover", display: "block" }} />
-            </div>
-          )}
-          {/* OCR button for images */}
-          {isImage && (
-            <button
-              onClick={handleOcr}
-              disabled={ocrLoading}
-              style={{ width: "100%", height: 38, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 10, background: "rgba(139,92,246,0.12)", border: "1px solid rgba(139,92,246,0.3)", color: "#c4b5fd", fontSize: 13, fontWeight: 700, cursor: ocrLoading ? "not-allowed" : "pointer", opacity: ocrLoading ? 0.6 : 1 }}
-            >
-              {ocrLoading ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : <ScanText size={14} />}
-              {ocrLoading ? "Converting image to text…" : "Convert Image to Text (OCR)"}
-            </button>
-          )}
-          {/* OCR Result */}
           {ocrText && (
-            <div style={{ marginTop: 10, borderRadius: 12, padding: "12px 14px", background: "rgba(139,92,246,0.06)", border: "1px solid rgba(139,92,246,0.2)" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <ScanText size={12} style={{ color: "rgba(196,181,253,0.8)" }} />
-                  <span style={{ fontSize: 10, fontWeight: 700, color: "rgba(196,181,253,0.6)", letterSpacing: "0.07em", textTransform: "uppercase" }}>Extracted Text</span>
-                </div>
-                <button
-                  onClick={() => { navigator.clipboard.writeText(ocrText).then(() => onToast?.("success", "OCR text copied!")).catch(() => {}); }}
-                  style={{ display: "flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 6, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
-                >
-                  <Copy size={11} /> Copy
+            <div className="mt-2 p-3 rounded-lg bg-white dark:bg-gray-800">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className={label}>Extracted text</span>
+                <button onClick={() => { navigator.clipboard.writeText(ocrText).then(() => onToast?.("success", "OCR text copied!")).catch(() => {}); }} className={SMALL}>
+                  <Copy size={12} /> Copy
                 </button>
               </div>
-              <p style={{ fontSize: 12, color: "rgba(255,255,255,0.65)", lineHeight: 1.65, whiteSpace: "pre-wrap", margin: 0, maxHeight: 300, overflowY: "auto" }}>{ocrText}</p>
+              <p className="text-xs leading-relaxed whitespace-pre-wrap max-h-72 overflow-y-auto text-gray-800 dark:text-gray-200">{ocrText}</p>
             </div>
           )}
         </div>
       )}
 
-      {/* Empty state for external */}
       {!item.externalNotes && !item.externalLink && !item.externalFileUrl && (
-        <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 13, textAlign: "center", padding: "12px 0" }}>No content was attached to this request.</p>
+        <p className="py-3 text-center text-[13px] text-gray-500 dark:text-gray-400">No content was attached to this request.</p>
       )}
     </div>
   );
