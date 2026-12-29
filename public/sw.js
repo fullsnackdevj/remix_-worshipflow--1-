@@ -23,19 +23,21 @@ const PRECACHE_URLS = [
     '/icon-512x512.png',
 ];
 
-// ── Message handler: allow clients to trigger skipWaiting ────────────────────
-self.addEventListener('message', event => {
-    if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
-});
+// ── Push notifications ───────────────────────────────────────────────────────
+// Only one worker can control "/", so the Firebase messaging handlers live inside
+// this one. Registering them as a second worker made the two replace each other.
+try {
+    importScripts('/firebase-messaging-sw.js');
+} catch (err) {
+    console.warn('[SW] Push messaging unavailable:', err);
+}
 
 // ── Install: cache the app shell ─────────────────────────────────────────────
 self.addEventListener('install', event => {
+    self.skipWaiting();
     event.waitUntil(
         caches.open(CACHE_VERSION).then(cache => cache.addAll(PRECACHE_URLS))
     );
-    // DO NOT call self.skipWaiting() here — it bypasses the client-side guards
-    // and causes the page to reload mid-load (double splash screen).
-    // The client sends a SKIP_WAITING message when it's safe (see main.tsx).
 });
 
 // ── Activate: delete ALL old cache versions immediately ──────────────────────

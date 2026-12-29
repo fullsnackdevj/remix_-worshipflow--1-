@@ -163,10 +163,8 @@ export function usePushNotifications(userId: string | null, userRole: string | n
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 async function registerAndStoreToken(userId: string, userRole: string) {
-    const registration = await navigator.serviceWorker.register(
-        "/firebase-messaging-sw.js",
-        { scope: "/" }
-    );
+    // Same worker main.tsx registers; it includes the Firebase messaging handlers
+    const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
     await navigator.serviceWorker.ready;
 
     const token = await getToken(messaging!, {
