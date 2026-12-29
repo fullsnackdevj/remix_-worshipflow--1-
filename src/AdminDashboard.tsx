@@ -49,7 +49,7 @@ function daysUntil(dateStr: string) {
         const d = new Date(dateStr + "T00:00:00"); d.setHours(0, 0, 0, 0);
         const diff = Math.round((d.getTime() - t.getTime()) / 86400000);
         if (diff === 0) return "Today"; if (diff === 1) return "Tomorrow";
-        if (diff > 0) return `In ${diff} d`; return `${Math.abs(diff)}d ago`;
+        if (diff > 0) return `In ${diff} days`; return `${Math.abs(diff)}d ago`;
     } catch { return ""; }
 }
 function relDate(iso: string) {
@@ -83,39 +83,27 @@ function greeting() { const h = new Date().getHours(); return h < 12 ? "Good mor
 // Shadow: 2px 12px light / 4px 20px dark (refined from 4px 20px -2px)
 const CARD = "bg-white dark:bg-gray-800/90 rounded-2xl border border-gray-200 dark:border-gray-700/60 shadow-[0_2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.35)]";
 
-// ── Bento Tile ────────────────────────────────────────────────────────────────
-function Tile({ children, className = "", onClick, style }: {
-    children: React.ReactNode; className?: string; onClick?: () => void; style?: React.CSSProperties;
-}) {
-    return (
-        <div onClick={onClick} style={style}
-            className={`${CARD} flex flex-col h-full overflow-hidden
-                ${onClick ? "cursor-pointer hover:-translate-y-0.5 hover:border-indigo-300/60 dark:hover:border-indigo-600/50 hover:shadow-[0_8px_24px_-4px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_24px_-4px_rgba(0,0,0,0.4)] transition-all duration-200" : ""}
-                ${className}`}>
-            {children}
-        </div>
-    );
+// ── Card shell ────────────────────────────────────────────────────────────────
+function Tile({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+    return <div className={`${CARD} flex flex-col overflow-hidden ${className}`}>{children}</div>;
 }
 
-// ── Card header — Design System v2.0: icon chip w-8 h-8 (32px), 16px icon ───
-function CardHeader({ icon, title, action, onAction, rightContent }: {
-    icon: React.ReactNode; title: string; action?: string; onAction?: () => void; rightContent?: React.ReactNode;
+// Muted text that stays readable in both light and dark mode
+const MUTED = "text-gray-500 dark:text-gray-400";
+const LINK = "min-h-[44px] px-2 flex items-center gap-1 text-sm font-semibold text-indigo-600 dark:text-indigo-300";
+
+// Every dashboard card uses this header, so titles and actions line up
+function CardHeader({ title, action, onAction, rightContent }: {
+    title: string; action?: string; onAction?: () => void; rightContent?: React.ReactNode;
 }) {
     return (
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700/60 gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-                {/* STANDARD icon chip: w-8 h-8, rounded-xl */}
-                <span className="w-8 h-8 rounded-xl bg-gray-100 dark:bg-gray-700/80 flex items-center justify-center shrink-0">
-                    {icon}
-                </span>
-                {/* H2 — Card section title: base size, bold, dark */}
-                <h2 className="font-bold text-gray-900 dark:text-white text-base tracking-tight truncate">{title}</h2>
-            </div>
-            <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2 pl-5 pr-3 py-2 min-h-[61px] border-b border-gray-100 dark:border-gray-700/60">
+            <h2 className="min-w-0 text-base font-bold leading-snug text-gray-900 dark:text-white">{title}</h2>
+            <div className="flex items-center shrink-0">
                 {rightContent}
                 {action && onAction && (
-                    <button onClick={(e) => { e.stopPropagation(); onAction(); }} className="text-sm text-indigo-500 hover:text-indigo-400 flex items-center gap-1 font-medium transition-colors">
-                        {action}<ChevronRight size={13} />
+                    <button type="button" onClick={onAction} className={LINK}>
+                        {action}<ChevronRight size={14} />
                     </button>
                 )}
             </div>
@@ -194,10 +182,10 @@ function NextServiceCard({ ev, songs, members, myMemberId, onDetails, onPlayLine
 
     return (
         <div className={`${CARD} p-5 flex flex-col gap-4`}>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Next service · {daysUntil(ev.date)}</span>
                 {myRoles.length > 0 && (
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 truncate">
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
                         You: {myRoles.join(", ")}
                     </span>
                 )}
@@ -344,14 +332,13 @@ function MyTasksCard({
     }
 
     return (
-        <Tile className="flex flex-col h-full">
+        <Tile>
             <CardHeader
-                icon={<ListTodo size={14} className="text-violet-500" />}
                 title="My Tasks"
                 action="Ministry Hub"
                 onAction={() => onNavigate("planner")}
             />
-            <div className="divide-y divide-gray-100 dark:divide-gray-700 overflow-y-auto flex-1" style={{ maxHeight: 240, scrollbarWidth: 'thin' }}>
+            <div className="divide-y divide-gray-100 dark:divide-gray-700/60 overflow-y-auto max-h-[240px]">
                 {ordered.map(t => {
                     const isIP   = /in.?progress/i.test(t.listName);
                     const isDone = /done|complete/i.test(t.listName);
@@ -366,10 +353,10 @@ function MyTasksCard({
                                 isDone ? 'bg-emerald-500' : isIP ? 'bg-blue-500 animate-pulse' : 'bg-gray-300 dark:bg-gray-600'
                             }`} />
                             <div className="flex-1 min-w-0">
-                                <p className={`text-sm font-semibold truncate ${
-                                    isDone ? 'line-through text-gray-400' : 'text-gray-900 dark:text-white group-hover:text-indigo-500 dark:group-hover:text-indigo-400'
+                                <p className={`text-sm font-semibold break-words ${
+                                    isDone ? 'line-through text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white group-hover:text-indigo-500 dark:group-hover:text-indigo-400'
                                 }`}>{t.cardTitle}</p>
-                                <p className="text-sm text-gray-400 truncate mt-0.5">
+                                <p className={`text-sm mt-0.5 ${MUTED}`}>
                                     <span className="font-medium">{t.boardTitle}</span>
                                     {t.assignedBy && (
                                         <span className="ml-1.5">
@@ -382,7 +369,7 @@ function MyTasksCard({
                                     )}
                                 </p>
                             </div>
-                            <span className={`shrink-0 text-sm font-bold px-2.5 py-0.5 rounded-full leading-none mt-1 ${
+                            <span className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full ${
                                 isDone ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400'
                                 : isIP  ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400'
                                 : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'
@@ -397,7 +384,7 @@ function MyTasksCard({
                         ✓ {done.length}/{tasks.length} done · all clear
                     </p>
                 ) : (
-                    <p className="text-sm text-gray-400">
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
                         {tasks.length} task{tasks.length !== 1 ? 's' : ''} assigned · {inProgress.length} in progress
                     </p>
                 )}
@@ -431,8 +418,8 @@ function TopListenersCard({ currentUserId }: { currentUserId: string }) {
     const RANK_LABELS = ["🥇", "🥈", "🥉", "4", "5"];
 
     if (loading) return (
-        <Tile className="">
-            <CardHeader icon={<Headphones size={14} className="text-indigo-500" />} title="Top Song Lineup Listeners" />
+        <Tile>
+            <CardHeader title="Top lineup listeners" />
             <div className="p-5 space-y-3 animate-pulse">
                 {[1,2,3].map(i => (
                     <div key={i} className="flex items-center gap-3">
@@ -447,9 +434,9 @@ function TopListenersCard({ currentUserId }: { currentUserId: string }) {
     );
 
     if (entries.length === 0) return (
-        <Tile className="">
-            <CardHeader icon={<Headphones size={14} className="text-indigo-500" />} title="Top Song Lineup Listeners" />
-            <div className="flex flex-col items-center justify-center py-8 gap-2 text-gray-400 px-5 text-center">
+        <Tile>
+            <CardHeader title="Top lineup listeners" />
+            <div className="flex flex-col items-center justify-center py-8 gap-2 text-gray-500 dark:text-gray-400 px-5 text-center">
                 <Headphones size={22} className="opacity-30" />
                 <p className="text-sm font-medium">No listens recorded yet</p>
                 <p className="text-xs text-gray-400/70">Finish a song in the Lineup Player to appear here</p>
@@ -458,8 +445,8 @@ function TopListenersCard({ currentUserId }: { currentUserId: string }) {
     );
 
     return (
-        <Tile className="">
-            <CardHeader icon={<Headphones size={14} className="text-indigo-500" />} title="Top Song Lineup Listeners" />
+        <Tile>
+            <CardHeader title="Top lineup listeners" />
             <div className="divide-y divide-gray-100 dark:divide-gray-700 flex-1 overflow-y-auto scrollbar-hide">
                 {entries.map((e, i) => {
                     const isMe = e.userId === currentUserId;
@@ -481,21 +468,21 @@ function TopListenersCard({ currentUserId }: { currentUserId: string }) {
                                 </div>
                             )}
                             <div className="flex-1 min-w-0">
-                                <p className={`text-sm font-semibold truncate ${
+                                <p className={`text-sm font-semibold break-words ${
                                     isMe ? "text-indigo-600 dark:text-indigo-400" : "text-gray-900 dark:text-white"
                                 }`}>
                                     {isMe ? `${e.name.split(" ")[0]} (You)` : e.name}
                                 </p>
                             </div>
-                            <span className="shrink-0 text-sm font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300">
-                                {e.count}x listened
+                            <span className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300">
+                                {e.count} {e.count === 1 ? "play" : "plays"}
                             </span>
                         </div>
                     );
                 })}
             </div>
             <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-700 shrink-0">
-                <p className="text-sm text-gray-400">Auto-tracked · updated when songs finish playing</p>
+                <p className={`text-xs ${MUTED}`}>Counted when a song finishes playing</p>
             </div>
         </Tile>
     );
@@ -660,27 +647,21 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
     };
 
     return (
-        <div className={`${CARD} p-5`}>
-            <div className="flex items-center justify-between gap-2">
-                <h2 className="text-lg font-bold text-gray-900 dark:text-white">Who's serving</h2>
-                <div className="flex items-center gap-1">
-                    {dates.length > 0 && (
-                        <button type="button" onClick={handleCopyRoster} aria-label="Copy this week's ministry schedule"
-                            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50">
-                            {copied ? <Check size={18} className="text-emerald-500" /> : <Copy size={18} />}
-                        </button>
-                    )}
-                    <button type="button" onClick={openMinistryRoster} className="min-h-[44px] px-2 flex items-center gap-1 text-sm font-semibold text-indigo-600 dark:text-indigo-300">
-                        Roster <ChevronRight size={14} />
+        <Tile>
+            <CardHeader title="Who's serving" action="Roster" onAction={openMinistryRoster}
+                rightContent={dates.length > 0 ? (
+                    <button type="button" onClick={handleCopyRoster} aria-label="Copy this week's ministry schedule"
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50">
+                        {copied ? <Check size={18} className="text-emerald-500" /> : <Copy size={18} />}
                     </button>
-                </div>
-            </div>
-
+                ) : null}
+            />
+            <div className="px-5 pt-3 pb-2">
             {dates.length === 0 ? (
                 <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">No upcoming ministry schedules</p>
             ) : (
                 <>
-                    <div className="flex gap-1.5 p-1 mt-2 mb-1 rounded-xl bg-gray-100 dark:bg-gray-900/50">
+                    <div className="flex gap-1.5 p-1 mb-1 rounded-xl bg-gray-100 dark:bg-gray-900/50">
                         {dates.map(d => (
                             <button key={d} type="button" onClick={() => setPickedDate(d)} aria-pressed={d === activeDate}
                                 className={`flex-1 min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${d === activeDate
@@ -711,7 +692,8 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
                     </ul>
                 </>
             )}
-        </div>
+            </div>
+        </Tile>
     );
 }
 
@@ -751,7 +733,7 @@ export default function AdminDashboard({
     const coverageIssues = upcomingEvents.filter(e => isServiceEvent(e) && !e.worshipLeader).length;
     const recentSongs = [...songs].filter(s => s.created_at)
         .sort((a, b) => { try { return new Date(b.created_at!).getTime() - new Date(a.created_at!).getTime(); } catch { return 0; } })
-        .slice(0, 5);
+        .slice(0, 4);
     const roleGroups = useMemo(() => {
         const g: Record<string, number> = {};
         members.forEach(m => { const r = m.roles?.[0] || "Member"; g[r] = (g[r] ?? 0) + 1; });
@@ -870,7 +852,7 @@ export default function AdminDashboard({
                     <p className="text-sm text-gray-500 dark:text-gray-400">
                         {new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}
                     </p>
-                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white truncate">{greeting()}, {first}</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{greeting()}, {first}</h1>
                 </div>
                 {isAdmin && (
                     <button type="button" onClick={() => onNavigate("admin")}
@@ -994,7 +976,7 @@ export default function AdminDashboard({
              * Desktop (1024–1279px): 2-col grid (lg:grid-cols-2)
              * Wide    (1280px+):   3-col grid (xl:grid-cols-3)
              */}
-            <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 items-start">
+            <div className="grid gap-5 grid-cols-1 md:grid-cols-2">
 
                 {/* ── ROW 1 ─────────────────────────── */}
 
@@ -1029,51 +1011,38 @@ export default function AdminDashboard({
                         .sort((a, b) => a.date.localeCompare(b.date));
 
                     const first5 = merged.slice(0, 5);
-                    const overflow = merged.slice(5);
+                    const overflow = merged.length - first5.length;
 
                     return (
-                        <div className="max-h-[360px] flex flex-col"><Tile className="">
-                            <CardHeader icon={<Clock size={14} className="text-indigo-500" />} title="Upcoming Events" action="Full calendar" onAction={() => onNavigate("schedule")} />
-                            <div className="divide-y divide-gray-100 dark:divide-gray-700 flex-1 overflow-y-auto scrollbar-hide">
+                        <Tile>
+                            <CardHeader title="Upcoming Events" action="Full calendar" onAction={() => onNavigate("schedule")} />
+                            <div className="divide-y divide-gray-100 dark:divide-gray-700/60 flex-1">
                                 {first5.length === 0 ? (
-                                    <div className="flex items-center gap-3 px-5 py-4"><Calendar size={16} className="text-gray-300" /><p className="text-sm text-gray-400">Nothing this month or next</p></div>
+                                    <div className="flex items-center gap-3 px-5 py-4"><Calendar size={16} className="text-gray-300" /><p className="text-sm text-gray-500 dark:text-gray-400">Nothing this month or next</p></div>
                                 ) : first5.map((ev, i) => {
                                     const d = new Date(ev.date + "T00:00:00");
                                     const isBday = ev.kind === "birthday";
                                     return (
                                         <div key={ev.id} className={`flex items-center gap-3 px-5 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors ${i === 0 ? "bg-indigo-50/50 dark:bg-indigo-900/10" : ""}`}>
-                                            <div className={`flex flex-col items-center justify-center w-10 h-10 rounded-xl shrink-0 ${isBday ? "bg-pink-500 text-white" : i === 0 ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"}`}>
-                                                <p className="text-[10px] font-bold uppercase opacity-80">{d.toLocaleDateString("en", { month: "short" })}</p>
+                                            <div className={`flex flex-col items-center justify-center w-11 h-11 rounded-xl shrink-0 ${isBday ? "bg-pink-500 text-white" : i === 0 ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"}`}>
+                                                <p className="text-xs font-semibold leading-none mb-0.5">{d.toLocaleDateString("en", { month: "short" })}</p>
                                                 <p className="text-sm font-black leading-none">{d.getDate()}</p>
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{ev.label}</p>
-                                                <p className="text-sm text-gray-400 truncate">{ev.sub}</p>
+                                                <p className="text-sm font-semibold text-gray-900 dark:text-white break-words">{ev.label}</p>
+                                                <p className="text-sm text-gray-500 dark:text-gray-400 break-words">{ev.sub}</p>
                                             </div>
-                                            <span className={`text-sm font-semibold shrink-0 ${i === 0 ? "text-indigo-600 dark:text-indigo-400" : "text-gray-400"}`}>{daysUntil(ev.date)}</span>
+                                            <span className={`text-sm font-semibold shrink-0 ${i === 0 ? "text-indigo-600 dark:text-indigo-400" : "text-gray-500 dark:text-gray-400"}`}>{daysUntil(ev.date)}</span>
                                         </div>
                                     );
                                 })}
                             </div>
-                            {overflow.length > 0 && (
-                                <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-700 shrink-0">
-                                    <p className="text-sm font-semibold text-gray-400 mb-2">+{overflow.length} more</p>
-                                    <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
-                                        {overflow.map(ev => {
-                                            const d = new Date(ev.date + "T00:00:00");
-                                            const isBday = ev.kind === "birthday";
-                                            return (
-                                                <div key={ev.id} className={`shrink-0 flex flex-col items-center px-3 py-2 rounded-xl border text-center min-w-[68px] ${isBday ? "bg-pink-500/10 border-pink-400/30" : "bg-indigo-50 dark:bg-indigo-900/20 border-indigo-100 dark:border-indigo-800/30"}`}>
-                                                    <p className="text-[10px] font-bold uppercase text-gray-400">{d.toLocaleDateString("en", { month: "short" })}</p>
-                                                    <p className={`text-base font-black leading-tight ${isBday ? "text-pink-500" : "text-indigo-600 dark:text-indigo-400"}`}>{d.getDate()}</p>
-                                                    <p className="text-sm text-gray-400 truncate max-w-[60px]">{ev.label.replace("🎂 ", "").split("'")[0]}</p>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
+                            {overflow > 0 && (
+                                <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-700/60">
+                                    <p className={`text-xs ${MUTED}`}>+{overflow} more in the calendar</p>
                                 </div>
                             )}
-                        </Tile></div>
+                        </Tile>
                     );
                 })()}
 
@@ -1081,40 +1050,40 @@ export default function AdminDashboard({
                 {/* ── ROW 2 ─────────────────────────── */}
 
                 {/* Recently Added Songs */}
-                <div className="max-h-[360px] flex flex-col"><Tile className="" onClick={() => onNavigate("songs")}>
-                    <CardHeader icon={<TrendingUp size={16} className="text-violet-500" />} title="Recently Added Songs" action="Library" onAction={() => onNavigate("songs")} />
+                <Tile>
+                    <CardHeader title="Recently Added Songs" action="Library" onAction={() => onNavigate("songs")} />
                     {recentSongs.length === 0 ? (
                         <div className="flex flex-col items-center py-10 gap-3">
                             <BookOpen size={24} className="text-indigo-300 opacity-50" />
-                            <p className="text-sm text-gray-400">No songs yet</p>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">No songs yet</p>
                         </div>
                     ) : (
-                        <div className="flex-1 overflow-y-auto scrollbar-hide divide-y divide-gray-100 dark:divide-gray-700/60">
+                        <div className="flex-1 divide-y divide-gray-100 dark:divide-gray-700/60">
                             {recentSongs.map(s => (
-                                <div key={s.id} className="flex items-center gap-3 px-6 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-700/20 transition-colors">
+                                <div key={s.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-700/20 transition-colors">
                                     <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center shrink-0">
                                         <Music size={14} className="text-indigo-600 dark:text-indigo-400" />
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate tracking-tight">{s.title}</p>
-                                        <p className="text-sm text-gray-400 truncate mt-0.5">{s.artist}</p>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-white break-words">{toSafeTitle(s.title)}</p>
+                                        <p className="text-sm text-gray-500 dark:text-gray-400 truncate mt-0.5">{s.artist}</p>
                                     </div>
-                                    {s.created_at && <p className="text-sm text-gray-400 shrink-0 font-medium">{relDate(s.created_at)}</p>}
+                                    {s.created_at && <p className="text-sm text-gray-500 dark:text-gray-400 shrink-0 font-medium">{relDate(s.created_at)}</p>}
                                 </div>
                             ))}
                         </div>
                     )}
-                    <div className="px-6 py-3.5 border-t border-gray-100/80 dark:border-gray-700/60 bg-gray-50/60 dark:bg-gray-800/40 shrink-0">
-                        <p className="text-sm text-gray-400 font-medium">{songs.length} songs · {songsUsed} used in services</p>
+                    <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-700/60">
+                        <p className={`text-xs ${MUTED}`}>{songs.length} songs · {songsUsed} used in services</p>
                     </div>
-                </Tile></div>
+                </Tile>
 
                 {/* Team by Role */}
-                <div className="max-h-[360px] flex flex-col"><Tile className="" onClick={() => onNavigate("members")}>
-                    <CardHeader icon={<Users size={16} className="text-violet-500" />} title="Team by Role" action="All members" onAction={() => onNavigate("members")} />
-                    <div className="flex-1 overflow-y-auto scrollbar-hide px-6 py-5 space-y-4">
+                <Tile>
+                    <CardHeader title="Team by Role" action="All members" onAction={() => onNavigate("members")} />
+                    <div className="flex-1 overflow-y-auto scrollbar-hide px-5 py-5 space-y-4">
                         {roleGroups.length === 0 ? (
-                            <p className="text-sm text-gray-400">No members yet</p>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">No members yet</p>
                         ) : roleGroups.slice(0, 5).map(([role, count]) => (
                             <div key={role}>
                                 <div className="flex justify-between items-center mb-2">
@@ -1128,28 +1097,15 @@ export default function AdminDashboard({
                             </div>
                         ))}
                     </div>
-                    <div className="px-6 py-3.5 border-t border-gray-100/80 dark:border-gray-700/60 bg-gray-50/60 dark:bg-gray-800/40 shrink-0">
-                        <p className="text-sm text-gray-400 font-medium">{members.length} total team members</p>
+                    <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-700/60">
+                        <p className={`text-xs ${MUTED}`}>{members.length} total team members</p>
                     </div>
-                </Tile></div>
+                </Tile>
 
                 {/* What's New */}
-                <div className="max-h-[360px] flex flex-col"><Tile className="">
-                    <div className="flex items-start justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700/60 shrink-0 gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                            {/* STANDARD icon chip w-8 h-8 */}
-                            <span className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center shrink-0">
-                                <Megaphone size={16} className="text-amber-500" />
-                            </span>
-                            <h2 className="font-bold text-gray-900 dark:text-white text-base tracking-tight truncate">
-                                {latestBroadcast?.title ?? "What's New in WorshipFlow"}
-                            </h2>
-                        </div>
-                        <button onClick={() => onNavigate("admin")} className="text-sm text-indigo-500 hover:text-indigo-400 flex items-center gap-1 font-medium transition-colors shrink-0 mt-0.5">
-                            Manage <ChevronRight size={13} />
-                        </button>
-                    </div>
-                    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5">
+                <Tile>
+                    <CardHeader title={latestBroadcast?.title ?? "What's New in WorshipFlow"} action="Manage" onAction={() => onNavigate("admin")} />
+                    <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5">
                         {loadingExtra ? (
                             <div className="animate-pulse space-y-3 pt-1">
                                 <div className="h-3 w-24 bg-gray-200 dark:bg-gray-700 rounded" />
@@ -1167,9 +1123,9 @@ export default function AdminDashboard({
                         ) : latestBroadcast ? (
                             <>
                                 {latestBroadcast.createdAt && (
-                                    <span className="text-sm text-gray-400 font-medium block mb-2">Updated: {formatBroadcastDate(latestBroadcast.createdAt)}</span>
+                                    <span className="text-sm text-gray-500 dark:text-gray-400 font-medium block mb-2">Updated {formatBroadcastDate(latestBroadcast.createdAt)}</span>
                                 )}
-                                <p className="text-base text-gray-500 dark:text-gray-400 mb-3">{latestBroadcast.message}</p>
+                                <p className={`text-sm mb-3 ${MUTED}`}>{latestBroadcast.message}</p>
                                 <ul className="space-y-2.5">
                                     {(latestBroadcast.bulletPoints ?? []).filter(Boolean).map((h: string, i: number) => (
                                         <li key={i} className="flex items-start gap-2.5 text-sm text-gray-700 dark:text-gray-200">
@@ -1180,12 +1136,12 @@ export default function AdminDashboard({
                                 </ul>
                             </>
                         ) : (
-                            <div className="flex items-center gap-2 text-gray-400 text-sm py-2">
+                            <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-sm py-2">
                                 <Megaphone size={16} className="opacity-40" /> No announcements yet
                             </div>
                         )}
                     </div>
-                </Tile></div>
+                </Tile>
 
 
             </div>
