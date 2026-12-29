@@ -191,11 +191,11 @@ function TabbedCard({ labels, children }: { labels: string[]; children: React.Re
     return (
         <div className={`${CARD} overflow-hidden`}>
             <div role="tablist" onKeyDown={onKey} className="relative flex gap-1 p-1.5 border-b border-gray-100 dark:border-gray-700/60">
-                <span ref={ink} aria-hidden="true" className="absolute top-1.5 bottom-1.5 left-0 rounded-xl bg-gray-100 dark:bg-gray-700/70" />
+                <span ref={ink} aria-hidden="true" className="absolute top-1.5 bottom-1.5 left-0 rounded-xl bg-indigo-600 shadow-sm" />
                 {labels.map((label, i) => (
                     <button key={label} ref={el => { tabs.current[i] = el; }} type="button" role="tab" id={`dash-tab-${i}`}
                         aria-selected={i === active} aria-controls="dash-panel" tabIndex={i === active ? 0 : -1} onClick={() => setActive(i)}
-                        className={`relative flex-1 min-h-[44px] rounded-xl text-sm font-semibold ${i === active ? "text-gray-900 dark:text-white" : "text-gray-500 dark:text-gray-400"}`}>
+                        className={`relative flex-1 min-h-[44px] rounded-xl text-sm font-semibold ${i === active ? "text-white" : "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50"}`}>
                         {label}
                     </button>
                 ))}
