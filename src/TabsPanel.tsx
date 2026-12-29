@@ -556,30 +556,30 @@ export function TabsViewer({ tabs }: { tabs: SongTab[]; key?: React.Key }) {
   const isPiano = active?.instrument === "piano";
 
   return (
-    <div className="rounded-2xl overflow-hidden flex flex-col" style={{ background: "#13151f", border: "1px solid rgba(255,255,255,0.07)" }}>
+    <div className="rounded-2xl overflow-hidden flex flex-col bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+      <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-gray-100 dark:border-gray-700/60">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-2 h-2 rounded-full shrink-0" style={{ background: `rgb(${ACCENT})`, boxShadow: `0 0 6px rgba(${ACCENT},0.7)` }} />
-          <h3 className="font-bold tracking-widest text-[11px] uppercase" style={{ color: "rgba(255,255,255,0.6)" }}>
-            {isPiano ? "PIANO VOICINGS" : "TABS"}
+          <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+            {isPiano ? "Piano voicings" : "Tabs"}
           </h3>
-          {active && <span className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.3)" }}>{tabSubtitle(active)}</span>}
+          {active && <span className="text-xs truncate text-gray-500 dark:text-gray-400">{tabSubtitle(active)}</span>}
         </div>
         {active && !isPiano && (
           <div className="flex items-center gap-1 shrink-0">
             <button onClick={() => setFontSize(s => Math.max(10, s - 1))} title="Smaller text"
               className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ color: `rgba(${ACCENT},0.85)`, background: `rgba(${ACCENT},0.08)` }}><Minus size={13} /></button>
-            <span className="text-[11px] font-semibold w-8 text-center" style={{ color: "rgba(255,255,255,0.4)" }}>{fontSize}px</span>
+            <span className="text-[11px] font-semibold w-8 text-center text-gray-500 dark:text-gray-400">{fontSize}px</span>
             <button onClick={() => setFontSize(s => Math.min(24, s + 1))} title="Larger text"
               className="w-7 h-7 flex items-center justify-center rounded-lg" style={{ color: `rgba(${ACCENT},0.85)`, background: `rgba(${ACCENT},0.08)` }}><Plus size={13} /></button>
-            <div className="w-px h-4 mx-1" style={{ background: "rgba(255,255,255,0.1)" }} />
+            <div className="w-px h-4 mx-1 bg-gray-200 dark:bg-gray-700" />
             <button title="Copy tab"
               onClick={async () => {
                 await copyText(`${active.label ? active.label + "\n" : ""}${tabSubtitle(active)}\n\n${active.content}`);
                 setCopied(true); setTimeout(() => setCopied(false), 1500);
               }}
-              className="p-1.5 rounded-lg transition-colors" style={{ color: copied ? "#34d399" : "rgba(255,255,255,0.3)" }}>
+              className={`p-1.5 rounded-lg transition-colors ${copied ? "text-emerald-500" : "text-gray-500 dark:text-gray-400"}`}>
               {copied ? <Check size={15} /> : <Copy size={15} />}
             </button>
           </div>
@@ -593,10 +593,7 @@ export function TabsViewer({ tabs }: { tabs: SongTab[]; key?: React.Key }) {
             const Icon = t.instrument === "piano" ? Piano : Guitar;
             return (
               <button key={t.id} onClick={() => setActiveId(t.id)}
-                className="shrink-0 flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-semibold transition-all"
-                style={t.id === active?.id
-                  ? { background: `rgba(${ACCENT},0.18)`, color: `rgb(${ACCENT})`, border: `1px solid rgba(${ACCENT},0.45)` }
-                  : { background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-full text-xs font-semibold border transition-colors ${t.id === active?.id ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400"}`}>
                 <Icon size={12} className="opacity-75" />
                 {t.label.trim() || "Untitled"}
               </button>
@@ -609,14 +606,14 @@ export function TabsViewer({ tabs }: { tabs: SongTab[]; key?: React.Key }) {
       <div className="p-4 sm:p-5 flex-1">
         {active ? (
           isPiano ? (
-            <PianoVoicingViewer content={active.content} label={active.label} />
+            <div className="rounded-xl p-2 bg-[#13151f]"><PianoVoicingViewer content={active.content} label={active.label} /></div>
           ) : (
             <>
               {active.label.trim() && (
-                <p className="text-sm font-bold mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>{active.label}</p>
+                <p className="text-sm font-bold mb-2 text-gray-800 dark:text-gray-100">{active.label}</p>
               )}
-              <div className="overflow-x-auto rounded-xl px-3 py-3" style={{ background: "#0e1018", border: "1px solid rgba(255,255,255,0.05)", WebkitOverflowScrolling: "touch" }}>
-                <pre className="font-mono whitespace-pre leading-snug" style={{ fontSize, color: "rgba(255,255,255,0.88)", margin: 0 }}>{active.content}</pre>
+              <div className="overflow-x-auto rounded-xl px-3 py-3 bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60" style={{ WebkitOverflowScrolling: "touch" }}>
+                <pre className="font-mono whitespace-pre leading-snug text-gray-800 dark:text-gray-100" style={{ fontSize, margin: 0 }}>{active.content}</pre>
               </div>
             </>
           )
@@ -625,8 +622,8 @@ export function TabsViewer({ tabs }: { tabs: SongTab[]; key?: React.Key }) {
             <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3" style={{ background: `rgba(${ACCENT},0.1)` }}>
               <Music size={22} style={{ color: `rgba(${ACCENT},0.6)` }} />
             </div>
-            <p className="text-sm font-medium" style={{ color: "rgba(255,255,255,0.35)" }}>No tabs or voicings added</p>
-            <p className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.2)" }}>Edit the song and open the Tabs tab to create one</p>
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">No tabs or voicings added</p>
+            <p className="text-xs mt-1 text-gray-500 dark:text-gray-400">Edit the song and open the Tabs tab to create one</p>
           </div>
         )}
       </div>

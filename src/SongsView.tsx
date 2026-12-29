@@ -600,15 +600,13 @@ export default function SongsView({
       }
       if (SECTION_RE.test(trimmed)) {
         elements.push(
-          <p key={key++} className="text-xs font-bold uppercase tracking-widest mt-1 mb-0.5 select-none"
-            style={{ color: "rgba(129,140,248,0.9)" }}>
+          <p key={key++} className="text-sm font-bold mt-1 mb-0.5 select-none text-indigo-600 dark:text-indigo-300">
             {trimmed.replace(/:$/, '')}
           </p>
         );
       } else {
         elements.push(
-          <p key={key++} className="text-lg sm:text-xl leading-relaxed"
-            style={{ color: "rgba(255,255,255,0.82)" }}>
+          <p key={key++} className="text-xl leading-relaxed text-gray-800 dark:text-gray-100">
             {raw}
           </p>
         );
@@ -1362,6 +1360,22 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
     }, 300);
   };
 
+  const songNav = (
+    <div className="flex items-center gap-1">
+      <button onClick={() => navigateSong("prev")} disabled={!hasPrev}
+        title={hasPrev ? `← ${filteredSongs[currentSongIndex - 1]?.title}` : "No previous song"} aria-label="Previous song"
+        className="w-11 h-11 flex items-center justify-center rounded-xl text-indigo-600 dark:text-indigo-300 enabled:hover:bg-indigo-50 dark:enabled:hover:bg-indigo-900/30 disabled:opacity-25 disabled:cursor-not-allowed">
+        <ChevronLeft size={18} />
+      </button>
+      <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-gray-500 dark:text-gray-400">{currentSongIndex + 1} / {filteredSongs.length}</span>
+      <button onClick={() => navigateSong("next")} disabled={!hasNext}
+        title={hasNext ? `${filteredSongs[currentSongIndex + 1]?.title} →` : "No next song"} aria-label="Next song"
+        className="w-11 h-11 flex items-center justify-center rounded-xl text-indigo-600 dark:text-indigo-300 enabled:hover:bg-indigo-50 dark:enabled:hover:bg-indigo-900/30 disabled:opacity-25 disabled:cursor-not-allowed">
+        <ChevronRight size={18} />
+      </button>
+    </div>
+  );
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div>
@@ -1703,150 +1717,161 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
           {/* Mobile: Back to Songs — hidden on sm+ */}
           <button
             onClick={() => setSelectedSong(null)}
-            className="sm:hidden flex items-center gap-1.5 text-sm font-semibold text-indigo-400 hover:text-indigo-300 transition-colors mb-4 -mt-1"
+            className="sm:hidden flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-semibold text-gray-700 dark:text-gray-200"
           >
             <ChevronLeft size={18} />
             <span>Back to Songs</span>
           </button>
 
-          {/* ── Header Card ─────────────────────────────────────────────────── */}
-          <div className="rounded-2xl overflow-hidden" style={{ background: "#13151f", border: "1px solid rgba(255,255,255,0.07)" }}>
+          {/* ── Slim header ───────────────────────────────────────────────── */}
+          <div className={`${SONG_CARD} flex flex-wrap items-center gap-2 pl-4 pr-2 py-2`}>
+            <div className="flex-1 min-w-[10rem] py-1">
+              <h2 className="text-xl sm:text-2xl font-bold leading-tight text-gray-900 dark:text-white line-clamp-2">{selectedSong.title}</h2>
+              {selectedSong.artist && <p className="text-sm text-gray-500 dark:text-gray-400">{selectedSong.artist}</p>}
+              {isSongFutureLineup(selectedSong) && (
+                <span className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                  Future Line-Up
+                </span>
+              )}
+            </div>
+            {filteredSongs.length > 1 && <div className="hidden sm:block">{songNav}</div>}
+            <button
+              onClick={() => canEditSong && openEditor(selectedSong)}
+              disabled={!canEditSong}
+              className="min-h-[44px] flex items-center justify-center gap-2 px-4 rounded-xl bg-indigo-600 enabled:hover:bg-indigo-700 text-white text-sm font-semibold transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+            >
+              <Edit size={16} />
+              Edit Song
+            </button>
+            <div className="hidden sm:flex items-center">
+              <button onClick={() => handlePrint(selectedSong)} title="Print" aria-label="Print"
+                className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-indigo-600 transition-colors">
+                <Printer size={18} />
+              </button>
+              {canDeleteSong && (
+                <button onClick={() => handleDeleteSong(selectedSong.id)} title="Delete" aria-label="Delete"
+                  className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-colors">
+                  <Trash2 size={18} />
+                </button>
+              )}
+              <button onClick={() => setSelectedSong(null)} title="Close" aria-label="Close"
+                className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white transition-colors">
+                <X size={18} />
+              </button>
+            </div>
+          </div>
 
-            {/* Top section: title + artist + nav + play button */}
-            <div className="p-4 sm:p-5">
-              <div className="flex items-start justify-between gap-3 mb-5">
-                {/* Left: icon chip + title/artist + nav counter */}
-                <div className="flex items-start gap-3 min-w-0">
-                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 mt-0.5"
-                    style={{ background: "rgba(99,102,241,0.18)", boxShadow: "0 0 0 1px rgba(99,102,241,0.25)" }}>
-                    <Music size={20} className="text-indigo-400" />
-                  </div>
-                  <div className="min-w-0">
-                    {/* Title */}
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight tracking-tight mb-0.5 line-clamp-2">
-                      {selectedSong.title}
-                    </h2>
-                    {/* Artist */}
-                    {selectedSong.artist && (
-                      <p className="text-base font-medium mb-2" style={{ color: "rgba(156,163,175,0.8)" }}>
-                        {selectedSong.artist}
-                      </p>
-                    )}
-                    {/* Future Line-Up Badge */}
-                    {isSongFutureLineup(selectedSong) && (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 mb-2 rounded-full text-[11px] font-bold bg-green-500/20 text-green-400 border border-green-500/30 w-fit">
-                        <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
-                        Future Line-Up
-                      </span>
-                    )}
-                    {/* Nav counter */}
-                    {filteredSongs.length > 1 && (
-                      <div className="flex items-center gap-1 mt-1.5">
-                        <button
-                          onClick={() => navigateSong("prev")}
-                          disabled={!hasPrev}
-                          title={hasPrev ? `← ${filteredSongs[currentSongIndex - 1]?.title}` : "No previous song"}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg transition-all disabled:opacity-20 disabled:cursor-not-allowed"
-                          style={{ color: "rgba(99,102,241,0.8)", background: hasPrev ? "rgba(99,102,241,0.1)" : "transparent" }}
-                        >
-                          <ChevronLeft size={14} />
-                        </button>
-                        <span className="text-[11px] font-semibold tabular-nums"
-                          style={{ color: "rgba(255,255,255,0.35)" }}>
-                          {currentSongIndex + 1} / {filteredSongs.length}
-                        </span>
-                        <button
-                          onClick={() => navigateSong("next")}
-                          disabled={!hasNext}
-                          title={hasNext ? `${filteredSongs[currentSongIndex + 1]?.title} →` : "No next song"}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg transition-all disabled:opacity-20 disabled:cursor-not-allowed"
-                          style={{ color: "rgba(99,102,241,0.8)", background: hasNext ? "rgba(99,102,241,0.1)" : "transparent" }}
-                        >
-                          <ChevronRight size={14} />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
+          {/* ── Mobile Tab Bar (Lyrics / Chords) */}
+          <div role="tablist" className="lg:hidden flex rounded-xl p-1 gap-1 bg-gray-100 dark:bg-gray-800">
+            {([["lyrics", "Lyrics"], ["chords", "Chords"], ["tabs", `Tabs${selectedSong.tabs?.length ? ` (${selectedSong.tabs.length})` : ""}`]] as const).map(([key, label]) => (
+              <button key={key} role="tab" aria-selected={detailTab === key} onClick={() => setDetailTab(key)}
+                className={`flex-1 min-h-[44px] rounded-lg text-sm font-semibold transition-colors ${detailTab === key ? "bg-indigo-600 text-white shadow-sm" : "text-gray-500 dark:text-gray-400"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
 
-                {/* Right: play button or action strip */}
-                <div className="flex items-center gap-2 shrink-0">
-                  {/* Desktop-only actions */}
-                  <div className="hidden sm:flex items-center gap-1">
-                    <button
-                      onClick={() => handlePrint(selectedSong)}
-                      title="Print"
-                      className="w-8 h-8 flex items-center justify-center rounded-xl transition-all"
-                      style={{ color: "rgba(156,163,175,0.6)" }}
-                      onMouseEnter={e => (e.currentTarget.style.color = "rgba(99,102,241,0.9)")}
-                      onMouseLeave={e => (e.currentTarget.style.color = "rgba(156,163,175,0.6)")}
-                    >
-                      <Printer size={16} />
-                    </button>
-                    {canDeleteSong && (
-                      <button
-                        onClick={() => handleDeleteSong(selectedSong.id)}
-                        title="Delete"
-                        className="w-8 h-8 flex items-center justify-center rounded-xl transition-all"
-                        style={{ color: "rgba(156,163,175,0.6)" }}
-                        onMouseEnter={e => (e.currentTarget.style.color = "rgba(239,68,68,0.9)")}
-                        onMouseLeave={e => (e.currentTarget.style.color = "rgba(156,163,175,0.6)")}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setSelectedSong(null)}
-                      title="Close"
-                      className="w-8 h-8 flex items-center justify-center rounded-xl transition-all"
-                      style={{ color: "rgba(156,163,175,0.6)" }}
-                      onMouseEnter={e => (e.currentTarget.style.color = "rgba(255,255,255,0.8)")}
-                      onMouseLeave={e => (e.currentTarget.style.color = "rgba(156,163,175,0.6)")}
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                </div>
+          {/* ── Desktop switch: Lyrics & Chords side-by-side  |  Tabs */}
+          <div role="tablist" className="hidden lg:flex rounded-xl p-1 gap-1 max-w-sm bg-gray-100 dark:bg-gray-800">
+            {([["lyrics", "Lyrics & Chords", detailTab !== "tabs"], ["tabs", `Tabs${selectedSong.tabs?.length ? ` (${selectedSong.tabs.length})` : ""}`, detailTab === "tabs"]] as const).map(([key, label, on]) => (
+              <button key={key} role="tab" aria-selected={on} onClick={() => setDetailTab(key)}
+                className={`flex-1 min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${on ? "bg-indigo-600 text-white shadow-sm" : "text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* ── Lyrics & Chords Panels ──────────────────────────────────────── */}
+          {detailTab === "tabs" ? (
+            <TabsViewer key={selectedSong.id} tabs={selectedSong.tabs ?? []} />
+          ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
+
+            {/* ── LYRICS PANEL ── */}
+            <div className={`${SONG_CARD} min-w-0 flex-col ${detailTab === "chords" ? "hidden lg:flex" : "flex"}`}>
+              <div className="flex items-center justify-between gap-2 min-h-[60px] pl-4 pr-2 border-b border-gray-100 dark:border-gray-700/60">
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">Lyrics</h3>
+                {selectedSong.lyrics && (
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(selectedSong.lyrics);
+                      setCopiedField("lyrics");
+                      setTimeout(() => setCopiedField(null), 1500);
+                    }}
+                    title="Copy lyrics"
+                    aria-label="Copy lyrics"
+                    className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-indigo-600 transition-colors"
+                  >
+                    {copiedField === "lyrics" ? <Check size={17} className="text-emerald-500" /> : <Copy size={17} />}
+                  </button>
+                )}
               </div>
-
-              {/* Info chips row */}
-              <div className="grid grid-cols-2 gap-2.5">
-                {/* Mood / Language */}
-                <div className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}>
-                  <p className="text-[9px] font-bold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.35)" }}>
-                    MOOD / LANGUAGE
-                  </p>
-                  {selectedSong.tags.length > 0 ? (
-                    <p className="text-sm font-bold" style={{ color: "rgba(251,191,36,0.95)" }}>
-                      {selectedSong.tags.map(t => t.name).join(", ")}
-                    </p>
-                  ) : (
-                    <p className="text-sm font-medium" style={{ color: "rgba(255,255,255,0.3)" }}>—</p>
-                  )}
-                </div>
-                {/* Created */}
-                <div className="rounded-xl px-3 py-2.5 flex items-start justify-between" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}>
-                  <div>
-                    <p className="text-[9px] font-bold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.35)" }}>
-                      CREATED
-                    </p>
-                    <p className="text-sm font-bold uppercase text-white">
-                      {selectedSong.created_at
-                        ? new Date(selectedSong.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                        : "—"}
-                    </p>
-                  </div>
-                  <svg width="28" height="22" viewBox="0 0 28 22" fill="none" style={{ opacity: 0.3 }}>
-                    <rect x="0" y="10" width="5" height="12" rx="1.5" fill="#6366f1" />
-                    <rect x="7.5" y="5" width="5" height="17" rx="1.5" fill="#6366f1" />
-                    <rect x="15" y="0" width="5" height="22" rx="1.5" fill="#6366f1" />
-                    <rect x="22.5" y="8" width="5" height="14" rx="1.5" fill="#6366f1" />
-                  </svg>
-                </div>
+              <div className="p-4 sm:p-5 flex-1 overflow-auto">
+                {selectedSong.lyrics
+                  ? renderLyrics(selectedSong.lyrics)
+                  : <p className="text-sm italic text-gray-500 dark:text-gray-400">No lyrics added.</p>
+                }
               </div>
+            </div>
 
-              {/* Added/Updated meta row */}
-              {(() => {
+            {/* ── CHORDS PANEL ── */}
+            <div className={`${SONG_CARD} min-w-0 flex-col ${detailTab === "lyrics" ? "hidden lg:flex" : "flex"}`}>
+              <div className="flex items-center justify-between gap-2 min-h-[60px] pl-4 pr-2 border-b border-gray-100 dark:border-gray-700/60">
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">Chords</h3>
+                {selectedSong.chords && (
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => setTransposeSteps(s => s - 1)} title="Transpose down" aria-label="Transpose down"
+                      className="w-11 h-11 rounded-xl text-lg font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/40">−</button>
+                    <button onClick={() => setTransposeSteps(0)} title="Reset to original key"
+                      className={`h-11 min-w-[72px] px-2 rounded-xl text-xs font-semibold ${transposeSteps === 0 ? "bg-gray-100 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400" : "bg-indigo-600 text-white"}`}>
+                      {transposeSteps === 0 ? "Original" : transposeSteps > 0 ? `+${transposeSteps}` : `${transposeSteps}`}
+                    </button>
+                    <button onClick={() => setTransposeSteps(s => s + 1)} title="Transpose up" aria-label="Transpose up"
+                      className="w-11 h-11 rounded-xl text-lg font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/40">+</button>
+                    <button
+                      onClick={() => {
+                        const text = transposeChords(selectedSong.chords!, transposeSteps);
+                        navigator.clipboard.writeText(text);
+                        setCopiedField("chords");
+                        setTimeout(() => setCopiedField(null), 1500);
+                      }}
+                      title="Copy chords"
+                      aria-label="Copy chords"
+                      className="w-11 h-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-indigo-600 transition-colors"
+                    >
+                      {copiedField === "chords" ? <Check size={17} className="text-emerald-500" /> : <Copy size={17} />}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="p-4 sm:p-5 flex-1 overflow-auto">
+                {selectedSong.chords ? (
+                  <pre className="whitespace-pre-wrap font-mono text-base sm:text-lg leading-relaxed text-gray-800 dark:text-gray-100">
+                    {transposeChords(selectedSong.chords, transposeSteps)}
+                  </pre>
+                ) : (
+                  <div className="h-full flex flex-col items-center justify-center text-center py-12">
+                    <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-500">
+                      <Music size={22} />
+                    </div>
+                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">No chords added</p>
+                    <p className="text-xs mt-1 text-gray-500 dark:text-gray-400">Edit the song to add chord notations</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+          </div>
+          )}
+
+          {/* ── Details ───────────────────────────────────────────────────── */}
+          <div className={`${SONG_CARD} p-4 flex flex-col gap-3`}>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <SongTags tags={selectedSong.tags} />
+              <span className="text-xs text-gray-500 dark:text-gray-400">Created: {songDate(selectedSong.created_at)}</span>
+            </div>
+            {(() => {
                 const fmtDate = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
                 const fmtName = (full: string) => {
                   const parts = full.trim().split(/\s+/);
@@ -1859,237 +1884,33 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                   const colors = ["bg-indigo-500","bg-violet-500","bg-pink-500","bg-emerald-500","bg-amber-500","bg-sky-500"];
                   const bg = colors[(name?.charCodeAt(0) || 0) % colors.length];
                   return src
-                    ? <img src={src} alt={name} className="w-4 h-4 rounded-full object-cover ring-1 shrink-0" style={{ ringColor: "rgba(255,255,255,0.15)" }} />
+                    ? <img src={src} alt={name} className="w-4 h-4 rounded-full object-cover shrink-0" />
                     : <div className={`w-4 h-4 rounded-full ${bg} flex items-center justify-center text-white text-[8px] font-bold shrink-0`}>{(name || "?")[0].toUpperCase()}</div>;
                 };
                 return (
-                  <div className="flex flex-col gap-0.5 mt-3 px-0.5">
-                    <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "rgba(255,255,255,0.3)" }}>
-                      <span className="font-semibold" style={{ color: "rgba(255,255,255,0.4)" }}>Added:</span>
+                  <div className="flex flex-col gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold">Added:</span>
                       <span>{selectedSong.created_at ? fmtDate(selectedSong.created_at) : "Unknown"}</span>
                       {selectedSong.created_by_name && (
-                        <><span>·</span><Avatar name={selectedSong.created_by_name} photo={selectedSong.created_by_photo} /><span className="font-medium" style={{ color: "rgba(255,255,255,0.4)" }}>{fmtName(selectedSong.created_by_name)}</span></>
+                        <><span>·</span><Avatar name={selectedSong.created_by_name} photo={selectedSong.created_by_photo} /><span className="font-medium">{fmtName(selectedSong.created_by_name)}</span></>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "rgba(255,255,255,0.3)" }}>
-                      <span className="font-semibold" style={{ color: "rgba(255,255,255,0.4)" }}>Updated:</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold">Updated:</span>
                       <span>{selectedSong.updated_at ? fmtDate(selectedSong.updated_at) : "Never"}</span>
                       {selectedSong.updated_by_name && (
-                        <><span>·</span><Avatar name={selectedSong.updated_by_name} photo={selectedSong.updated_by_photo} /><span className="font-medium" style={{ color: "rgba(255,255,255,0.4)" }}>{fmtName(selectedSong.updated_by_name)}</span></>
+                        <><span>·</span><Avatar name={selectedSong.updated_by_name} photo={selectedSong.updated_by_photo} /><span className="font-medium">{fmtName(selectedSong.updated_by_name)}</span></>
                       )}
                     </div>
                   </div>
                 );
               })()}
-            </div>
-
-            {/* Divider */}
-            <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }} />
-
-            {/* Bottom action row */}
-            <div className="flex">
-              {canEditSong ? (
-                <button
-                  onClick={() => openEditor(selectedSong)}
-                  className="flex-1 flex items-center justify-center gap-2 py-3.5 text-sm font-semibold transition-all hover:bg-white/[0.04] active:bg-white/[0.07]"
-                  style={{ color: "rgba(255,255,255,0.55)" }}
-                  onMouseEnter={e => (e.currentTarget.style.color = "rgba(255,255,255,0.9)")}
-                  onMouseLeave={e => (e.currentTarget.style.color = "rgba(255,255,255,0.55)")}
-                >
-                  <Edit size={15} />
-                  EDIT SONG
-                </button>
-              ) : (
-                <div className="flex-1 flex items-center justify-center gap-2 py-3.5 text-sm font-semibold opacity-25"
-                  style={{ color: "rgba(255,255,255,0.3)" }}>
-                  <Edit size={15} />
-                  EDIT SONG
-                </div>
-              )}
-            </div>
           </div>
 
-          {/* ── Mobile Tab Bar (Lyrics / Chords) */}
-          <div className="lg:hidden flex rounded-2xl p-1 gap-1" style={{ background: "#13151f", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <button
-              onClick={() => setDetailTab("lyrics")}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-all ${
-                detailTab === "lyrics" ? "text-white shadow-sm" : "hover:bg-white/[0.04]"
-              }`}
-              style={detailTab === "lyrics" ? { background: "linear-gradient(135deg, #6366f1, #8b5cf6)" } : { color: "rgba(255,255,255,0.45)" }}
-            >
-              <BookOpen size={16} />
-              Lyrics
-            </button>
-            <button
-              onClick={() => setDetailTab("chords")}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-all ${
-                detailTab === "chords" ? "text-white shadow-sm" : "hover:bg-white/[0.04]"
-              }`}
-              style={detailTab === "chords" ? { background: "linear-gradient(135deg, #7c3aed, #a855f7)" } : { color: "rgba(255,255,255,0.45)" }}
-            >
-              <Guitar size={16} />
-              Chords
-            </button>
-            <button
-              onClick={() => setDetailTab("tabs")}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-all ${
-                detailTab === "tabs" ? "text-white shadow-sm" : "hover:bg-white/[0.04]"
-              }`}
-              style={detailTab === "tabs" ? { background: "linear-gradient(135deg, #0d9488, #2dd4bf)" } : { color: "rgba(255,255,255,0.45)" }}
-            >
-              <Grid3x3 size={16} />
-              Tabs{selectedSong.tabs?.length ? ` (${selectedSong.tabs.length})` : ""}
-            </button>
-          </div>
-
-          {/* ── Desktop switch: Lyrics & Chords side-by-side  |  Tabs */}
-          <div className="hidden lg:flex rounded-2xl p-1 gap-1 max-w-sm" style={{ background: "#13151f", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <button
-              onClick={() => setDetailTab("lyrics")}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                detailTab !== "tabs" ? "text-white shadow-sm" : "hover:bg-white/[0.04]"
-              }`}
-              style={detailTab !== "tabs" ? { background: "linear-gradient(135deg, #6366f1, #8b5cf6)" } : { color: "rgba(255,255,255,0.45)" }}
-            >
-              <BookOpen size={15} />
-              Lyrics &amp; Chords
-            </button>
-            <button
-              onClick={() => setDetailTab("tabs")}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                detailTab === "tabs" ? "text-white shadow-sm" : "hover:bg-white/[0.04]"
-              }`}
-              style={detailTab === "tabs" ? { background: "linear-gradient(135deg, #0d9488, #2dd4bf)" } : { color: "rgba(255,255,255,0.45)" }}
-            >
-              <Grid3x3 size={15} />
-              Tabs{selectedSong.tabs?.length ? ` (${selectedSong.tabs.length})` : ""}
-            </button>
-          </div>
-
-          {/* ── Lyrics & Chords Panels ──────────────────────────────────────── */}
-          {detailTab === "tabs" ? (
-            <TabsViewer key={selectedSong.id} tabs={selectedSong.tabs ?? []} />
-          ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-
-            {/* ── LYRICS PANEL ── */}
-            <div className={`rounded-2xl overflow-hidden flex flex-col ${detailTab === "chords" ? "hidden lg:flex" : "flex"}`}
-              style={{ background: "#13151f", border: "1px solid rgba(255,255,255,0.07)" }}>
-              {/* Header */}
-              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-indigo-400" style={{ boxShadow: "0 0 6px rgba(99,102,241,0.7)" }} />
-                  <h3 className="font-bold tracking-widest text-[11px] uppercase" style={{ color: "rgba(255,255,255,0.6)" }}>LYRICS</h3>
-                </div>
-                {selectedSong.lyrics && (
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(selectedSong.lyrics);
-                      setCopiedField("lyrics");
-                      setTimeout(() => setCopiedField(null), 1500);
-                    }}
-                    title="Copy lyrics"
-                    className="p-1.5 rounded-lg transition-colors"
-                    style={{ color: "rgba(255,255,255,0.3)" }}
-                    onMouseEnter={e => (e.currentTarget.style.color = "rgba(99,102,241,0.9)")}
-                    onMouseLeave={e => (e.currentTarget.style.color = "rgba(255,255,255,0.3)")}
-                  >
-                    {copiedField === "lyrics" ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
-                  </button>
-                )}
-              </div>
-              {/* Content */}
-              <div className="p-4 sm:p-5 flex-1 overflow-auto">
-                {selectedSong.lyrics
-                  ? renderLyrics(selectedSong.lyrics)
-                  : <p className="text-sm italic" style={{ color: "rgba(255,255,255,0.25)" }}>No lyrics added.</p>
-                }
-              </div>
-            </div>
-
-            {/* ── CHORDS PANEL ── */}
-            <div className={`rounded-2xl overflow-hidden flex flex-col ${detailTab === "lyrics" ? "hidden lg:flex" : "flex"}`}
-              style={{ background: "#13151f", border: "1px solid rgba(255,255,255,0.07)" }}>
-              {/* Chords header with transposer */}
-              <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-purple-400" style={{ boxShadow: "0 0 6px rgba(168,85,247,0.7)" }} />
-                  <h3 className="font-bold tracking-widest text-[11px] uppercase" style={{ color: "rgba(255,255,255,0.6)" }}>CHORDS</h3>
-                </div>
-                {selectedSong.chords && (
-                  <div className="flex items-center gap-1">
-                    {/* Transpose down */}
-                    <button
-                      onClick={() => setTransposeSteps(s => s - 1)}
-                      title="Transpose down"
-                      className="w-7 h-7 flex items-center justify-center rounded-lg font-bold text-base transition-all"
-                      style={{ color: "rgba(168,85,247,0.8)", background: "rgba(168,85,247,0.08)" }}
-                      onMouseEnter={e => (e.currentTarget.style.background = "rgba(168,85,247,0.18)")}
-                      onMouseLeave={e => (e.currentTarget.style.background = "rgba(168,85,247,0.08)")}
-                    >−</button>
-                    {/* Key badge */}
-                    <button
-                      onClick={() => setTransposeSteps(0)}
-                      title="Reset to original key"
-                      className="px-2.5 py-0.5 rounded-lg text-xs font-semibold min-w-[56px] text-center transition-all"
-                      style={{
-                        background: transposeSteps === 0 ? "rgba(255,255,255,0.06)" : "rgba(168,85,247,0.18)",
-                        color: transposeSteps === 0 ? "rgba(255,255,255,0.4)" : "rgba(216,180,254,0.9)"
-                      }}
-                    >
-                      {transposeSteps === 0 ? "Original" : transposeSteps > 0 ? `+${transposeSteps}` : `${transposeSteps}`}
-                    </button>
-                    {/* Transpose up */}
-                    <button
-                      onClick={() => setTransposeSteps(s => s + 1)}
-                      title="Transpose up"
-                      className="w-7 h-7 flex items-center justify-center rounded-lg font-bold text-base transition-all"
-                      style={{ color: "rgba(168,85,247,0.8)", background: "rgba(168,85,247,0.08)" }}
-                      onMouseEnter={e => (e.currentTarget.style.background = "rgba(168,85,247,0.18)")}
-                      onMouseLeave={e => (e.currentTarget.style.background = "rgba(168,85,247,0.08)")}
-                    >+</button>
-                    {/* Divider */}
-                    <div className="w-px h-4 mx-1" style={{ background: "rgba(255,255,255,0.1)" }} />
-                    {/* Copy transposed */}
-                    <button
-                      onClick={() => {
-                        const text = transposeChords(selectedSong.chords!, transposeSteps);
-                        navigator.clipboard.writeText(text);
-                        setCopiedField("chords");
-                        setTimeout(() => setCopiedField(null), 1500);
-                      }}
-                      title="Copy chords"
-                      className="p-1.5 rounded-lg transition-colors"
-                      style={{ color: "rgba(255,255,255,0.3)" }}
-                      onMouseEnter={e => (e.currentTarget.style.color = "rgba(168,85,247,0.9)")}
-                      onMouseLeave={e => (e.currentTarget.style.color = "rgba(255,255,255,0.3)")}
-                    >
-                      {copiedField === "chords" ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
-                    </button>
-                  </div>
-                )}
-              </div>
-              {/* Content */}
-              <div className="p-4 sm:p-5 flex-1 overflow-auto">
-                {selectedSong.chords ? (
-                  <pre className="whitespace-pre-wrap font-mono text-base sm:text-lg leading-relaxed" style={{ color: "rgba(255,255,255,0.85)" }}>
-                    {transposeChords(selectedSong.chords, transposeSteps)}
-                  </pre>
-                ) : (
-                  <div className="h-full flex flex-col items-center justify-center text-center py-12">
-                    <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3"
-                      style={{ background: "rgba(168,85,247,0.1)" }}>
-                      <Music size={22} style={{ color: "rgba(168,85,247,0.5)" }} />
-                    </div>
-                    <p className="text-sm font-medium" style={{ color: "rgba(255,255,255,0.35)" }}>No chords added</p>
-                    <p className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.2)" }}>Edit the song to add chord notations</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-          </div>
+          {/* Phone: song switching within thumb reach */}
+          {filteredSongs.length > 1 && (
+            <div className={`${SONG_CARD} sm:hidden sticky bottom-3 z-20 self-center mx-auto w-fit px-2 py-1`}>{songNav}</div>
           )}
         </div>
       ) : (
