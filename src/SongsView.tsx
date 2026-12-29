@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } from "react";
+import { gsap } from "gsap";
 import { toSafeTitle } from "./utils/textFormatting";
 import { createPortal } from "react-dom";
 import { getAuth } from "firebase/auth";
@@ -9,7 +10,7 @@ import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, ChevronLeft
   ChevronDown, ImagePlus, Loader2, ExternalLink, Printer, CheckSquare, Check, Filter, Users,
   Calendar, Phone, UserPlus, Camera, LayoutGrid, List, BookOpen, Mic2, Copy, Pencil,
   Shield, Mail, Guitar, Sliders, Palette, Lock, AlertTriangle, CheckCircle, BookMarked,
-  HandMetal, Headphones, HelpCircle, Undo2, Redo2, Play, ListMusic, BookmarkPlus, BarChart2 } from "lucide-react";
+  HandMetal, Headphones, HelpCircle, Undo2, Redo2, Play, ListMusic, BookmarkPlus } from "lucide-react";
 import SongsLibraryPlayer, { LibraryTrack } from "./SongsLibraryPlayer";
 import { loadPlaylists, addSongToPlaylist, Playlist,
   addSongToPlaylistFirestore, createPlaylistWithSong,
@@ -427,9 +428,7 @@ function AddToPlaylistBarBtn({ song, showToast }: { song: Song; showToast: (type
   return (
     <>
       <button ref={btnRef} onMouseDown={e => e.stopPropagation()} onClick={openDropdown}
-        className={`flex-1 flex items-center justify-center gap-2 py-3.5 text-[11px] font-bold tracking-widest uppercase transition-colors ${
-          inPlaylistIds.size > 0 ? "text-indigo-400 hover:text-indigo-300" : "text-gray-400 hover:text-white"
-        } hover:bg-white/[0.04]`}>
+        className="flex-1 min-h-[46px] flex items-center justify-center gap-2 text-sm font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors">
         <Plus size={14} />
         Add to Playlist
         {inPlaylistIds.size > 0 && <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />}
@@ -441,6 +440,19 @@ function AddToPlaylistBarBtn({ song, showToast }: { song: Song; showToast: (type
 
 
 // ── Chord Transposer ──────────────────────────────────────────────────────────
+const SONG_CARD = "bg-white dark:bg-gray-800/90 rounded-2xl border border-gray-200 dark:border-gray-700/60 shadow-[0_2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.35)]";
+
+function SongTags({ tags, className = "" }: { tags?: Tag[]; className?: string }) {
+  if (!Array.isArray(tags) || tags.length === 0) return null;
+  return (
+    <span className={`flex flex-wrap gap-1.5 ${className}`}>
+      {tags.map(t => <span key={t.id} className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${t.color}`}>{t.name}</span>)}
+    </span>
+  );
+}
+
+const songDate = (d?: string) => d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
+
 const CHROMATIC = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const ENHARMONIC: Record<string, string> = {
   'Db': 'C#', 'Eb': 'D#', 'Fb': 'E', 'Gb': 'F#', 'Ab': 'G#', 'Bb': 'A#', 'Cb': 'B',
@@ -734,6 +746,18 @@ export default function SongsView({
     setSongView(v);
     try { localStorage.setItem("wf_song_view", v); } catch { /* noop */ }
   };
+
+  const listRef = useRef<HTMLDivElement>(null);
+  const listShown = !isEditing && !selectedSong;
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el || !listShown || isLoadingSongs) return;
+    const mm = gsap.matchMedia();
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      gsap.from(el.querySelectorAll("[data-song]"), { opacity: 0, y: 10, duration: 0.3, stagger: 0.025, ease: "power2.out", clearProps: "opacity,transform" });
+    });
+    return () => mm.revert();
+  }, [songView, listShown, isLoadingSongs]);
 
   // Infinite scroll
   const BATCH_SIZE = 12;
@@ -2091,7 +2115,7 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                     placeholder="Search by title, artist, or tags..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full h-10 pl-10 pr-8 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900 transition-all outline-none dark:text-white"
+                    className="w-full h-11 pl-10 pr-8 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900 transition-all outline-none dark:text-white"
                   />
                   {/* Clear button */}
                   {searchQuery && (
@@ -2143,7 +2167,8 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                       {canAddSong && (
                         <button
                           onClick={() => openEditor()}
-                          className="h-10 w-10 sm:w-36 flex items-center justify-center gap-2 text-sm bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors font-medium shadow-sm flex-shrink-0"
+                          aria-label="Add Song"
+                          className="h-11 w-11 sm:w-auto sm:px-4 flex items-center justify-center gap-2 text-sm bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors font-semibold flex-shrink-0"
                         >
                           <Plus size={16} />
                           <span className="hidden sm:inline">Add Song</span>
@@ -2157,11 +2182,11 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
               {/* Row 2: Filter + Count + Toggle on left | Play Library on right (sm+) */}
               <div className="flex items-center gap-2">
                 {/* Left group: Filter + Count + Toggle */}
-                <div className="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
                   <div className="relative flex-shrink-0" ref={filterDropdownRef}>
                     <button
                       onClick={() => setIsFilterOpen(prev => !prev)}
-                      className={`h-10 flex items-center gap-1.5 px-3 rounded-xl text-base font-medium border transition-all ${selectedTagIds.length > 0
+                      className={`h-11 flex items-center gap-1.5 px-3 rounded-xl text-sm font-semibold border transition-all ${selectedTagIds.length > 0
                         ? "bg-indigo-600 text-white border-transparent shadow-sm"
                         : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-indigo-300 hover:text-indigo-600 dark:hover:text-indigo-400"
                         }`}
@@ -2259,19 +2284,21 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                     )}
                   </div>
                   {/* Total Songs Count */}
-                  <div className="h-10 flex items-center text-base font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-3 rounded-xl whitespace-nowrap flex-shrink-0">
+                  <div className="flex items-center text-sm font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap flex-shrink-0 mr-auto">
                     {debouncedQuery || selectedTagIds.length > 0
                       ? <><span className="hidden sm:inline">{filteredSongs.length} of {allSongs.length} {allSongs.length === 1 ? 'Song' : 'Songs'}</span><span className="sm:hidden">{filteredSongs.length} Songs</span></>
                       : <><span className="hidden sm:inline">{allSongs.length} {allSongs.length === 1 ? 'Song' : 'Songs'} Total</span><span className="sm:hidden">{allSongs.length} Songs</span></>
                     }
                   </div>
                   {/* Grid / List toggle — visible on all screens */}
-                  <div className="flex h-10 items-center bg-gray-100 dark:bg-gray-800 rounded-xl p-0.5 gap-0.5 flex-shrink-0">
+                  <div className="flex h-11 items-center bg-gray-100 dark:bg-gray-800 rounded-xl p-1 gap-0.5 flex-shrink-0">
                     <button
                       onClick={() => toggleSongView("grid")}
                       title="Grid view"
+                      aria-label="Grid view"
+                      aria-pressed={songView === "grid"}
                       className={`h-full px-2.5 rounded-lg transition-all flex items-center justify-center ${songView === "grid"
-                        ? "bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                        ? "bg-indigo-600 text-white shadow-sm"
                         : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                         }`}
                     >
@@ -2280,8 +2307,10 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                     <button
                       onClick={() => toggleSongView("list")}
                       title="List view"
+                      aria-label="List view"
+                      aria-pressed={songView === "list"}
                       className={`flex h-full px-2.5 rounded-lg transition-all items-center justify-center ${songView === "list"
-                        ? "bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                        ? "bg-indigo-600 text-white shadow-sm"
                         : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                         }`}
                     >
@@ -2295,15 +2324,16 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                   <div className="relative group flex-shrink-0">
                     <button
                       onClick={() => openLibraryPlayer()}
-                      className="relative w-10 sm:w-36 flex items-center justify-center gap-1.5 h-10 rounded-xl text-sm font-semibold bg-emerald-500 text-white shadow-md hover:shadow-lg hover:scale-105 active:scale-95 transition-all"
+                      aria-label="Play Library"
+                      className="w-11 sm:w-auto sm:px-4 h-11 flex items-center justify-center gap-2 rounded-xl text-sm font-semibold border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition-colors"
                     >
-                      <Play size={15} className="fill-white" />
+                      <Play size={15} />
                       <span className="hidden sm:inline">Play Library</span>
                     </button>
                     {/* Tooltip */}
-                    <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl">
+                    <div className="pointer-events-none absolute bottom-full right-0 mb-2 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl">
                       {songsWithVideo.length} songs with video
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
+                      <div className="absolute top-full right-4 border-4 border-transparent border-t-gray-900" />
                     </div>
                   </div>
                 )}
@@ -2312,13 +2342,13 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                   <div className="relative group flex-shrink-0">
                     <button
                       disabled
-                      className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
+                      className="w-11 h-11 flex items-center justify-center rounded-xl bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
                     >
                       <Play size={15} />
                     </button>
-                    <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl">
+                    <div className="pointer-events-none absolute bottom-full right-0 mb-2 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl">
                       Close Lineup Player first
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
+                      <div className="absolute top-full right-4 border-4 border-transparent border-t-gray-900" />
                     </div>
                   </div>
                 )}
@@ -2326,13 +2356,13 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                   <div className="relative group flex-shrink-0">
                     <button
                       disabled
-                      className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
+                      className="w-11 h-11 flex items-center justify-center rounded-xl bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed"
                     >
                       <Play size={15} />
                     </button>
-                    <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl">
+                    <div className="pointer-events-none absolute bottom-full right-0 mb-2 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl">
                       Now Playing
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
+                      <div className="absolute top-full right-4 border-4 border-transparent border-t-gray-900" />
                     </div>
                   </div>
                 )}
@@ -2344,8 +2374,9 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
 
 
           {/* ── GRID VIEW ─────────────────────────────────── */}
+          <div ref={listRef}>
           {songView === "grid" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
               {isLoadingSongs ? (
                 Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-200 dark:border-gray-700 shadow-sm animate-pulse">
@@ -2366,92 +2397,41 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
 
                 <div
                   key={song.id}
+                  data-song
                   onClick={() => isSelectionMode ? toggleSongSelection(song.id) : setSelectedSong(song)}
-                  className={`relative rounded-2xl border transition-all duration-200 cursor-pointer group flex flex-col overflow-hidden
-                    hover:-translate-y-1 hover:shadow-2xl hover:shadow-indigo-500/10
-                    ${selectedSongIds.includes(song.id)
-                      ? "bg-indigo-950/70 border-indigo-600/50 ring-2 ring-indigo-500/30"
-                      : "bg-[#13151f] dark:bg-[#13151f] border-white/[0.08] shadow-md"
-                    }`}
+                  className={`${SONG_CARD} relative min-w-0 flex flex-col overflow-hidden cursor-pointer transition-colors hover:border-indigo-400 dark:hover:border-indigo-500 ${selectedSongIds.includes(song.id) ? "ring-2 ring-indigo-500" : ""}`}
                 >
-                  {/* ── Card Body ── */}
-                  <div className="p-4 flex flex-col flex-1">
-
-                    {/* Row 1: Title + Artist on left, Play button on right */}
-                    <div className="flex items-start justify-between gap-3 mb-5">
-                      {/* Left: icon chip + title/artist stack */}
-                      <div className="flex items-start gap-3 min-w-0">
-                        {/* Music note icon */}
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
-                          style={{ background: "rgba(99,102,241,0.18)", boxShadow: "0 0 0 1px rgba(99,102,241,0.2)" }}>
-                          <Music size={18} className="text-indigo-400" />
-                        </div>
-                        {/* Title + Artist */}
-                        <div className="min-w-0">
-                          <h3 className="text-xl font-extrabold text-white leading-tight tracking-tight mb-1 line-clamp-2 group-hover:text-indigo-200 transition-colors">
-                            {toSafeTitle(song.title)}
-                          </h3>
-                          <p className="text-sm font-medium truncate" style={{ color: "rgba(156,163,175,0.85)" }}>
-                            {song.artist || <span className="italic" style={{ color: "rgba(107,114,128,0.8)" }}>Unknown Artist</span>}
-                          </p>
-                          {/* Future Line-Up badge */}
-                          {isSongFutureLineup(song) && (
-                            <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-500/20 text-green-400 border border-green-500/30 w-fit">
-                              <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
-                              Future Line-Up
-                            </span>
-                          )}
-                        </div>
+                  <div className="p-3.5 flex flex-col flex-1 gap-3">
+                    <div className="flex items-start gap-3">
+                      <span aria-hidden="true" className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300"><Music size={18} /></span>
+                      <div className="min-w-0">
+                        <h3 className="text-base font-bold leading-snug text-gray-900 dark:text-white line-clamp-2">{toSafeTitle(song.title)}</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{song.artist || <span className="italic">Unknown Artist</span>}</p>
+                        {isSongFutureLineup(song) && (
+                          <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
+                            <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                            Future Line-Up
+                          </span>
+                        )}
                       </div>
                     </div>
-
-                    {/* Info chips: MOOD/LANGUAGE + CREATED */}
-                    <div className="grid grid-cols-2 gap-2 mt-auto">
-                      {/* Tags chip */}
-                      <div className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.04)" }}>
-                        <p className="text-[9px] font-bold tracking-widest text-gray-600 uppercase mb-1">Mood / Language</p>
-                        <p className="text-[13px] font-bold text-amber-400 truncate leading-tight">
-                          {Array.isArray(song.tags) && song.tags.length > 0
-                            ? song.tags.map(t => t.name).join(" • ")
-                            : <span className="text-gray-600">—</span>
-                          }
-                        </p>
-                      </div>
-                      {/* Date chip */}
-                      <div className="rounded-xl px-3 py-2.5 flex items-center justify-between gap-1" style={{ background: "rgba(255,255,255,0.04)" }}>
-                        <div className="min-w-0">
-                          <p className="text-[9px] font-bold tracking-widest text-gray-600 uppercase mb-1">Created</p>
-                          <p className="text-[13px] font-bold text-white leading-tight">
-                            {song.created_at
-                              ? new Date(song.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()
-                              : "—"}
-                          </p>
-                        </div>
-                        <BarChart2 size={20} className="text-indigo-500/60 shrink-0" />
-                      </div>
+                    <div className="mt-auto flex items-end justify-between gap-2">
+                      <SongTags tags={song.tags} className="min-w-0" />
+                      <span className="ml-auto text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap tabular-nums">{songDate(song.created_at)}</span>
                     </div>
-
                   </div>
 
-                  {/* ── Action bar ── */}
-                  {!isSelectionMode && (
-                    <div className="flex items-stretch border-t border-white/[0.06]" style={{ background: "rgba(255,255,255,0.025)" }}
-                      onClick={e => e.stopPropagation()}>
+                  {!isSelectionMode && (canEditSong || canAddToPlaylist) && (
+                    <div className="flex items-stretch border-t border-gray-100 dark:border-gray-700/60 divide-x divide-gray-100 dark:divide-gray-700/60" onClick={e => e.stopPropagation()}>
                       {canEditSong && (
-                        <>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); song.video_url ? onOpenVideo?.(song.video_url) : undefined; }}
-                            disabled={!song.video_url}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-3.5 text-[11px] font-bold tracking-widest uppercase transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                            style={{ color: song.video_url ? "rgba(129,140,248,0.9)" : "rgba(156,163,175,0.4)" }}
-                            onMouseEnter={e => { if (song.video_url) e.currentTarget.style.color = "rgba(255,255,255,0.9)"; }}
-                            onMouseLeave={e => { e.currentTarget.style.color = song.video_url ? "rgba(129,140,248,0.9)" : "rgba(156,163,175,0.4)"; }}
-                          >
-                            <Play size={13} className={song.video_url ? "fill-current" : ""} />
-                            Watch Video
-                          </button>
-                          <div className="w-px bg-white/[0.06] self-stretch" />
-                        </>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); song.video_url ? onOpenVideo?.(song.video_url) : undefined; }}
+                          disabled={!song.video_url}
+                          className="flex-1 min-h-[46px] flex items-center justify-center gap-2 text-sm font-semibold text-indigo-600 dark:text-indigo-300 enabled:hover:bg-indigo-50 dark:enabled:hover:bg-indigo-900/30 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                        >
+                          <Play size={14} />
+                          Watch Video
+                        </button>
                       )}
                       {canAddToPlaylist && <AddToPlaylistBarBtn song={song} showToast={showToast} />}
                     </div>
@@ -2460,7 +2440,7 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                     <div className="absolute top-3 right-3">
                       {selectedSongIds.includes(song.id)
                         ? <div className="bg-indigo-600 text-white p-1.5 rounded-lg"><Check size={14} /></div>
-                        : <div className="w-6 h-6 rounded-lg border-2 border-white/20" />}
+                        : <div className="w-6 h-6 rounded-lg border-2 border-gray-300 dark:border-gray-600" />}
                     </div>
                   )}
                 </div>
@@ -2492,16 +2472,8 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
           {/* ── LIST VIEW ─────────────────────────────────── */}
           {songView === "list" && (
             <div className="flex flex-col gap-0.5">
-              {/* List header */}
-              {!isLoadingSongs && Array.isArray(filteredSongs) && filteredSongs.length > 0 && (
-                <div className="hidden sm:grid grid-cols-[1fr_auto_auto_auto] gap-4 px-4 pb-2 text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-500">
-                  <span>Title / Artist</span>
-                  <span className="w-44 text-left">Tags</span>
-                  <span className="w-28 text-left">Added</span>
-                  <span className="w-16" />
-                </div>
-              )}
-
+              {(isLoadingSongs || filteredSongs.length > 0) && (
+              <div className={`${SONG_CARD} divide-y divide-gray-100 dark:divide-gray-700/60`}>
               {isLoadingSongs ? (
                 Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="flex items-center gap-4 px-4 py-3 rounded-xl animate-pulse">
@@ -2514,103 +2486,50 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
                   </div>
                 ))
               ) : Array.isArray(filteredSongs) && visibleSongs.map((song) => (
-
                 <div
                   key={song.id}
+                  data-song
                   onClick={() => isSelectionMode ? toggleSongSelection(song.id) : setSelectedSong(song)}
-                  className={`flex sm:grid sm:grid-cols-[1fr_auto_auto_auto] items-center gap-3 sm:gap-4 px-3 sm:px-4 py-3 rounded-xl border cursor-pointer group transition-all duration-150 ${
-                    selectedSongIds.includes(song.id)
-                      ? "border-indigo-600/50 ring-1 ring-indigo-500/30"
-                      : "border-white/[0.06] hover:border-indigo-500/30 hover:bg-white/[0.02]"
-                  }`}
-                  style={{ background: selectedSongIds.includes(song.id) ? "rgba(99,102,241,0.12)" : "#13151f" }}
+                  className={`flex items-center gap-3 pl-3.5 pr-2 py-2.5 cursor-pointer first:rounded-t-2xl last:rounded-b-2xl transition-colors ${selectedSongIds.includes(song.id) ? "bg-indigo-50 dark:bg-indigo-900/30" : "hover:bg-gray-50 dark:hover:bg-gray-700/40"}`}
                 >
-                  {/* Selection checkbox */}
                   {isSelectionMode && (
                     <div className="shrink-0">
                       {selectedSongIds.includes(song.id)
                         ? <div className="bg-indigo-600 text-white p-1 rounded-md"><Check size={14} /></div>
-                        : <div className="border-2 border-white/20 rounded-md w-5 h-5" style={{ background: "rgba(255,255,255,0.04)" }} />}
+                        : <div className="border-2 border-gray-300 dark:border-gray-600 rounded-md w-5 h-5" />}
                     </div>
                   )}
-
-                  {/* Col 1: Icon chip + Title + Artist */}
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center"
-                      style={{ background: "rgba(99,102,241,0.18)", boxShadow: "0 0 0 1px rgba(99,102,241,0.2)" }}
-                    >
-                      <Music size={15} className="text-indigo-400" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-bold text-sm text-white group-hover:text-indigo-300 transition-colors truncate tracking-tight leading-snug">
-                        {toSafeTitle(song.title)}
-                      </p>
-                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                        {song.artist && (
-                          <span className="text-[11px] text-indigo-400 font-semibold truncate">{song.artist}</span>
-                        )}
-                        {/* Tags inline on mobile only */}
-                        {Array.isArray(song.tags) && song.tags.length > 0 && (
-                          <span className="sm:hidden inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border"
-                            style={{
-                              background: "rgba(255,255,255,0.04)",
-                              borderColor: "rgba(255,255,255,0.1)",
-                              color: "rgba(251,191,36,0.9)"
-                            }}>
-                            {song.tags.map(t => t.name).join(", ")}
-                          </span>
-                        )}
-                        {/* Future Line-Up badge */}
-                        {isSongFutureLineup(song) && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-500/20 text-green-400 border border-green-500/30">
-                            <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
-                            Future Line-Up
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Col 2: Tags — desktop only */}
-                  <div className="hidden sm:block w-44 shrink-0">
-                    {Array.isArray(song.tags) && song.tags.length > 0 ? (
-                      <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold border"
-                        style={{
-                          background: "rgba(255,255,255,0.04)",
-                          borderColor: "rgba(255,255,255,0.1)",
-                          color: "rgba(251,191,36,0.9)"
-                        }}>
-                        {song.tags.map(t => t.name).join(", ")}
+                  <span aria-hidden="true" className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300"><Music size={17} /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-sm text-gray-900 dark:text-white leading-snug">{toSafeTitle(song.title)}</p>
+                    {song.artist && <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{song.artist}</p>}
+                    <SongTags tags={song.tags} className="mt-1 md:hidden" />
+                    {isSongFutureLineup(song) && (
+                      <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
+                        <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                        Future Line-Up
                       </span>
-                    ) : (
-                      <span className="text-gray-600 text-[11px]">—</span>
                     )}
                   </div>
-
-                  {/* Col 3: Date — desktop only */}
-                  <p className="hidden sm:block text-[11px] w-28 whitespace-nowrap tabular-nums" style={{ color: "rgba(156,163,175,0.7)" }}>
-                    {song.created_at ? new Date(song.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "—"}
-                  </p>
-
-                  {/* Col 4: Actions */}
-                  <div className="flex items-center justify-end gap-1.5 w-16 shrink-0" onClick={e => e.stopPropagation()}>
+                  <div className="hidden md:block w-52 shrink-0"><SongTags tags={song.tags} /></div>
+                  <span className="hidden sm:block w-24 shrink-0 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap tabular-nums">{songDate(song.created_at)}</span>
+                  <div className="flex items-center justify-end shrink-0 w-[5.5rem]" onClick={e => e.stopPropagation()}>
                     {!isSelectionMode && canAddToPlaylist && <AddToPlaylistBtn song={song} showToast={showToast} />}
-                    {song.video_url && !isSelectionMode && (
+                    {!isSelectionMode && (song.video_url ? (
                       <button
                         onClick={(e) => { e.stopPropagation(); onOpenVideo?.(song.video_url!); }}
                         title="Watch Video"
-                        className="w-8 h-8 flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 shrink-0"
-                        style={{
-                          background: "linear-gradient(135deg, #6366f1, #8b5cf6)",
-                          boxShadow: "0 2px 10px rgba(99,102,241,0.4)"
-                        }}
+                        aria-label="Watch Video"
+                        className="w-11 h-11 flex items-center justify-center rounded-xl shrink-0 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors"
                       >
-                        <Play size={13} className="text-white fill-white ml-0.5" />
+                        <Play size={18} />
                       </button>
-                    )}
+                    ) : <span className="w-11 shrink-0" />)}
                   </div>
                 </div>
               ))}
+              </div>
+              )}
 
               {!isLoadingSongs && (!Array.isArray(filteredSongs) || filteredSongs.length === 0) && (
                 <div className="py-12 text-center">
@@ -2635,6 +2554,7 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
               )}
             </div>
           )}
+          </div>
         </div>
       )}
 
