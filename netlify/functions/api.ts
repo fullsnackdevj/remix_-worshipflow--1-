@@ -520,12 +520,17 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
     }
 
     // ─── SIGN-IN CHECK ───────────────────────────────────────────────────────────
-    // Who is asking, proven by the Google sign-in token the app sends. Null if not signed in or not on the team.
-    const caller = async (): Promise<{ email: string; isAdmin: boolean } | null> => {
+    // The email proven by the Google sign-in token the app sends, whether or not it is on the team
+    const signedInEmail = async (): Promise<string | null> => {
         const token = (event.headers.authorization || event.headers.Authorization || "").replace(/^Bearer /, "");
         if (!token) return null;
+        try { return (await admin.auth().verifyIdToken(token)).email ?? null; }
+        catch (e) { console.error("sign-in check failed:", e); return null; }
+    };
+    // Who is asking. Null if not signed in or not on the team.
+    const caller = async (): Promise<{ email: string; isAdmin: boolean } | null> => {
         try {
-            const { email } = await admin.auth().verifyIdToken(token);
+            const email = await signedInEmail();
             if (!email) return null;
             if (email === ADMIN_EMAIL) return { email, isAdmin: true };
             const doc = await firestore?.collection("approved_users").doc(email).get();
@@ -533,6 +538,12 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
             return { email, isAdmin: doc.data()?.role === "admin" };
         } catch (e) { console.error("sign-in check failed:", e); return null; }
     };
+
+    // Managing the team is for admins only
+    const TEAM_ADMIN_ROUTES = ["/auth/approve", "/auth/pending", "/auth/users", "/auth/revoke", "/auth/revoke-pending", "/auth/update-role", "/welcome-blast"];
+    if (TEAM_ADMIN_ROUTES.includes(rawPath) && !(await caller())?.isAdmin) {
+        return json(403, method === "GET" ? [] : { error: "Admins only. Please reload and sign in again." });
+    }
 
     if (rawPath === "/auth/approve" && method === "POST") {
         const { email, role = "member" } = body;
@@ -621,8 +632,10 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
     }
 
     if (rawPath === "/auth/request" && method === "POST") {
-        const { email, name = "", photo = "" } = body;
-        if (!email) return json(400, { error: "Missing email" });
+        const { name = "", photo = "" } = body;
+        // Only for the account that is signed in, never an address typed into the request
+        const email = await signedInEmail();
+        if (!email) return json(401, { error: "Please sign in" });
 
         // Already approved — skip everything
         const existing = await firestore?.collection("approved_users").doc(email).get();

@@ -1327,13 +1327,20 @@ app.post("/api/user-flags", async (req, res) => {
 });
 
 // ── Sign-in check ──────────────────────────────────────────────────────────
-// Who is asking, proven by the Google sign-in token the app sends. Null if not signed in or not on the team.
+// The email proven by the Google sign-in token the app sends, whether or not it is on the team
+async function signedInEmail(req: express.Request): Promise<string | null> {
+  const token = (req.headers.authorization || "").replace(/^Bearer /, "");
+  if (!getDb() || !token) return null;
+  try { return (await admin.auth().verifyIdToken(token)).email ?? null; }
+  catch (e) { console.error("sign-in check failed:", e); return null; }
+}
+
+// Who is asking. Null if not signed in or not on the team.
 async function caller(req: express.Request): Promise<{ email: string; isAdmin: boolean } | null> {
   const firestore = getDb();
-  const token = (req.headers.authorization || "").replace(/^Bearer /, "");
-  if (!firestore || !token) return null;
+  if (!firestore) return null;
   try {
-    const { email } = await admin.auth().verifyIdToken(token);
+    const email = await signedInEmail(req);
     if (!email) return null;
     if (email === ADMIN_EMAIL) return { email, isAdmin: true };
     const doc = await firestore.collection("approved_users").doc(email).get();
@@ -2372,6 +2379,12 @@ app.delete("/api/schedules/:id", async (req, res) => {
 // ─── Auth API ────────────────────────────────────────────────────────────────
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "jayfullsnackdev@gmail.com";
 
+// Managing the team is for admins only
+app.use(["/api/auth/approve", "/api/auth/pending", "/api/auth/users", "/api/auth/revoke", "/api/auth/revoke-pending", "/api/auth/update-role", "/api/welcome-blast"], async (req, res, next) => {
+  if ((await caller(req))?.isAdmin) return next();
+  return res.status(403).json(req.method === "GET" ? [] : { error: "Admins only. Please reload and sign in again." });
+});
+
 app.get("/api/auth/check", async (req, res) => {
   const email = req.query.email as string;
   if (!email) return res.status(400).json({ error: "Missing email" });
@@ -2396,10 +2409,12 @@ app.post("/api/auth/approve", async (req, res) => {
 });
 
 app.post("/api/auth/request", async (req, res) => {
-  const { email, name = "", photo = "" } = req.body;
-  if (!email) return res.status(400).json({ error: "Missing email" });
+  const { name = "", photo = "" } = req.body;
   const firestore = getDb();
   if (!firestore) return res.status(500).json({ error: "Firebase not configured" });
+  // Only for the account that is signed in, never an address typed into the request
+  const email = await signedInEmail(req);
+  if (!email) return res.status(401).json({ error: "Please sign in" });
 
   // Already approved — skip everything
   const existing = await firestore.collection("approved_users").doc(email).get();
