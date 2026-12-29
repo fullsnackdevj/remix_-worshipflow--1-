@@ -29,7 +29,6 @@ import {
   Users,
   User,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   BookOpen,
@@ -276,7 +275,6 @@ export default function WorshipLeadersScheduleModal({
   const [formIsGuestSpeaker, setFormIsGuestSpeaker] = useState(false);
   const [formGuestSpeakerName, setFormGuestSpeakerName] = useState("");
   const [isSavingForm, setIsSavingForm] = useState(false);
-  const [showCalendarPopover, setShowCalendarPopover] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
 
   // OCR Processing & Preview State
@@ -480,7 +478,6 @@ export default function WorshipLeadersScheduleModal({
     const targetDate = computeNextServiceDate(resolvedService);
     setFormDate(targetDate.toISOString().split("T")[0]);
     setCalendarMonth(new Date(targetDate.getFullYear(), targetDate.getMonth(), 1, 12, 0, 0));
-    setShowCalendarPopover(false);
 
     setFormLeader("");
     setFormAssignedMembers([]);
@@ -515,7 +512,6 @@ export default function WorshipLeadersScheduleModal({
       const d = new Date(item.date + "T12:00:00");
       setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1, 12, 0, 0));
     }
-    setShowCalendarPopover(false);
 
     if (meta.isMultiPerson) {
       const list =
@@ -1365,465 +1361,232 @@ export default function WorshipLeadersScheduleModal({
       </div>
 
       {/* ── Manual Add / Edit Modal ──────────────────────────────────────────── */}
-      {showEditModal && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-white/10 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5">
-              <h4 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                {renderRoleIcon(formCategory, isFormMidweek, 16)}
-                <span>
-                  {editingItem ? "Edit" : "Add"} {activeFormMeta.label}
-                </span>
-              </h4>
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-white"
-              >
-                <X size={16} />
-              </button>
-            </div>
+      {showEditModal && (() => {
+        const SOFT = "min-h-[46px] rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200";
+        const INPUT = "mt-1.5 w-full min-w-0 min-h-[44px] rounded-xl px-3.5 text-sm font-normal bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500";
+        const LABEL = "block text-[13px] font-bold text-gray-900 dark:text-white";
+        const navBtn = "w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 disabled:opacity-30";
 
-            <form onSubmit={handleSaveManualForm} className="p-4 sm:p-5 space-y-4">
-              {/* Ministry Role Selector (when adding) */}
-              {!editingItem && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Ministry Role
-                  </label>
-                  <select
-                    value={formCategory}
-                    onChange={(e) => {
-                      const nextCat = e.target.value as MinistryScheduleCategory;
-                      const nextMeta = MINISTRY_ROLES[nextCat];
-                      setFormCategory(nextCat);
-                      const nextSvc: PreacherServiceType = nextMeta.midweekOnly
-                        ? "midweek"
-                        : nextMeta.supportsMidweek
-                        ? formServiceType
-                        : "sunday";
-                      setFormServiceType(nextSvc);
-                      const nextDate = computeNextServiceDate(nextSvc);
-                      setFormDate(nextDate.toISOString().split("T")[0]);
-                      setFormLeader("");
-                      setFormAssignedMembers([]);
-                    }}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-bold"
-                  >
-                    {ROLE_DISPLAY_ORDER.map((cat) => {
-                      const r = MINISTRY_ROLES[cat];
-                      return (
-                        <option key={r.category} value={r.category}>
-                          {r.label}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              )}
+        const year = calendarMonth.getFullYear();
+        const month = calendarMonth.getMonth();
+        const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+        const targetDay = isFormMidweek ? 3 : 0;
+        const isoOf = (d: number) => `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const showMonth = (by: number) => setCalendarMonth(new Date(year, month + by, 1, 12, 0, 0));
 
-              {/* Sunday vs Mid-week Toggle (for shared ministries) */}
-              {activeFormMeta.supportsMidweek && !activeFormMeta.midweekOnly && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Service Type
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["sunday", "midweek"] as PreacherServiceType[]).map((svc) => (
-                      <button
-                        key={svc}
-                        type="button"
-                        onClick={() => {
-                          setFormServiceType(svc);
-                          const d = computeNextServiceDate(svc);
-                          setFormDate(d.toISOString().split("T")[0]);
-                          setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1, 12, 0, 0));
-                        }}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all ${
-                          formServiceType === svc
-                            ? svc === "midweek"
-                              ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                              : "bg-violet-600 text-white border-violet-600 shadow-sm"
-                            : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-700"
-                        }`}
-                      >
-                        {svc === "sunday" ? "🙌 Sunday Service" : "✝️ Mid-week (Wed)"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+        const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
+        const isMulti = !!activeFormMeta.isMultiPerson && !activeFormMeta.isGroupRole;
+        const isGroup = !!activeFormMeta.isGroupRole;
+        const chosen = isMulti
+          ? formAssignedMembers
+          : formLeader && formLeader !== "__guest__" ? [formLeader] : [];
+        const base = isGroup ? FELLOWSHIP_GROUPS : selectableMembers.map(m => m.name);
+        // Names already saved that are not in the list stay visible, so they can be unticked
+        const names = [...chosen.filter(c => !base.some(n => same(n, c))), ...base];
+        const search = formCustomMemberInput.trim();
+        const shown = names.filter(n => n.toLowerCase().includes(search.toLowerCase()));
+        const canAddTyped = (isMulti || isGroup) && !!search && !names.some(n => same(n, search));
+        const isChosen = (name: string) => chosen.some(c => same(c, name));
+        const clearGuest = () => { setFormIsGuestSpeaker(false); setFormGuestSpeakerName(""); };
+        const toggle = (name: string) => {
+          if (isMulti) {
+            const saved = formAssignedMembers.find(c => same(c, name));
+            if (saved) handleRemoveTeamMember(saved); else handleAddTeamMember(name);
+          } else {
+            clearGuest();
+            setFormLeader(isChosen(name) ? "" : name);
+          }
+        };
+        const addTyped = () => {
+          if (!canAddTyped) return;
+          if (isMulti) handleAddTeamMember(search); else setFormLeader(search);
+          setFormCustomMemberInput("");
+        };
+        const row = (key: string, label: string, on: boolean, onClick: () => void, initial: string) => (
+          <button key={key} type="button" onClick={onClick} aria-pressed={on}
+            className={`w-full flex items-center gap-3 px-2 py-2 rounded-xl text-left ${on ? "bg-indigo-50 dark:bg-indigo-900/30" : "hover:bg-gray-50 dark:hover:bg-gray-700/50"}`}>
+            <span className="w-8 h-8 shrink-0 rounded-full bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center">{initial}</span>
+            <span className="flex-1 min-w-0 truncate text-sm font-bold text-gray-900 dark:text-white">{label}</span>
+            <span className={`w-6 h-6 shrink-0 rounded-lg border-2 flex items-center justify-center ${on ? "bg-indigo-600 border-indigo-600 text-white" : "border-gray-300 dark:border-gray-600"}`}>
+              {on && <Check size={14} strokeWidth={3} />}
+            </span>
+          </button>
+        );
+        const title = `${editingItem ? "Edit" : "Add"} schedule`;
 
-              {/* Scheduled Date Field with Inline Calendar */}
-              <div>
-                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1 flex items-center justify-between">
-                  <span>{isFormMidweek ? "Scheduled Date (Wednesdays)" : "Scheduled Date (Sundays)"}</span>
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-extrabold">
-                    {isFormMidweek ? "✝️ Mid-week" : "🙌 Sunday"}
-                  </span>
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => setShowCalendarPopover((prev) => !prev)}
-                  className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-bold text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <Calendar size={16} className="text-violet-600 dark:text-violet-400 shrink-0" />
-                    <span>
-                      {formDate
-                        ? new Date(formDate + "T12:00:00").toLocaleDateString("en-US", {
-                            weekday: "long",
-                            month: "long",
-                            day: "numeric",
-                            year: "numeric",
-                          })
-                        : "Select Date..."}
-                    </span>
-                  </div>
-                  <ChevronDown size={14} className={`text-gray-400 transition-transform ${showCalendarPopover ? "rotate-180" : ""}`} />
+        return (
+          <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4">
+            <div role="dialog" aria-label={title}
+              className="w-full sm:max-w-md max-h-[94dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+              <div className="shrink-0 flex items-center gap-3 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h4 className="flex-1 min-w-0 text-xl font-extrabold text-gray-900 dark:text-white">
+                  {title}
+                  {editingItem && <span className="block text-[13px] font-bold text-gray-500 dark:text-gray-400">{activeFormMeta.label}</span>}
+                </h4>
+                <button type="button" onClick={() => setShowEditModal(false)} aria-label="Close"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700/60 text-gray-600 dark:text-gray-300">
+                  <X size={16} />
                 </button>
-
-                {showCalendarPopover && (
-                  <div className="mt-2 w-full bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-white/10 p-3.5">
-                    <div className="flex items-center justify-between mb-2 pb-2 border-b border-gray-100 dark:border-white/10">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const y = calendarMonth.getFullYear();
-                          const m = calendarMonth.getMonth();
-                          setCalendarMonth(new Date(m === 0 ? y - 1 : y, m === 0 ? 11 : m - 1, 1, 12, 0, 0));
-                        }}
-                        className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10"
-                      >
-                        <ChevronLeft size={16} />
-                      </button>
-                      <span className="text-xs font-extrabold text-gray-900 dark:text-white uppercase">
-                        {new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1, 12, 0, 0).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const y = calendarMonth.getFullYear();
-                          const m = calendarMonth.getMonth();
-                          setCalendarMonth(new Date(m === 11 ? y + 1 : y, m === 11 ? 0 : m + 1, 1, 12, 0, 0));
-                        }}
-                        className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10"
-                      >
-                        <ChevronRight size={16} />
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-7 text-center text-[10px] font-extrabold text-gray-400 mb-1.5">
-                      <span className={!isFormMidweek ? "text-violet-600 dark:text-violet-400" : ""}>S</span>
-                      <span>M</span>
-                      <span>T</span>
-                      <span className={isFormMidweek ? "text-blue-600 dark:text-blue-400" : ""}>W</span>
-                      <span>T</span>
-                      <span>F</span>
-                      <span>S</span>
-                    </div>
-
-                    <div className="grid grid-cols-7 gap-1 place-items-center">
-                      {(() => {
-                        const year = calendarMonth.getFullYear();
-                        const month = calendarMonth.getMonth();
-                        const firstDow = new Date(year, month, 1, 12, 0, 0).getDay();
-                        const daysCount = new Date(year, month + 1, 0, 12, 0, 0).getDate();
-                        const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-                        const targetDay = isFormMidweek ? 3 : 0;
-                        const cells: React.ReactNode[] = [];
-                        for (let i = 0; i < firstDow; i++) cells.push(<div key={`pad-${i}`} className="w-8 h-8" />);
-                        for (let d = 1; d <= daysCount; d++) {
-                          const dow = new Date(year, month, d, 12, 0, 0).getDay();
-                          const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                          const isDisabled = dateStr < todayStr || dow !== targetDay;
-                          const isSelected = formDate === dateStr;
-                          cells.push(
-                            <button
-                              key={`day-${d}`}
-                              type="button"
-                              disabled={isDisabled}
-                              onClick={() => {
-                                setFormDate(dateStr);
-                                setShowCalendarPopover(false);
-                              }}
-                              className={`w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold ${
-                                isSelected
-                                  ? "bg-violet-600 text-white ring-2 ring-violet-400"
-                                  : isDisabled
-                                  ? "text-gray-300 dark:text-gray-700 cursor-default"
-                                  : "bg-violet-50 dark:bg-violet-900/20 text-violet-800 dark:text-violet-300 hover:bg-violet-600 hover:text-white cursor-pointer"
-                              }`}
-                            >
-                              {d}
-                            </button>
-                          );
-                        }
-                        return cells;
-                      })()}
-                    </div>
-                  </div>
-                )}
               </div>
 
-              {/* ── Role-Specific Assignment Field ── */}
-              {activeFormMeta.isGroupRole ? (
-                /* Fellowship Group Picker (Cleaners / Dishwashers) */
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-                    Assigned Fellowship Group ({activeFormMeta.label})
-                  </label>
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {FELLOWSHIP_GROUPS.map((grp) => (
-                      <button
-                        key={grp}
-                        type="button"
-                        onClick={() => setFormLeader(grp)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                          formLeader.toLowerCase() === grp.toLowerCase()
-                            ? "bg-teal-600 text-white border-teal-600 shadow-sm"
-                            : "bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-teal-400"
-                        }`}
-                      >
-                        {grp}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Or type custom group / names..."
-                    value={formLeader}
-                    onChange={(e) => setFormLeader(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-medium"
-                  />
-                </div>
-              ) : activeFormMeta.isMultiPerson ? (
-                /* Multi-Person Team Picker (Ushers, Children's Teachers, Food Prep) */
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-                    Assigned Team Members ({formAssignedMembers.length} selected)
-                  </label>
-                  {formAssignedMembers.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mb-2.5 p-2.5 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10">
-                      {formAssignedMembers.map((name) => (
-                        <span
-                          key={name}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200 text-xs font-bold"
-                        >
-                          {name}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTeamMember(name)}
-                            className="hover:text-red-500 ml-0.5"
-                          >
-                            <X size={12} />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) handleAddTeamMember(e.target.value);
-                    }}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-medium mb-2"
-                  >
-                    <option value="">+ Pick a member to add...</option>
-                    {selectableMembers
-                      .filter((m) => !formAssignedMembers.some((a) => a.toLowerCase() === m.name.toLowerCase()))
-                      .map((m) => (
-                        <option key={m.id} value={m.name}>
-                          {m.name}
-                        </option>
-                      ))}
-                  </select>
-
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      placeholder="Or type a custom name and click Add..."
-                      value={formCustomMemberInput}
-                      onChange={(e) => setFormCustomMemberInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddTeamMember(formCustomMemberInput);
+              <form onSubmit={handleSaveManualForm} className="flex-1 min-h-0 flex flex-col">
+                <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3">
+                  {!editingItem && (
+                    <label className={LABEL}>Ministry
+                      <select
+                        value={formCategory}
+                        onChange={(e) => {
+                          const nextCat = e.target.value as MinistryScheduleCategory;
+                          const nextMeta = MINISTRY_ROLES[nextCat];
+                          setFormCategory(nextCat);
+                          const nextSvc: PreacherServiceType = nextMeta.midweekOnly
+                            ? "midweek"
+                            : nextMeta.supportsMidweek
+                            ? formServiceType
+                            : "sunday";
+                          setFormServiceType(nextSvc);
+                          const nextDate = computeNextServiceDate(nextSvc);
+                          setFormDate(nextDate.toISOString().split("T")[0]);
+                          setCalendarMonth(new Date(nextDate.getFullYear(), nextDate.getMonth(), 1, 12, 0, 0));
+                          setFormLeader("");
+                          setFormAssignedMembers([]);
                           setFormCustomMemberInput("");
-                        }
-                      }}
-                      className="flex-1 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleAddTeamMember(formCustomMemberInput);
-                        setFormCustomMemberInput("");
-                      }}
-                      className="px-3 py-2 rounded-xl bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-200 text-xs font-bold"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                /* Single-Person Picker (Worship Leader, Preacher, Reminder, Youth Facilitator, Discipleship, Prayer Leader) */
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    {activeFormMeta.label}
-                  </label>
-                  <select
-                    required={!formIsGuestSpeaker}
-                    value={formLeader}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === "__guest__") {
-                        setFormIsGuestSpeaker(true);
-                        setFormLeader("__guest__");
-                      } else {
-                        setFormIsGuestSpeaker(false);
-                        setFormGuestSpeakerName("");
-                        setFormLeader(val);
-                      }
-                    }}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs font-medium"
-                  >
-                    <option value="">Select {activeFormMeta.label}...</option>
-                    {formCategory !== "worship_leader" && (
-                      <option value="__guest__">Guest / Custom Name</option>
-                    )}
-                    {formLeader &&
-                      formLeader !== "__guest__" &&
-                      !selectableMembers.some((m) => m.name.toLowerCase() === formLeader.toLowerCase()) && (
-                        <option value={formLeader}>{formLeader}</option>
-                      )}
-                    {selectableMembers.map((m) => (
-                      <option key={m.id} value={m.name}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  {formIsGuestSpeaker && (
-                    <input
-                      type="text"
-                      required
-                      placeholder="Enter person's name (e.g. Pastor, Mommy, Guest)"
-                      value={formGuestSpeakerName}
-                      onChange={(e) => setFormGuestSpeakerName(e.target.value)}
-                      className="mt-2 w-full px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 text-gray-900 dark:text-white text-xs font-medium"
-                    />
+                          clearGuest();
+                        }}
+                        className={INPUT}
+                      >
+                        {ROLE_DISPLAY_ORDER.map((cat) => (
+                          <option key={cat} value={cat}>{MINISTRY_ROLES[cat].label}</option>
+                        ))}
+                      </select>
+                    </label>
                   )}
-                </div>
-              )}
 
-              {/* Worship Leader Backup Singers */}
-              {formCategory === "worship_leader" && (
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      Backup Singer 1
-                    </label>
-                    <select
-                      value={formBackup1}
-                      onChange={(e) => setFormBackup1(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                    >
-                      <option value="">Select Backup 1...</option>
-                      {selectableMembers.map((m) => (
-                        <option key={m.id} value={m.name}>
-                          {m.name}
-                        </option>
+                  {activeFormMeta.supportsMidweek && !activeFormMeta.midweekOnly && (
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Service type">
+                      {(["sunday", "midweek"] as PreacherServiceType[]).map((svc) => (
+                        <button key={svc} type="button" aria-pressed={formServiceType === svc}
+                          onClick={() => {
+                            setFormServiceType(svc);
+                            const d = computeNextServiceDate(svc);
+                            setFormDate(d.toISOString().split("T")[0]);
+                            setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1, 12, 0, 0));
+                          }}
+                          className={`min-h-[42px] rounded-xl text-[13px] font-bold ${formServiceType === svc ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"}`}>
+                          {svc === "sunday" ? "Sunday Service" : "Mid-week (Wed)"}
+                        </button>
                       ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      Backup Singer 2
-                    </label>
-                    <select
-                      value={formBackup2}
-                      onChange={(e) => setFormBackup2(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                    >
-                      <option value="">Select Backup 2...</option>
-                      {selectableMembers.map((m) => (
-                        <option key={m.id} value={m.name}>
-                          {m.name}
-                        </option>
+                    </div>
+                  )}
+
+                  <div className="rounded-2xl p-2.5 border border-gray-200 dark:border-gray-700">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <button type="button" onClick={() => showMonth(-1)} disabled={isoOf(1).slice(0, 7) <= todayStr.slice(0, 7)} aria-label="Previous month" className={navBtn}><ChevronLeft size={16} /></button>
+                      <span className="text-sm font-bold text-gray-900 dark:text-white">{calendarMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>
+                      <button type="button" onClick={() => showMonth(1)} aria-label="Next month" className={navBtn}><ChevronRight size={16} /></button>
+                    </div>
+                    <div className="grid grid-cols-7 gap-y-0.5 text-center">
+                      {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                        <span key={i} className="text-[11px] font-bold text-gray-400">{d}</span>
                       ))}
-                    </select>
+                      {Array.from({ length: new Date(year, month, 1).getDay() }, (_, i) => <span key={`blank${i}`} />)}
+                      {Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => {
+                        const iso = isoOf(i + 1);
+                        const off = iso < todayStr || new Date(year, month, i + 1).getDay() !== targetDay;
+                        return (
+                          <button key={iso} type="button" data-date={iso} disabled={off} aria-pressed={formDate === iso} onClick={() => setFormDate(iso)}
+                            className={`min-h-[36px] rounded-xl text-[13px] font-bold ${formDate === iso ? "bg-indigo-600 text-white" : off ? "text-gray-300 dark:text-gray-600" : "text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700"}`}>
+                            {i + 1}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                  <p className="text-sm font-bold text-gray-900 dark:text-white" aria-live="polite">
+                    {formDate
+                      ? new Date(formDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })
+                      : "Pick a date"}
+                  </p>
 
-              {/* Preacher Sermon Title */}
-              {formCategory === "preacher" && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Sermon Title / Topic (Optional)
+                  <div>
+                    <label className={LABEL}>
+                      {isGroup ? "Fellowship group" : isMulti ? `Team members (${formAssignedMembers.length})` : activeFormMeta.label}
+                      <input type="text" value={formCustomMemberInput}
+                        onChange={(e) => setFormCustomMemberInput(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }}
+                        placeholder={isMulti || isGroup ? "Search or type a name" : "Search"}
+                        className={INPUT} />
+                    </label>
+                    <div className="mt-2 max-h-56 overflow-y-auto rounded-2xl p-1 border border-gray-200 dark:border-gray-700">
+                      {canAddTyped && (
+                        <button type="button" onClick={addTyped} className="w-full px-2 py-2.5 rounded-xl text-left text-sm font-bold text-indigo-600 dark:text-indigo-300 break-words">
+                          Add “{search}”
+                        </button>
+                      )}
+                      {shown.map(n => row(n, n, isChosen(n), () => toggle(n), n[0]?.toUpperCase() || "?"))}
+                      {!isMulti && !isGroup && formCategory !== "worship_leader" &&
+                        row("__guest__", "Guest or other name", formIsGuestSpeaker, () => {
+                          if (formIsGuestSpeaker) { clearGuest(); setFormLeader(""); }
+                          else { setFormIsGuestSpeaker(true); setFormLeader("__guest__"); setFormGuestSpeakerName(search); }
+                        }, "+")}
+                      {shown.length === 0 && !canAddTyped && (
+                        <p className="px-2 py-2 text-[13px] text-gray-500 dark:text-gray-400">No matches found.</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {formIsGuestSpeaker && !isMulti && !isGroup && (
+                    <label className={LABEL}>Guest name
+                      <input type="text" value={formGuestSpeakerName} onChange={(e) => setFormGuestSpeakerName(e.target.value)}
+                        placeholder="e.g. Pastor, Mommy, Guest" className={INPUT} />
+                    </label>
+                  )}
+
+                  {formCategory === "worship_leader" && (
+                    <div className="grid grid-cols-2 gap-2">
+                      {([["Backup singer 1", formBackup1, setFormBackup1], ["Backup singer 2", formBackup2, setFormBackup2]] as const).map(([label, value, set]) => (
+                        <label key={label} className={`${LABEL} min-w-0`}>{label}
+                          <select value={value} onChange={(e) => set(e.target.value)} className={INPUT}>
+                            <option value="">Choose</option>
+                            {selectableMembers.map((m) => (
+                              <option key={m.id} value={m.name}>{m.name}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+
+                  {formCategory === "preacher" && (
+                    <label className={LABEL}>Sermon title <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+                      <input type="text" placeholder="e.g. Living in Faith & Grace" value={formSermonTitle} onChange={(e) => setFormSermonTitle(e.target.value)} className={INPUT} />
+                    </label>
+                  )}
+
+                  {formCategory === "youth_facilitator" && (
+                    <label className={LABEL}>Sharing topic <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+                      <input type="text" placeholder="e.g. Identity in Christ" value={formTopicSharing} onChange={(e) => setFormTopicSharing(e.target.value)} className={INPUT} />
+                    </label>
+                  )}
+
+                  <label className={LABEL}>Notes <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+                    <input type="text" placeholder="e.g. Thanksgiving Sunday" value={formNotes} onChange={(e) => setFormNotes(e.target.value)} className={INPUT} />
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Living in Faith & Grace"
-                    value={formSermonTitle}
-                    onChange={(e) => setFormSermonTitle(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                  />
                 </div>
-              )}
 
-              {/* Youth Facilitator Topic */}
-              {formCategory === "youth_facilitator" && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Sharing Topic / Theme (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Identity in Christ"
-                    value={formTopicSharing}
-                    onChange={(e) => setFormTopicSharing(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                  />
+                <div className="shrink-0 flex gap-2 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-200 dark:border-gray-700">
+                  <button type="button" onClick={() => setShowEditModal(false)} className={`${SOFT} px-5`}>Cancel</button>
+                  <button type="submit" disabled={isSavingForm}
+                    className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60">
+                    {isSavingForm && <Loader2 size={15} className="animate-spin" />}
+                    Save schedule
+                  </button>
                 </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                  Notes (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Thanksgiving Sunday, special reminders"
-                  value={formNotes}
-                  onChange={(e) => setFormNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-xs"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowEditModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingForm}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold hover:bg-violet-700 disabled:opacity-50"
-                >
-                  {isSavingForm && <Loader2 size={14} className="animate-spin" />}
-                  <span>Save Schedule</span>
-                </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── AI OCR Preview & Confirmation Modal ─────────────────────────────── */}
       {ocrPreviewItems && (
