@@ -1339,8 +1339,8 @@ app.get("/api/broadcasts", async (req, res) => {
       .where("active", "==", true).get();
     const now = Date.now();
     const docs = snap.docs
-      .map(d => ({ id: d.id, ...d.data() } as any))
-      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
+      .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
     for (const data of docs) {
       // ── Schedule window check ──────────────────────────────────────
       if (data.scheduledStart && new Date(data.scheduledStart).getTime() > now) continue; // not yet started
@@ -1368,8 +1368,8 @@ app.get("/api/broadcasts/all", async (req, res) => {
     // No composite index — fetch all, sort in memory
     const snap = await firestore.collection("broadcasts").get();
     const sorted = snap.docs
-      .map(d => ({ id: d.id, ...d.data() } as any))
-      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
+      .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
     return res.json(sorted);
   } catch (e) { res.status(500).json([]); }
 });

@@ -7,6 +7,7 @@ import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import { UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Palette, Ticket, Cake } from "lucide-react";
 import AutoTextarea from "./AutoTextarea";
 import DateTimePicker from "./DateTimePicker";
+import { broadcastStatus, scheduleTime } from "./broadcastSchedule";
 
 interface ApprovedUser {
     email: string;
@@ -452,7 +453,8 @@ export default function AdminPanel({
 
     const toggleBroadcast = async (id: string, active: boolean) => {
         try {
-            await fetch(`/api/broadcasts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active }) });
+            const res = await fetch(`/api/broadcasts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active }) });
+            if (!res.ok) throw new Error();
             onToast?.("success", active ? "Broadcast activated." : "Broadcast deactivated.");
             fetchBroadcasts();
         } catch { onToast?.("error", "Failed to update broadcast."); }
@@ -461,7 +463,8 @@ export default function AdminPanel({
     const deleteBroadcast = async (id: string) => {
         const doDelete = async () => {
             try {
-                await fetch(`/api/broadcasts/${id}`, { method: "DELETE" });
+                const res = await fetch(`/api/broadcasts/${id}`, { method: "DELETE" });
+                if (!res.ok) throw new Error();
                 onToast?.("success", "Broadcast deleted.");
                 fetchBroadcasts();
 
@@ -471,33 +474,46 @@ export default function AdminPanel({
         else doDelete();
     };
 
+    // Also run on Cancel, so the next broadcast never inherits an old schedule or audience
+    const resetBroadcastForm = () => {
+        setBType("whats_new"); setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); setBTargetAll(true); setBSelected([]);
+        setBScheduleStart(""); setBScheduleEnd(""); setEditingBroadcastId(null);
+    };
+
     const createBroadcast = async () => {
         if (!bTitle.trim()) return;
-        setBCreating(true);
         const targetEmails = bTargetAll ? ["__all__"] : bSelected;
-        if (!bTargetAll && targetEmails.length === 0) { setBCreating(false); return; }
+        if (!bTargetAll && targetEmails.length === 0) { onToast?.("error", "Pick at least one member."); return; }
+        const endsAt = bScheduleEnd ? new Date(bScheduleEnd).getTime() : null;
+        if (endsAt !== null && bScheduleStart && endsAt <= new Date(bScheduleStart).getTime()) { onToast?.("error", "End time must be after the start time."); return; }
+        if (endsAt !== null && endsAt <= Date.now()) { onToast?.("error", "That end time has already passed."); return; }
+        setBCreating(true);
         const bulletPoints = bBullets.filter(b => b.trim());
         const schedulePayload: Record<string, string> = {};
         if (bScheduleStart) schedulePayload.scheduledStart = new Date(bScheduleStart).toISOString();
         if (bScheduleEnd)   schedulePayload.scheduledEnd   = new Date(bScheduleEnd).toISOString();
         try {
             if (editingBroadcastId) {
-                await fetch(`/api/broadcasts/${editingBroadcastId}`, {
+                const res = await fetch(`/api/broadcasts/${editingBroadcastId}`, {
                     method: "PUT", headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ type: bType, title: bTitle, message: bMessage, bulletPoints, targetEmails, ...schedulePayload }),
                 });
+                if (!res.ok) throw new Error();
                 onToast?.("success", "Broadcast updated!");
             } else {
-                await fetch("/api/broadcasts", {
+                const res = await fetch("/api/broadcasts", {
                     method: "POST", headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ type: bType, title: bTitle, message: bMessage, bulletPoints, targetEmails, ...schedulePayload }),
                 });
-                onToast?.("success", "Broadcast created!");
+                if (!res.ok) throw new Error();
+                onToast?.("success", bScheduleStart && new Date(bScheduleStart).getTime() > Date.now() ? "Broadcast scheduled!" : "Broadcast created!");
             }
-        } catch { onToast?.("error", "Failed to save broadcast."); }
-        setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); setBTargetAll(true); setBSelected([]);
-        setBScheduleStart(""); setBScheduleEnd("");
-        setShowForm(false); setBCreating(false); setEditingBroadcastId(null);
+        } catch {
+            // Keep the form open so nothing typed is lost
+            onToast?.("error", "Failed to save broadcast."); setBCreating(false); return;
+        }
+        resetBroadcastForm();
+        setShowForm(false); setBCreating(false);
         fetchBroadcasts();
     };
 
@@ -866,7 +882,7 @@ export default function AdminPanel({
                     <div className="flex items-center justify-between gap-2">
                         <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">{broadcasts.length === 0 ? "No broadcasts yet." : `${broadcasts.length} broadcast${broadcasts.length !== 1 ? "s" : ""}`}</h3>
                         <button
-                            onClick={() => setShowForm(f => !f)}
+                            onClick={() => { resetBroadcastForm(); setShowForm(true); }}
                             disabled={showForm}
                             className="shrink-0 min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-xl text-[13px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40"
                         >
@@ -998,7 +1014,7 @@ export default function AdminPanel({
                                     {bCreating ? <Loader2 size={14} className="animate-spin" /> : <Megaphone size={14} />}
                                     {editingBroadcastId ? "Save Changes" : (bScheduleStart ? "Schedule Broadcast" : "Broadcast Now")}
                                 </button>
-                                <button onClick={() => { setShowForm(false); setEditingBroadcastId(null); setBTitle(""); setBMessage(""); setBBullets(["", "", ""]); }}
+                                <button onClick={() => { setShowForm(false); resetBroadcastForm(); }}
                                     className="min-h-[46px] px-4 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
                                     Cancel
                                 </button>
@@ -1012,12 +1028,14 @@ export default function AdminPanel({
                     {bLoading ? <div className="flex justify-center py-8"><Loader2 className="animate-spin text-gray-400" size={20} /></div> : (
                         <div className="space-y-2">
                             {broadcasts.length === 0 && !showForm && <div className="text-center py-10 text-gray-400 text-sm">Create one to push a message to your team.</div>}
-                            {broadcasts.map(b => (
-                                <div key={b.id} className={`rounded-[18px] border p-3 ${b.active ? "border-emerald-500/40 bg-emerald-500/5" : "border-gray-200 dark:border-gray-700"}`}>
+                            {broadcasts.map(b => {
+                                const status = broadcastStatus(b);
+                                return (
+                                <div key={b.id} className={`rounded-[18px] border p-3 ${status === "live" ? "border-emerald-500/40 bg-emerald-500/5" : status === "scheduled" ? "border-amber-500/40 bg-amber-500/5" : "border-gray-200 dark:border-gray-700"}`}>
                                     <div className="flex items-center gap-2">
                                         {b.type === "maintenance" ? <Wrench size={15} className="shrink-0 text-amber-500" /> : <Sparkles size={15} className="shrink-0 text-indigo-400" />}
                                         <p className="flex-1 min-w-0 text-sm font-bold text-gray-900 dark:text-white truncate">{b.title}</p>
-                                        <span className={`shrink-0 text-[11px] px-2.5 py-0.5 rounded-full font-bold ${b.active ? "bg-emerald-500 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"}`}>{b.active ? "Active" : "Off"}</span>
+                                        <span className={`shrink-0 text-[11px] px-2.5 py-0.5 rounded-full font-bold ${status === "live" ? "bg-emerald-500 text-white" : status === "scheduled" ? "bg-amber-500 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"}`}>{{ live: "Active", scheduled: "Scheduled", ended: "Ended", off: "Off" }[status]}</span>
                                     </div>
                                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                         {b.type === "maintenance" ? "Maintenance" : "What's New"}
@@ -1025,6 +1043,12 @@ export default function AdminPanel({
                                         {b.type === "whats_new" && ` · ${b.dismissedBy?.length || 0} dismissed`}
                                     </p>
                                     {b.message && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">{b.message}</p>}
+                                    {(b.scheduledStart || b.scheduledEnd) && (
+                                        <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                            <Clock size={12} className="shrink-0" />
+                                            {[b.scheduledStart && `From ${scheduleTime(b.scheduledStart)}`, b.scheduledEnd && `Until ${scheduleTime(b.scheduledEnd)}`].filter(Boolean).join(" · ")}
+                                        </p>
+                                    )}
                                     <div className="flex items-center gap-1.5 mt-2.5">
                                         <button onClick={() => toggleBroadcast(b.id, !b.active)} className="min-h-[36px] px-3 rounded-xl text-[12.5px] font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200">
                                             {b.active ? "Turn off" : "Turn on"}
@@ -1037,7 +1061,8 @@ export default function AdminPanel({
                                         </button>
                                     </div>
                                 </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </div>

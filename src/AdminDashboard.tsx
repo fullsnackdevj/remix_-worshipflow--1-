@@ -8,6 +8,7 @@ import VerseOfTheDay from "./VerseOfTheDay";
 import BirthdayCard from "./BirthdayCard";
 import BirthdayBanner from "./BirthdayBanner";
 import AssemblyBell from "./AssemblyBell";
+import { broadcastStatus } from "./broadcastSchedule";
 import { toSafeTitle } from "./utils/textFormatting";
 import { Music, Users, Calendar, NotepadText, ChevronRight, Clock, Bug, Lightbulb, CheckCircle2, AlertCircle, Shield, Bell, UserCheck, AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3, TrendingUp, ArrowUpRight, Star, Mic2, BookOpen, Radio, ListMusic, Headphones, ListTodo, Crown, ClipboardCheck, Music2, User, Flame, Copy, Check, Utensils, GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle, X } from "lucide-react";
 import { formatMinistryScheduleForClipboard, copyTextToClipboard, getRoleLabel } from "./utils/rosterUtils";
@@ -872,10 +873,12 @@ export default function AdminDashboard({
     // immediately every time a new broadcast is posted from Admin Panel.
     const latestBroadcast = useMemo(() => {
         const active = (broadcasts ?? [])
-            .filter((b: any) => b.type === "whats_new" && b.active !== false)
+            // Only what this person should see now: not scheduled for later, ended, or meant for others
+            .filter((b: any) => b.type === "whats_new" && broadcastStatus(b) === "live"
+                && (!b.targetEmails || b.targetEmails.includes("__all__") || b.targetEmails.includes(userEmail)))
             .sort((a: any, b: any) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
         return active[0] ?? null;
-    }, [broadcasts]);
+    }, [broadcasts, userEmail]);
 
     const formatBroadcastDate = (iso: string) => {
         try {

@@ -1156,7 +1156,11 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
             const docs = (snap?.docs || [])
                 .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
                 .sort((a: any, b: any) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+            const now = Date.now();
             for (const data of docs) {
+                // Schedule window: not yet started, or already ended
+                if (data.scheduledStart && new Date(data.scheduledStart).getTime() > now) continue;
+                if (data.scheduledEnd && new Date(data.scheduledEnd).getTime() < now) continue;
                 const targets: string[] = data.targetEmails || [];
                 if (!targets.includes("__all__") && !targets.includes(email)) continue;
                 if (data.type === "whats_new" && (data.dismissedBy || []).includes(email)) continue;
@@ -1377,12 +1381,14 @@ Rules:
     }
 
     if (rawPath === "/broadcasts" && method === "POST") {
-        const { type, title, message, bulletPoints, targetEmails } = body;
+        const { type, title, message, bulletPoints, targetEmails, scheduledStart, scheduledEnd } = body;
         if (!type || !title || !targetEmails) return json(400, { error: "Missing fields" });
         try {
             const ref = await firestore?.collection("broadcasts").add({
                 type, title, message: message || "", bulletPoints: bulletPoints || [],
                 targetEmails, active: true, dismissedBy: [],
+                ...(scheduledStart ? { scheduledStart } : {}),
+                ...(scheduledEnd ? { scheduledEnd } : {}),
                 createdAt: admin.firestore.FieldValue.serverTimestamp(),
             });
             return json(201, { id: ref?.id });
@@ -1397,12 +1403,15 @@ Rules:
             catch (e) { return json(500, { error: "Failed" }); }
         }
         if (method === "PUT") {
-            const { title, message, bulletPoints, targetEmails, type } = body;
+            const { title, message, bulletPoints, targetEmails, type, scheduledStart, scheduledEnd } = body;
             if (!title?.trim()) return json(400, { error: "Title is required" });
             try {
                 await firestore?.collection("broadcasts").doc(bId).update({
                     title: title.trim(), message: message || "", bulletPoints: bulletPoints || [],
                     targetEmails: targetEmails || ["__all__"], type,
+                    // An empty time removes the saved one
+                    scheduledStart: scheduledStart || admin.firestore.FieldValue.delete(),
+                    scheduledEnd: scheduledEnd || admin.firestore.FieldValue.delete(),
                     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
                 });
                 return json(200, { success: true });
