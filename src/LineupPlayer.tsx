@@ -1,5 +1,6 @@
 import { pollWhileVisible } from "./pollWhileVisible";
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useKeepScreenOn } from "./useKeepScreenOn";
 import { createPortal } from "react-dom";
 import { X, ListMusic, Shuffle, Repeat, Repeat1, Music2, Play, Pause, ChevronLeft, ChevronRight, Volume2 } from "lucide-react";
 
@@ -109,6 +110,7 @@ export default function LineupPlayer({ tracks, currentUser, onClose }: Props) {
   const [isShuffled, setIsShuffled] = useState(false);
   const [loopMode, setLoopMode] = useState<LoopMode>("all");
   const [isPlaying, setIsPlaying] = useState(false);
+  useKeepScreenOn(isPlaying);
   const [playerReady, setPlayerReady] = useState(false);
   const [needsSound, setNeedsSound] = useState(false); // playing muted because the browser refused sound
   const soundChecks = useRef<ReturnType<typeof setTimeout>[]>([]);

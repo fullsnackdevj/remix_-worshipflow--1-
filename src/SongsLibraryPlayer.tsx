@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useKeepScreenOn } from "./useKeepScreenOn";
 import { createPortal } from "react-dom";
 import { X, ListMusic, Shuffle, Repeat, Repeat1, Music2, Play, Pause, ChevronLeft, ChevronRight, Check } from "lucide-react";
 
@@ -50,6 +51,7 @@ export default function SongsLibraryPlayer({ tracks, futureLineupSongs, startInd
   const [loopMode, setLoopMode]     = useState<LoopMode>("all");
   const [playerReady, setPlayerReady] = useState(false);
   const [isPlaying, setIsPlaying]     = useState(false);
+  useKeepScreenOn(isPlaying);
   const [thumbErr, setThumbErr]       = useState(false);
   const [showFutureOnly, setShowFutureOnly] = useState(false);
 

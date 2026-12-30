@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useKeepScreenOn } from "./useKeepScreenOn";
 import {
   Play, Pause, SkipBack, SkipForward, Shuffle, Music,
   BookOpen, Guitar, X, ExternalLink, Check, Repeat, Info,
@@ -79,6 +80,7 @@ export default function PublicPlaylistPage({ slug }: { slug: string }) {
   // Player state
   const [currentIdx, setCurrentIdx] = useState(0);
   const [isPlaying, setIsPlaying]   = useState(false);
+  useKeepScreenOn(isPlaying);
   const [isShuffle, setIsShuffle]   = useState(false);
   const [isRepeat, setIsRepeat]     = useState(false);
   const [progress, setProgress]     = useState(0);
