@@ -20,7 +20,8 @@ export function sendSignInToken() {
       return plain(input, { ...init, headers });
     };
     // A request made while the page closes cannot wait for anything
-    if (init.keepalive) return send(lastToken);
+    // (right after opening there is none yet, so that one takes the normal path)
+    if (init.keepalive && lastToken) return send(lastToken);
 
     return auth.authStateReady()
       .then(() => auth.currentUser?.getIdToken())
