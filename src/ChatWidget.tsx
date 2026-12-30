@@ -651,7 +651,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           // Push only for @mentions / @everyone (not every message)
           if (!openRef.current && !muteNotifsRef.current && shouldPush(data, lastTs)) {
             playNotifSoundRef.current();
-            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+            if (typeof Notification !== "undefined" && Notification.permission === "granted" && !sessionStorage.getItem(`wf_fcm_saved_${userId}`)) {
               const isEveryone = (data.text || "").toLowerCase().includes("@everyone");
               const title = isEveryone ? `📢 ${data.userName} — @everyone` : `💬 ${data.userName} mentioned you`;
               try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-tm-${msgDoc.id}`, renotify: false }); } catch {}
@@ -697,7 +697,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           // Push only for @mentions / @everyone
           if (!openRef.current && !muteNotifsRef.current && shouldPush(data, lastTs)) {
             playNotifSoundRef.current();
-            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+            if (typeof Notification !== "undefined" && Notification.permission === "granted" && !sessionStorage.getItem(`wf_fcm_saved_${userId}`)) {
               const isEveryone = (data.text || "").toLowerCase().includes("@everyone");
               const title = isEveryone ? `📢 ${data.userName} — @everyone` : `💬 ${data.userName} mentioned you`;
               try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-dev-${msgDoc.id}`, renotify: false }); } catch {}
@@ -1063,6 +1063,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   useEffect(() => {
     if (!open || !userId || !userName) return;
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    if (sessionStorage.getItem(`wf_fcm_saved_${userId}`)) return; // the push already alerts this device
     const full  = (userName || "").toLowerCase().replace(/\s+/g, "");
     const first = (userName || "").trim().split(/\s+/)[0]?.toLowerCase() || "";
     if (!full) return;

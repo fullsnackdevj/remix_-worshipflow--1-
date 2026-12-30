@@ -2,6 +2,7 @@ import * as dotenv from "dotenv";
 import { releaseNotes } from "./releaseNotes";
 import { currentBroadcast, scheduleError } from "./src/broadcastSchedule";
 import { recordAccess } from "./src/apiAccess";
+import { pickTokens, deepLinkFor, fullLink } from "./src/push";
 dotenv.config();
 
 import express from "express";
@@ -184,35 +185,14 @@ async function sendPushNotification(firestore: admin.firestore.Firestore, payloa
     const tokensSnap = await firestore.collection("fcm_tokens").get();
     if (tokensSnap.empty) return;
 
-    const tokens: string[] = [];
-    tokensSnap.docs.forEach(doc => {
-      const data = doc.data();
-      const token: string = data.token;
-      const role: string = data.role || "member";
-      const tokenUserId: string = data.userId || "";
-      if (!token) return;
-      // Direct: only the specific recipient gets this push
-      if (payload.targetAudience === "direct") {
-        if (tokenUserId === payload.recipientUserId) tokens.push(token);
-        return;
-      }
-      if (payload.actorUserId && tokenUserId === payload.actorUserId) return;
-      if (payload.targetAudience === "admin_only" && role !== "admin") return;
-      if (payload.targetAudience === "non_member" && role === "member") return;
-      tokens.push(token);
+    const direct = payload.targetAudience === "direct";
+    const tokens = pickTokens(tokensSnap.docs.map(d => d.data()), {
+      targetAudience: payload.targetAudience,
+      actorUserId: direct ? undefined : payload.actorUserId,
+      targetUserId: payload.recipientUserId,
     });
-
     if (tokens.length === 0) return;
-
-    // Build deep-link URL for notification tap
-    let deepLink = "/";
-    if (payload.type === "new_song" && payload.resourceId) {
-      deepLink = `/?notif=new_song&id=${payload.resourceId}`;
-    } else if ((payload.type === "new_event" || payload.type === "updated_event") && payload.resourceId) {
-      deepLink = `/?notif=${payload.type}&id=${payload.resourceId}${payload.resourceDate ? `&date=${payload.resourceDate}` : ""}`;
-    } else if (payload.type === "access_request") {
-      deepLink = "/?notif=access_request";
-    }
+    const deepLink = deepLinkFor(payload.type, payload.resourceId, payload.resourceDate);
 
     for (let i = 0; i < tokens.length; i += 500) {
       const batch = tokens.slice(i, i + 500);
@@ -234,7 +214,7 @@ async function sendPushNotification(firestore: admin.firestore.Firestore, payloa
             badge: "/favicon-32.png",
             vibrate: [200, 100, 200],
           },
-          fcmOptions: { link: deepLink },
+          fcmOptions: { link: fullLink(deepLink, process.env.URL) },
         },
       });
       response.responses.forEach((r, idx) => {
@@ -953,6 +933,9 @@ app.post("/api/fcm-token", async (req, res) => {
       userId, email: (email || "").toLowerCase(), role: role || "member", token,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
+    // One phone, one owner: forget this device under anyone who used it before
+    const same = await firestore.collection("fcm_tokens").where("token", "==", token).get();
+    await Promise.all(same.docs.filter(d => d.id !== docId).map(d => d.ref.delete()));
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: "Failed to store token" }); }
 });
