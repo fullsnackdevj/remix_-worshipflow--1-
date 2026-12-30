@@ -8,6 +8,7 @@ import {
 } from "firebase/auth";
 import { auth, googleProvider } from "./firebase";
 import { needsFreshSignIn, askAboutPushAgain } from "./freshSignIn";
+import { isReadMark } from "./chatRead";
 
 const ADMIN_EMAIL = "jayfullsnackdev@gmail.com";
 
@@ -198,7 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
             const PRESERVE_KEYS = new Set(["wf_playlists_v1", "wf_last_playlist", "wf_playlist_info_visits"]);
             Object.keys(localStorage)
-                .filter(k => k.startsWith("wf_") && !PRESERVE_KEYS.has(k))
+                .filter(k => k.startsWith("wf_") && !PRESERVE_KEYS.has(k) && !isReadMark(k))
                 .forEach(k => localStorage.removeItem(k));
         } catch { /* noop */ }
         await signOut(auth);

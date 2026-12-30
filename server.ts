@@ -1533,7 +1533,7 @@ app.patch("/api/notifications/read", async (req, res) => {
     if (notifId) {
       await firestore.collection("notifications").doc(notifId).update({ readBy: admin.firestore.FieldValue.arrayUnion(userId) });
     } else {
-      const snap = await firestore.collection("notifications").get();
+      const snap = await firestore.collection("notifications").orderBy("createdAt", "desc").limit(50).get();
       const batch = firestore.batch();
       snap.docs.forEach(d => batch.update(d.ref, { readBy: admin.firestore.FieldValue.arrayUnion(userId) }));
       await batch.commit();
@@ -1555,7 +1555,8 @@ app.patch("/api/notifications/unread", async (req, res) => {
 });
 
 // DELETE /api/notifications/:id — soft-delete for this user
-app.delete("/api/notifications/:id", async (req, res) => {
+app.delete("/api/notifications/:id", async (req, res, next) => {
+  if (req.params.id === "clear-all") return next(); // handled below
   const firestore = getDb();
   if (!firestore) return res.json({ success: true });
   const { id } = req.params;
@@ -1640,13 +1641,13 @@ app.post("/api/planner/notify", async (req, res) => {
 });
 
 // DELETE /api/notifications — soft-delete all visible for this user
-app.delete("/api/notifications", async (req, res) => {
+app.delete("/api/notifications/clear-all", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.json({ success: true });
   const { userId } = req.body;
   if (!userId) return res.status(400).json({ error: "userId required" });
   try {
-    const snap = await firestore.collection("notifications").get();
+    const snap = await firestore.collection("notifications").orderBy("createdAt", "desc").limit(50).get();
     const batch = firestore.batch();
     snap.docs.forEach(d => batch.update(d.ref, { deletedBy: admin.firestore.FieldValue.arrayUnion(userId) }));
     await batch.commit();

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { collection, query, orderBy, limitToLast, onSnapshot, setDoc, getDoc, doc } from "firebase/firestore";
 import { db } from "./firebase";
+import { saveReadMark, withoutPictures } from "./chatRead";
 import {
   MessageSquare, X, Send, Trash2, Reply, AtSign, Search, Settings, Paperclip, Smile, Pin, PinOff, ImageIcon, Link2, ExternalLink, Code2, Pencil, Check, ChevronUp, ChevronDown, MoreVertical, Mic2, Music, Bug, Lightbulb
 } from "lucide-react";
@@ -258,7 +259,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     try { const v = localStorage.getItem(cacheKey(ch)); return v ? JSON.parse(v) : []; } catch { return []; }
   }, [widgetId]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveCache = useCallback((ch: string, msgs: ChatMessage[]) => {
-    try { localStorage.setItem(cacheKey(ch), JSON.stringify(msgs)); } catch {}
+    try { localStorage.setItem(cacheKey(ch), JSON.stringify(withoutPictures(msgs))); } catch {}
   }, [widgetId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── State ─────────────────────────────────────────────────────────────────
@@ -577,7 +578,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
         if (merged.length > 0) {
           const lastTs = Math.max(getMs(merged[merged.length - 1].createdAt), Date.now());
           lastReadRef.current[activeChannel] = lastTs;
-          try { localStorage.setItem(`wf_${widgetId}_read_${activeChannel}`, String(lastTs)); } catch {}
+          try { saveReadMark(`wf_${widgetId}_read_${activeChannel}`, lastTs); } catch {}
         }
         setUnreadDots(prev => { const n = new Set(prev); n.delete(activeChannel); return n; });
       },
@@ -640,7 +641,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
               if (r.lastMsgId === msgDoc.id || (typeof r.seenAt === "number" && r.seenAt >= lastTs)) {
                 const syncedTs = Math.max(lastTs, r.seenAt || 0);
                 lastReadRef.current[ch.id] = syncedTs;
-                try { localStorage.setItem(`wf_${widgetId}_read_${ch.id}`, String(syncedTs)); } catch {}
+                try { saveReadMark(`wf_${widgetId}_read_${ch.id}`, syncedTs); } catch {}
                 return;
               }
             }
@@ -686,7 +687,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
               const r = receiptSnap.data() as { lastMsgId?: string; seenAt?: number };
               if (r.lastMsgId === msgDoc.id || (typeof r.seenAt === "number" && r.seenAt >= lastTs)) {
                 const syncedTs = Math.max(lastTs, r.seenAt || 0);
-                try { localStorage.setItem(devReadKey, String(syncedTs)); } catch {}
+                try { saveReadMark(devReadKey, syncedTs); } catch {}
                 return;
               }
             }
@@ -751,7 +752,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
         setDevSettled(true);
         if (merged.length > 0) {
           const lastTs = Math.max(getMs(merged[merged.length - 1].createdAt), Date.now());
-          try { localStorage.setItem(`wf_${widgetId}_dev_read_${devActiveChannel}`, String(lastTs)); } catch {}
+          try { saveReadMark(`wf_${widgetId}_dev_read_${devActiveChannel}`, lastTs); } catch {}
         }
         setDevUnreadDots(prev => { const n = new Set(prev); n.delete(devActiveChannel); return n; });
       },
@@ -783,7 +784,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     setDevReplyingTo(null); setDevMentionQuery(null);
     // Clear unread dot for the channel we just switched to
     setDevUnreadDots(prev => { const n = new Set(prev); n.delete(id); return n; });
-    try { localStorage.setItem(`wf_${widgetId}_dev_read_${id}`, String(Date.now())); } catch {}
+    try { saveReadMark(`wf_${widgetId}_dev_read_${id}`, Date.now()); } catch {}
   };
 
   const sendDevMessage = async () => {
@@ -1352,7 +1353,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     // clear unread dot for the channel we're now viewing and record read timestamp immediately
     const nowTs = Date.now();
     lastReadRef.current[id] = Math.max(lastReadRef.current[id] ?? 0, nowTs);
-    try { localStorage.setItem(`wf_${widgetId}_read_${id}`, String(lastReadRef.current[id])); } catch {}
+    try { saveReadMark(`wf_${widgetId}_read_${id}`, lastReadRef.current[id]); } catch {}
     setUnreadDots(prev => { const n = new Set(prev); n.delete(id); return n; });
   };
 
