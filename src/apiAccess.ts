@@ -9,6 +9,7 @@ export function accessNeeded(method: string, path: string): Access {
   if (method === "OPTIONS") return "public";
   if (read && path === "/auth/check") return "public";                       // asked while signing in
   if (/^\/preaching-shares\/public\/[^/]+(\/submit)?$/.test(path)) return "public"; // the preacher's link
+  if (method === "GET" && /^\/churches\/public\/[^/]+$/.test(path)) return "public"; // the invite link's church name
   if (read && /^\/public-playlist\/(?!check-slug$)[^/]+$/.test(path)) return "public";
   if (read && /^\/playlist-manifest\/[^/]+$/.test(path)) return "public";
   if (read && /^\/(live-state|live-sse|live-bg-video)(\/.*)?$/.test(path)) return "public"; // OBS screen

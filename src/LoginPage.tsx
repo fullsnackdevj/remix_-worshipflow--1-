@@ -1,22 +1,27 @@
+import { useEffect, useState } from "react";
+import { joinName } from "./join";
 import SignInBackdrop from "./SignInBackdrop";
 import { useAuth } from "./AuthContext";
 
 export default function LoginPage() {
     const { signInWithGoogle } = useAuth();
+    // Set when the person opened a church's invite link
+    const [church, setChurch] = useState<string | null>(null);
+    useEffect(() => { joinName().then(setChurch); }, []);
 
     return (
         <div className="relative min-h-[100dvh] flex flex-col items-center justify-center px-7 py-16 text-center">
             <SignInBackdrop />
 
-            <div className="relative z-10 w-full max-w-[340px] flex flex-col items-center [text-shadow:0_1px_12px_#000a]">
+            <div className={`relative z-10 w-full flex flex-col items-center [text-shadow:0_1px_12px_#000a] ${church ? "max-w-[360px] px-[22px] py-7 rounded-2xl bg-gray-900/90 border border-white/10" : "max-w-[340px]"}`}>
                 {/* The logo file already has its own rounded corners */}
                 <img src="/icon-192x192.png" alt="WorshipFlow" className="w-[92px] h-[92px]" />
-                <h1 className="mt-5 text-2xl font-extrabold text-white tracking-tight">WorshipFlow</h1>
-                <p className="mt-2 text-[13.5px] text-gray-300">Worship Team Management</p>
+                <h1 className="mt-5 text-2xl font-extrabold text-white tracking-tight">{church ? `Join ${church} on WorshipFlow` : "WorshipFlow"}</h1>
+                <p className="mt-2 text-[13.5px] text-gray-300">{church ? `Schedules, songs and team chat for the ${church} worship team.` : "Worship Team Management"}</p>
 
                 <button
                     onClick={signInWithGoogle}
-                    className="mt-10 w-full min-h-[52px] flex items-center justify-center gap-2.5 px-4 bg-white text-gray-900 text-[14.5px] font-extrabold rounded-[17px] hover:bg-gray-100 active:scale-95 transition-all duration-150 shadow-lg [text-shadow:none]"
+                    className={`${church ? "mt-5" : "mt-10"} w-full min-h-[52px] flex items-center justify-center gap-2.5 px-4 bg-white text-gray-900 text-[14.5px] font-extrabold rounded-[17px] hover:bg-gray-100 active:scale-95 transition-all duration-150 shadow-lg [text-shadow:none]`}
                 >
                         {/* Google Icon */}
                         <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -28,7 +33,7 @@ export default function LoginPage() {
                         Continue with Google
                 </button>
 
-                <p className="mt-3.5 text-[11.5px] text-gray-300">Access is restricted to approved team members only.</p>
+                <p className="mt-3.5 text-[11.5px] text-gray-300">{church ? "Your church admin approves each new member." : "Access is restricted to approved team members only."}</p>
             </div>
 
             <p className="absolute z-10 bottom-[calc(env(safe-area-inset-bottom,0px)+22px)] inset-x-0 text-[11.5px] text-gray-400">

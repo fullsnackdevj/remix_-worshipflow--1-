@@ -1,6 +1,7 @@
 import { authFetch } from "./authFetch";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { setChurch } from "./church";
+import { joinChurch, clearJoin } from "./join";
 import {
     onAuthStateChanged,
     signInWithPopup,
@@ -80,6 +81,7 @@ async function sendAccessRequest(u: User): Promise<RequestState> {
                     email: u.email,
                     name: u.displayName ?? "",
                     photo: u.photoURL ?? "",
+                    churchId: joinChurch(), // from an invite link
                 }),
             });
             if (res.ok) {
@@ -163,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 if (data.approved) {
                     const role = data.role ?? "member";
                     setChurch(data.churchId);
+                    clearJoin();
                     setStatus("approved");
                     setUserRole(role);
                     saveAuthCache(u, role); // ✅ save for offline use
