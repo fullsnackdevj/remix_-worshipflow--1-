@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
+    "churches": "node scripts/churches.mjs",
     "start": "node server.ts",
     "build": "node scripts/generate-sw.js && vite build",
     "preview": "vite preview",
