@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
 
 // ── Available themes ──────────────────────────────────────────────────────────
-export type AppTheme = "default" | "luxury" | "blush";
+export type AppTheme = "default" | "luxury" | "blush" | "emerald" | "amber";
 
-const THEMES: AppTheme[] = ["default", "luxury", "blush"];
+const THEMES: AppTheme[] = ["default", "luxury", "blush", "emerald", "amber"];
 
 interface ThemeContextValue {
     theme: AppTheme;
