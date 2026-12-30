@@ -9,7 +9,7 @@
 //   • API calls (/api/*)               → Network-First  (fresh data when online)
 //   • Firebase / FCM / external CDN    → Pass-through  (browser handles)
 
-const CACHE_VERSION = 'wf-v25';
+const CACHE_VERSION = 'wf-v26';
 const OFFLINE_URL   = '/offline.html';
 
 // ── App shell: pre-cached at install ─────────────────────────────────────────
@@ -112,7 +112,8 @@ self.addEventListener('fetch', event => {
             caches.match(event.request).then(cached => {
                 if (cached) return cached;
                 return fetch(event.request).then(res => {
-                    if (res.ok) {
+                    // A file removed by an update comes back as the app's web page: never keep that
+                    if (res.ok && !(res.headers.get('content-type') || '').includes('text/html')) {
                         const clone = res.clone();
                         caches.open(CACHE_VERSION).then(c => c.put(event.request, clone));
                     }
