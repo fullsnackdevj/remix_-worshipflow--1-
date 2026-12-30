@@ -3,6 +3,7 @@ import admin from "firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 import { releaseNotes } from "../../releaseNotes";
 import { currentBroadcast, scheduleError } from "../../src/broadcastSchedule";
+import { recordAccess } from "../../src/apiAccess";
 import { Resend } from "resend";
 
 // Firebase init
@@ -539,6 +540,16 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
             return { email, isAdmin: doc.data()?.role === "admin" };
         } catch (e) { console.error("sign-in check failed:", e); return null; }
     };
+
+    // ─── ACCESS CHECK: RECORD ONLY ───────────────────────────────────────────────
+    // Notes which requests a sign-in rule would refuse. Every request still goes through.
+    if (firestore) {
+        await recordAccess(method, rawPath, {
+            email: signedInEmail,
+            isOnTeam: async email => email === ADMIN_EMAIL || !!(await firestore.collection("approved_users").doc(email).get()).exists,
+        }, (key, r) => firestore.collection("access_check").doc(key).set(
+            { ...r, lastSeen: new Date().toISOString(), seen: admin.firestore.FieldValue.increment(1) }, { merge: true }));
+    }
 
     // Managing the team is for admins only
     const TEAM_ADMIN_ROUTES = ["/auth/approve", "/auth/pending", "/auth/users", "/auth/revoke", "/auth/revoke-pending", "/auth/update-role", "/welcome-blast"];

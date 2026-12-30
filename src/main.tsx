@@ -12,6 +12,9 @@ import { AuthProvider, useAuth } from './AuthContext.tsx';
 import LoginPage from './LoginPage.tsx';
 import AccessDenied from './AccessDenied.tsx';
 import SplashScreen from './SplashScreen.tsx';
+import { sendSignInToken } from './sendSignInToken.ts';
+
+sendSignInToken(); // before anything calls /api
 
 const EventRegistrationPage    = lazy(() => import('./EventRegistrationPage.tsx'));
 const EventDashboardPage       = lazy(() => import('./EventDashboardPage.tsx'));

@@ -45,17 +45,13 @@ export function useSessionTracking(
                 // Track what section the user is in so admin can see their last action
                 lastView: currentView || "dashboard",
             };
-            // Use navigator.sendBeacon for "end" so it survives tab close
-            if (action === "end" && navigator.sendBeacon) {
-                const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
-                navigator.sendBeacon("/api/activity/heartbeat", blob);
-            } else {
-                fetch("/api/activity/heartbeat", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload),
-                }).catch(() => { /* silent fail */ });
-            }
+            // keepalive lets the "end" ping survive the tab closing, and still carries the token
+            fetch("/api/activity/heartbeat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+                keepalive: action === "end",
+            }).catch(() => { /* silent fail */ });
         };
 
         // Start session (only once per mount)
