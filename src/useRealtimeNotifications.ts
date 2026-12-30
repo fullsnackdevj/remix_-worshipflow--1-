@@ -24,7 +24,7 @@ export interface RealtimeNotification {
  *   The server admin SDK bypasses rules via /api/notifications — always works.
  *
  * STRATEGY:
- *   • 60s background poll while the tab is visible
+ *   • 3-minute background poll while the tab is visible (each check costs database reads)
  *   • Immediate re-fetch on window focus (user switches tabs → instant update)
  *   • Immediate re-fetch after marking read/delete (UI stays consistent)
  *   • hasNewArrival flag for bell ring animation on count increase
@@ -64,22 +64,32 @@ export function useRealtimeNotifications(
     fetchNotifications();
   }, [fetchNotifications]);
 
-  // ── Background 60s poll — tab focus/visibility listeners give instant updates on switch ──
-  // Reduced from 10s to 60s to cut Netlify function invocations by ~83%
+  // ── Background poll — returning to the app and incoming pushes refresh it sooner ──
   useEffect(() => {
-    const id = setInterval(() => { if (!document.hidden) fetchNotifications(); }, 60_000);
+    const id = setInterval(() => { if (!document.hidden) fetchNotifications(); }, 3 * 60_000);
     return () => clearInterval(id);
   }, [fetchNotifications]);
 
   // ── Window focus — instant update when user switches back to tab ─────────
   useEffect(() => {
-    const onFocus = () => fetchNotifications();
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") fetchNotifications();
+    // Coming back fires "focus" and "visibilitychange" together: ask once
+    let last = 0;
+    const onFocus = () => {
+      if (Date.now() - last < 15_000) return;
+      last = Date.now();
+      fetchNotifications();
     };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") onFocus();
+    };
+    // A push arriving while the app is open refreshes the bell at once. (Listening on the
+    // service worker, because Firebase's onMessage allows one listener and that one shows the alert.)
+    const onPush = (e: MessageEvent) => { if (e.data?.messageType === "push-received") fetchNotifications(); };
+    navigator.serviceWorker?.addEventListener("message", onPush);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      navigator.serviceWorker?.removeEventListener("message", onPush);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
     };
