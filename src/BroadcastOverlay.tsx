@@ -30,8 +30,8 @@ export default function BroadcastOverlay() {
     const MIN_LOAD_MS = 4000; // minimum splash duration in ms
 
     useEffect(() => {
-        // Admins are never blocked — they control broadcasts
-        if (isAdmin) { setIsChecking(false); return; }
+        // Admins are never blocked, but they do get "What's New" like everyone else
+        if (isAdmin) setIsChecking(false);
         // Wait until Firebase has resolved the user
         if (user?.email === undefined) return;
         if (!user?.email) {
@@ -46,7 +46,8 @@ export default function BroadcastOverlay() {
                 const r = await authFetch(`/api/broadcasts?email=${encodeURIComponent(email)}`);
                 if (!r.ok) return; // keep what is on screen
                 const data = await r.json();
-                setBroadcast(data?.id ? data : null);
+                const lockedOut = isAdmin && data?.type === "maintenance";
+                setBroadcast(data?.id && !lockedOut ? data : null);
             } catch { /* keep existing state on network error */ }
         };
 
