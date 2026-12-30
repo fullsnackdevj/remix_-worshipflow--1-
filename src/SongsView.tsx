@@ -987,6 +987,15 @@ export default function SongsView({
     if (clearSelectionSignal) setSelectedSong(null);
   }, [clearSelectionSignal]);
 
+  // A notification about a song opens that song
+  useEffect(() => {
+    if (!pendingNavSongId || !allSongs.length) return;
+    const song = allSongs.find(s => s.id === pendingNavSongId);
+    if (song) setSelectedSong(song);
+    else showToast("error", "That song is no longer in the library.");
+    onPendingNavHandled?.();
+  }, [pendingNavSongId, allSongs.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── Prev/Next song navigation ─────────────────────────────────────────────
   const currentSongIndex = selectedSong ? filteredSongs.findIndex(s => s.id === selectedSong.id) : -1;
   const hasPrev = currentSongIndex > 0;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { activeOnly } from "./activeMembers";
 import {
   Member,
   Schedule,
@@ -441,7 +442,7 @@ export default function WorshipLeadersScheduleModal({
     const lower = nameStr.toLowerCase();
     return excludedNames.some((ex) => lower.includes(ex));
   };
-  const selectableMembers = allMembers.filter((m) => !isExcludedName(m.name));
+  const selectableMembers = activeOnly(allMembers).filter((m) => !isExcludedName(m.name));
 
   const findMemberByName = (name: string): Member | undefined => {
     if (!name) return undefined;

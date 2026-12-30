@@ -1,5 +1,6 @@
 import { ensureOk } from "./ensureOk";
 import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
+import { isInactive } from "./activeMembers";
 import { gsap } from "gsap";
 import DatePicker from "./DatePicker";
 import AutoTextarea from "./AutoTextarea";
@@ -142,8 +143,7 @@ export default function MembersView({
   const getMemberStatus = useCallback((memberId: string) => {
     const member = allMembers.find(m => m.id === memberId);
     if (member) {
-      const n = member.name.toLowerCase();
-      if (n.includes("ricknel") || n.includes("angelica")) return "inactive";
+      if (isInactive(member)) return "inactive";
     }
     return activeLeaves.some(l => l.memberId === memberId) ? "on-leave" : "active";
   }, [activeLeaves, allMembers]);

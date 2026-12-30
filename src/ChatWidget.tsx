@@ -101,6 +101,7 @@ export interface ChatWidgetProps {
   // Controlled open state — driven by parent navbar icon
   externalOpen?:    boolean;         // when provided, parent controls open/close
   onClose?:         () => void;      // called when user closes from within the widget
+  openRequest?:     { channelId: string; at: number } | null; // a notification asking for a channel
   onUnreadChange?:  (n: number) => void; // surfaces unread count to parent for navbar badge
 }
 
@@ -244,7 +245,7 @@ function LinkPreview({ url }: { url: string }) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "member", allMembers,
-  widgetId = "main", customChannels, externalOpen, onClose, onUnreadChange,
+  widgetId = "main", customChannels, externalOpen, onClose, onUnreadChange, openRequest,
 }: ChatWidgetProps) {
 
   // Guest role: restrict to Audio-Tech only (hide Chit-Chats and Music Team)
@@ -1544,6 +1545,16 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     else switchChannel(id);
     setInThread(true);
   };
+
+  // A tapped notification: show the channel it came from
+  useEffect(() => {
+    if (!openRequest) return;
+    const id = openRequest.channelId;
+    if (DEV_CHANNELS.some(c => c.id === id)) { setSidebarView("dev"); setDevSubView("chat"); switchDevChannel(id); }
+    else if (CH.some(c => c.id === id)) { setSidebarView("chat"); switchChannel(id as ChannelId); }
+    else return;
+    setInThread(true);
+  }, [openRequest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const renderChannelList = () => (
     <>

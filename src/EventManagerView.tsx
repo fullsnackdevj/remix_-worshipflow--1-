@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { activeOnly } from "./activeMembers";
 import {
   LayoutGrid, Plus, X, ChevronRight, Check, Trash2,
   Pencil, Calendar, Users, AlertCircle, Clock, CheckCircle2,
@@ -248,7 +249,7 @@ onToast("success", "Event deleted");
 
   // Member search filtered list
   const filteredMembers = memberSearch.trim()
-    ? allMembers.filter(m => m.name?.toLowerCase().includes(memberSearch.toLowerCase()) && !fMembers.find(f => f.memberId === m.id))
+    ? activeOnly(allMembers).filter(m => m.name?.toLowerCase().includes(memberSearch.toLowerCase()) && !fMembers.find(f => f.memberId === m.id))
     : [];
 
   // ── Render ────────────────────────────────────────────────────────────────────

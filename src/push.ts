@@ -17,13 +17,13 @@ export function pickTokens(rows: DeviceRow[], p: PushTarget): string[] {
   return [...new Set(tokens)]; // one phone, one notification
 }
 
+/** The address a tapped push opens; the app reads it and shows that screen (see App). */
 export function deepLinkFor(type?: string, resourceId?: string, resourceDate?: string): string {
-  if (type === "new_song" && resourceId) return `/?notif=new_song&id=${resourceId}`;
-  if ((type === "new_event" || type === "updated_event") && resourceId) {
-    return `/?notif=${type}&id=${resourceId}${resourceDate ? `&date=${resourceDate}` : ""}`;
-  }
-  if (type === "access_request") return "/?notif=access_request";
-  return "/";
+  if (!type || type === "assembly_call" || type === "poke") return "/";
+  const q = new URLSearchParams({ notif: type });
+  if (resourceId) q.set("id", resourceId);
+  if (resourceDate) q.set("date", resourceDate);
+  return `/?${q}`;
 }
 
 /** The push service only accepts a full https address. */
