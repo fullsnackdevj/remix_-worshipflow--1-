@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { activeOnly } from "./activeMembers";
 import { SHOW_MINISTRY_HUB } from "./features";
 import { gsap } from "gsap";
 import { db } from "./firebase";
@@ -10,7 +11,7 @@ import BirthdayBanner from "./BirthdayBanner";
 import AssemblyBell from "./AssemblyBell";
 import { broadcastStatus } from "./broadcastSchedule";
 import { toSafeTitle } from "./utils/textFormatting";
-import { Music, Users, Calendar, NotepadText, ChevronRight, Clock, Bug, Lightbulb, CheckCircle2, AlertCircle, Shield, Bell, UserCheck, AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3, TrendingUp, ArrowUpRight, Star, BookOpen, Radio, ListMusic, Headphones, ListTodo, Music2, Flame, Copy, Check, Utensils, GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle, X } from "lucide-react";
+import { Cake, Music, Users, Calendar, NotepadText, ChevronRight, Clock, Bug, Lightbulb, CheckCircle2, Shield, Bell, UserCheck, AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3, TrendingUp, ArrowUpRight, Star, BookOpen, Radio, ListMusic, Headphones, ListTodo, Music2, Flame, Copy, Check, Utensils, GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle, X } from "lucide-react";
 import { formatMinistryScheduleForClipboard, copyTextToClipboard, getRoleLabel } from "./utils/rosterUtils";
 
 // Member, ScheduleMember, Schedule are imported from ./types
@@ -808,9 +809,16 @@ export default function AdminDashboard({
         schedules.forEach(s => { if (s.songLineup?.solemn) ids.add(s.songLineup.solemn); if (s.songLineup?.joyful) ids.add(s.songLineup.joyful); });
         return ids.size;
     }, [schedules]);
-    const isDismissed = (n: Note) => (n.reactions?.nevermind?.length ?? 0) > 0;
-    const openBugs = notes.filter(n => n.type === "bug" && !n.resolved && !isDismissed(n)).length;
-    const openFeqs = notes.filter(n => n.type === "feature" && !n.resolved && !isDismissed(n)).length;
+
+    // Birthdays card: who celebrates this month, and who is next
+    const monthBirthdays = activeOnly(members)
+        .filter(m => Number(m.birthdate?.slice(5, 7)) === today.getMonth() + 1)
+        .map(m => ({ name: m.name?.split(" ")[0] ?? "", day: Number(m.birthdate!.slice(8, 10)) }))
+        .sort((a, b) => a.day - b.day);
+    const nextBirthday = monthBirthdays.find(b => b.day >= today.getDate());
+    const birthdaySub = !nextBirthday ? "this month"
+        : nextBirthday.day === today.getDate() ? `${nextBirthday.name} today`
+            : `${nextBirthday.name} on the ${nextBirthday.day}${["th", "st", "nd", "rd"][nextBirthday.day % 10 > 3 || Math.floor(nextBirthday.day / 10) === 1 ? 0 : nextBirthday.day % 10]}`;
 
 
     const resolvedNotes = notes.filter(n => n.resolved).length;
@@ -1052,7 +1060,7 @@ export default function AdminDashboard({
                         { label: "Songs", icon: <Music size={18} />, tone: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300", value: songs.length, sub: `${songsUsed} in services`, onClick: () => onNavigate("songs") },
                         { label: "Members", icon: <Users size={18} />, tone: "bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300", value: members.length, sub: `${members.length} registered`, onClick: () => onNavigate("members") },
                         { label: "Events", icon: <Calendar size={18} />, tone: "bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300", value: totalEvents, sub: `${upcomingEvents.length} upcoming`, onClick: () => onNavigate("schedule", { list: true }) },
-                        { label: "Issues", icon: <AlertCircle size={18} />, tone: "bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300", value: openBugs + openFeqs, sub: `${openBugs} bugs · ${openFeqs} req` },
+                        { label: "Birthdays", icon: <Cake size={18} />, tone: "bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300", value: monthBirthdays.length, sub: birthdaySub, onClick: () => onNavigate("members") },
                     ]} />
                     {SHOW_MINISTRY_HUB && <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} />}
                     <TabbedCard labels={["Events", "Songs", "Team", "News"]}>
