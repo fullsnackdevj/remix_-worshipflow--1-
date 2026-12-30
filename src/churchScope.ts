@@ -162,3 +162,41 @@ export function scopedDb(db: Any, { church, mainAdmin = false }: Scope): Any {
     }),
   };
 }
+
+// ── Which database view a request gets ───────────────────────────────────────
+// With only one church there is nothing to keep apart, so requests use the database
+// directly. The filter switches on by itself once a second church exists.
+
+const MINUTE = 60_000;
+const remembered = new Map<string, { value: any; until: number }>();
+async function remember<T>(key: string, ms: number, now: number, read: () => Promise<T>): Promise<T> {
+  const hit = remembered.get(key);
+  if (hit && hit.until > now) return hit.value;
+  const value = await read();
+  remembered.set(key, { value, until: now + ms });
+  return value;
+}
+
+export interface Requester {
+  /** The signed-in person, or null for a public page. */
+  email: string | null;
+  mainAdmin?: boolean;
+  /** A preacher's share link: what it saves belongs to the church that made it. */
+  shareId?: string;
+}
+
+/** The church this request belongs to, and the database view to use for it. */
+export async function viewFor(db: Any, who: Requester, now = Date.now()): Promise<{ church: string; db: Any }> {
+  const source: [string, string] | null = who.email ? ["approved_users", who.email]
+    : who.shareId ? ["preachingShares", who.shareId] : null;
+  const church: string = source
+    ? await remember(`${source[0]}/${source[1]}`, 5 * MINUTE, now,
+      async () => (await db.collection(source[0]).doc(source[1]).get()).data()?.churchId || HOME_CHURCH)
+    : HOME_CHURCH;
+  const several = church !== HOME_CHURCH || await remember("several", MINUTE, now,
+    async () => (await db.collection("churches").limit(2).get()).size > 1);
+  return { church, db: several ? scopedDb(db, { church, mainAdmin: who.mainAdmin }) : db };
+}
+
+/** For tests. */
+export const forgetViews = () => remembered.clear();
