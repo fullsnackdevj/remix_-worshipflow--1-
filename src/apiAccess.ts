@@ -105,11 +105,14 @@ export function useRealRole(path: string, query: Fields, body: Fields, role: str
   if (body && "userRole" in body) body.userRole = role;
   if (body && "role" in body && (path === "/fcm-token" || path === "/activity/heartbeat")) body.role = role;
   if (query && "role" in query && path === "/notifications") query.role = role;
+  if (body && "isAdmin" in body) body.isAdmin = role === "admin" || role === "qa_specialist";
 }
 
 export interface Sender {
   me: () => Promise<Me | null>;                  // proven by the sign-in token
   role: (email: string) => Promise<string>;      // from the team list
+  /** Why this role may not make the change (see apiRoles.ts), or null. */
+  may?: (me: Me & { role: string }) => Promise<string | null>;
 }
 
 /**
@@ -126,8 +129,17 @@ export async function checkSender(method: string, path: string, query: Fields, b
       await note(method, routeShape(path), `not your ${field}`, save, now);
       return { status: 403, error: "This was sent for a different account. Please reload and sign in again." };
     }
-    if ((body && ("userRole" in body || "role" in body)) || (query && "role" in query))
-      useRealRole(path, query, body, await who.role(me.email));
+    const writes = method !== "GET" && method !== "HEAD";
+    const claims = (body && ("userRole" in body || "role" in body || "isAdmin" in body)) || (query && "role" in query);
+    if (!claims && !(writes && who.may)) return null;
+    const role = await who.role(me.email);
+    // The role check comes first: it must see the body as sent (a role being given to someone else)
+    const why = writes ? await who.may?.({ ...me, role }) : null;
+    if (why) {
+      await note(method, routeShape(path), "role not allowed", save, now);
+      return { status: 403, error: why };
+    }
+    useRealRole(path, query, body, role);
     return null;
   } catch (e) {
     console.error("[access] could not check the sender:", e);
