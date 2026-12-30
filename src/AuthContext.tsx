@@ -7,6 +7,7 @@ import {
     User,
 } from "firebase/auth";
 import { auth, googleProvider } from "./firebase";
+import { needsFreshSignIn, askAboutPushAgain } from "./freshSignIn";
 
 const ADMIN_EMAIL = "jayfullsnackdev@gmail.com";
 
@@ -135,6 +136,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (!u) {
                 setUser(null);
                 setStatus("unauthenticated");
+                return;
+            }
+
+            // Not while offline: they could not sign back in
+            if (navigator.onLine && needsFreshSignIn(u.metadata?.lastSignInTime)) {
+                askAboutPushAgain();
+                await logOut();
                 return;
             }
             setUser(u);
