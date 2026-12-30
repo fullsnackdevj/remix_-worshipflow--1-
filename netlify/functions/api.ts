@@ -1,9 +1,9 @@
-import type { Handler, HandlerEvent, HandlerContext } from "@netlify/functions";
+import type { Handler, HandlerEvent, HandlerContext, HandlerResponse } from "@netlify/functions";
 import admin from "firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 import { releaseNotes } from "../../releaseNotes";
 import { currentBroadcast, scheduleError } from "../../src/broadcastSchedule";
-import { recordAccess } from "../../src/apiAccess";
+import { guard, accessNeeded } from "../../src/apiAccess";
 import { pickTokens, deepLinkFor, fullLink } from "../../src/push";
 import { Resend } from "resend";
 
@@ -402,11 +402,22 @@ async function writeNotif(firestore: FirebaseFirestore.Firestore | null, payload
     } catch (e) { console.error("notif write failed", e); }
 }
 
-export const handler: Handler = async (event: HandlerEvent, _context: HandlerContext) => {
-    // Parse path: strip /.netlify/functions/api OR /api prefix
-    const rawPath = event.path
-        .replace(/^\/\.netlify\/functions\/api/, "")
-        .replace(/^\/api/, "") || "/";
+// The path without the /.netlify/functions/api or /api prefix
+const routeOf = (path: string) => path
+    .replace(/^\/\.netlify\/functions\/api/, "")
+    .replace(/^\/api/, "") || "/";
+
+// Team data must never be kept by the CDN: a kept copy is served without any sign-in check
+export const handler: Handler = async (event: HandlerEvent, context: HandlerContext) => {
+    const response = (await route(event, context)) as HandlerResponse;
+    if (accessNeeded(event.httpMethod, routeOf(event.path)) !== "public") {
+        response.headers = { ...response.headers, "Cache-Control": "private, no-store" };
+    }
+    return response;
+};
+
+const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => {
+    const rawPath = routeOf(event.path);
     const method = event.httpMethod;
     // Netlify may base64-encode large bodies — decode first to get the raw string
     let body: Record<string, any> = {};
@@ -459,14 +470,15 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
         } catch (e) { console.error("sign-in check failed:", e); return null; }
     };
 
-    // ─── ACCESS CHECK: RECORD ONLY ───────────────────────────────────────────────
-    // Notes which requests a sign-in rule would refuse. Every request still goes through.
+    // ─── SIGN-IN REQUIRED ────────────────────────────────────────────────────────
+    // Only the public pages' requests (see src/apiAccess.ts) work without an approved sign-in.
     if (firestore) {
-        await recordAccess(method, rawPath, {
+        const refused = await guard(method, rawPath, {
             email: signedInEmail,
             isOnTeam: async email => email === ADMIN_EMAIL || !!(await firestore.collection("approved_users").doc(email).get()).exists,
         }, (key, r) => firestore.collection("access_check").doc(key).set(
             { ...r, lastSeen: new Date().toISOString(), seen: admin.firestore.FieldValue.increment(1) }, { merge: true }));
+        if (refused) return json(refused.status, { error: refused.error });
     }
 
     // Managing the team is for admins only
