@@ -50,6 +50,7 @@ import {
   copyTextToClipboard,
   getRoleLabel,
 } from "./utils/rosterUtils";
+import { inChurch } from "./church";
 
 interface WorshipLeadersScheduleModalProps {
   isOpen: boolean;
@@ -335,7 +336,7 @@ export default function WorshipLeadersScheduleModal({
     }
 
     const safetyTimer = setTimeout(() => setIsLoading(false), 4000);
-    const q = query(collection(db, "worship_leader_schedules"), orderBy("date", "asc"));
+    const q = query(collection(db, inChurch("worship_leader_schedules")), orderBy("date", "asc"));
     const unsubscribe = onSnapshot(
       q,
       (snap) => {
@@ -367,7 +368,7 @@ export default function WorshipLeadersScheduleModal({
         if (pastItems.length > 0) {
           Promise.all(
             pastItems.map((pastItem) =>
-              deleteDoc(doc(db, "worship_leader_schedules", pastItem.id)).catch((e) =>
+              deleteDoc(doc(db, inChurch("worship_leader_schedules"), pastItem.id)).catch((e) =>
                 console.warn("Failed to auto-delete past rotation:", pastItem.id, e)
               )
             )
@@ -691,7 +692,7 @@ export default function WorshipLeadersScheduleModal({
       let savedToCloud = true;
       try {
         const firestoreData = JSON.parse(JSON.stringify(newItem));
-        await setDoc(doc(db, "worship_leader_schedules", docId), firestoreData);
+        await setDoc(doc(db, inChurch("worship_leader_schedules"), docId), firestoreData);
       } catch (dbErr) {
         savedToCloud = false;
         console.warn("Firestore save warning (persisting locally):", dbErr);
@@ -730,7 +731,7 @@ export default function WorshipLeadersScheduleModal({
       onConfirm: async () => {
         let deletedFromCloud = true;
         try {
-          await deleteDoc(doc(db, "worship_leader_schedules", item.id));
+          await deleteDoc(doc(db, inChurch("worship_leader_schedules"), item.id));
         } catch (e) {
           deletedFromCloud = false;
           console.warn("Firestore delete warning (removing locally):", e);
@@ -770,7 +771,7 @@ export default function WorshipLeadersScheduleModal({
           try {
             const batch = writeBatch(db);
             for (const it of chunk) {
-              batch.delete(doc(db, "worship_leader_schedules", it.id));
+              batch.delete(doc(db, inChurch("worship_leader_schedules"), it.id));
             }
             await batch.commit();
           } catch (e) {
@@ -1043,7 +1044,7 @@ export default function WorshipLeadersScheduleModal({
           const batch = writeBatch(db);
           for (const newItem of chunk) {
             const firestoreData = JSON.parse(JSON.stringify(newItem));
-            batch.set(doc(db, "worship_leader_schedules", newItem.id), firestoreData);
+            batch.set(doc(db, inChurch("worship_leader_schedules"), newItem.id), firestoreData);
           }
           await batch.commit();
         } catch (dbErr) {

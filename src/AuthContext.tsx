@@ -1,5 +1,6 @@
 import { authFetch } from "./authFetch";
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { setChurch } from "./church";
 import {
     onAuthStateChanged,
     signInWithPopup,
@@ -149,6 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setUser(u);
             // Admin always has access
             if (u.email === ADMIN_EMAIL) {
+                setChurch(); // the main admin belongs to the first church
                 setStatus("approved");
                 setUserRole("admin");
                 saveAuthCache(u, "admin");
@@ -160,6 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 const data = await res.json();
                 if (data.approved) {
                     const role = data.role ?? "member";
+                    setChurch(data.churchId);
                     setStatus("approved");
                     setUserRole(role);
                     saveAuthCache(u, role); // ✅ save for offline use

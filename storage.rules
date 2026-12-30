@@ -6,6 +6,15 @@ service firebase.storage {
       return request.auth != null && request.auth.token.email != null
         && firestore.exists(/databases/(default)/documents/approved_users/$(request.auth.token.email));
     }
+    function church() {
+      return firestore.get(/databases/(default)/documents/approved_users/$(request.auth.token.email)).data.get('churchId', 'project8');
+    }
+    function home() {
+      return member() && church() == 'project8';
+    }
+    function of(id) {
+      return member() && church() == id;
+    }
     function under(mb) {
       return request.resource.size < mb * 1024 * 1024;
     }
@@ -27,11 +36,18 @@ service firebase.storage {
       allow create: if resource == null && under(100);
     }
 
-    // Approved members, everywhere except the unused event folders
+    // The first church: everywhere except the other churches' and the unused event folders
     match /{folder}/{allPaths=**} {
-      allow read:           if member() && folder != 'events';
-      allow create, update: if member() && folder != 'events' && under(500);
-      allow delete:         if member() && folder != 'events';
+      allow read:           if home() && folder != 'events' && folder != 'churches';
+      allow create, update: if home() && folder != 'events' && folder != 'churches' && under(500);
+      allow delete:         if home() && folder != 'events' && folder != 'churches';
+    }
+
+    // Every other church has its own folder
+    match /churches/{churchId}/{allPaths=**} {
+      allow read:           if of(churchId);
+      allow create, update: if of(churchId) && under(500);
+      allow delete:         if of(churchId);
     }
 
   }

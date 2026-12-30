@@ -451,7 +451,7 @@ const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => 
         if (checkEmail === ADMIN_EMAIL) return json(200, { approved: true, role: "admin" });
         try {
             const doc = await firestore?.collection("approved_users").doc(checkEmail).get();
-            if (doc?.exists) return json(200, { approved: true, role: doc.data()?.role ?? "member" });
+            if (doc?.exists) return json(200, { approved: true, role: doc.data()?.role ?? "member", churchId: doc.data()?.churchId || HOME_CHURCH });
             return json(200, { approved: false });
         } catch { return json(200, { approved: false }); }
     }

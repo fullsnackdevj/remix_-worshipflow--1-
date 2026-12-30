@@ -16,6 +16,7 @@ import { ScheduleMember, Member } from "./types";
 import {
   X, Check, ChevronDown, Loader2,
 } from "lucide-react";
+import { inChurch } from "./church";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -62,7 +63,7 @@ export default function TeamTemplatesModal({ onClose, allMembers, onToast }: Pro
   const fetchTemplates = useCallback(async () => {
     setLoading(true);
     try {
-      const q = query(collection(db, "team_templates"), orderBy("createdAt", "desc"));
+      const q = query(collection(db, inChurch("team_templates")), orderBy("createdAt", "desc"));
       const snap = await getDocs(q);
       setTemplates(snap.docs.map(d => ({ id: d.id, ...d.data() } as TeamTemplate)));
     } catch (err: any) {
@@ -141,14 +142,14 @@ export default function TeamTemplatesModal({ onClose, allMembers, onToast }: Pro
 
     try {
       if (editingId) {
-        await updateDoc(doc(db, "team_templates", editingId), {
+        await updateDoc(doc(db, inChurch("team_templates"), editingId), {
           name: formName.trim(),
           musicians: sanitizedMusicians,
           updatedAt: Date.now(),
         });
         onToast(`"${formName.trim()}" updated!`, "success");
       } else {
-        await addDoc(collection(db, "team_templates"), {
+        await addDoc(collection(db, inChurch("team_templates")), {
           name: formName.trim(),
           musicians: sanitizedMusicians,
           createdAt: Date.now(),
@@ -174,7 +175,7 @@ export default function TeamTemplatesModal({ onClose, allMembers, onToast }: Pro
     setDeleting(t.id);
     setConfirmDeleteId(null);
     try {
-      await deleteDoc(doc(db, "team_templates", t.id));
+      await deleteDoc(doc(db, inChurch("team_templates"), t.id));
       setTemplates(prev => prev.filter(x => x.id !== t.id));
       onToast(`"${t.name}" deleted.`, "success");
     } catch (err: any) {
