@@ -1728,6 +1728,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                   user={user}
                   showToast={showToast}
                   setCurrentView={setCurrentView}
+                  onOpenEvent={id => openNotificationTarget("new_event", id)}
                   onNavigateToPlanner={({ boardId, cardId }) => {
                     // Empty strings = landing page nav → clear any pending deep-link
                     setPendingPlannerBoardId(boardId || null);

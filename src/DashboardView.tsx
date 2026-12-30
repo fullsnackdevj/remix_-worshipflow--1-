@@ -16,6 +16,7 @@ export interface DashboardViewProps {
   user: any;
   showToast: (type: string, msg: string) => void;
   setCurrentView: (view: string) => void;
+  onOpenEvent: (eventId: string) => void;
   onNavigateToPlanner?: (opts: { boardId: string; cardId: string }) => void;
   onOpenLineup?: () => void;
   lineupTrackCount?: number;
@@ -38,6 +39,7 @@ export default function DashboardView({
   showToast,
   setCurrentView,
   onNavigateToPlanner,
+  onOpenEvent,
   onOpenLineup,
   lineupTrackCount = 0,
   isLineupOpen = false,
@@ -68,7 +70,7 @@ export default function DashboardView({
       members={allMembers}
       schedules={allSchedules}
       notes={dashboardNotes}
-      onNavigate={(view: string, opts?: { boardId?: string; cardId?: string }) => {
+      onNavigate={(view: string, opts?: { boardId?: string; cardId?: string; eventId?: string; list?: boolean }) => {
         if (view === "admin" && !isAdmin) {
 showToast("warning", "Only the Admin can access the Admin Panel.");
           return;
@@ -79,6 +81,8 @@ showToast("warning", "Only the Admin can access the Admin Panel.");
           onNavigateToPlanner({ boardId: opts?.boardId ?? "", cardId: opts?.cardId ?? "" });
           return;
         }
+        if (opts?.eventId) { onOpenEvent(opts.eventId); return; }
+        if (opts?.list) { try { sessionStorage.setItem("wf_open_schedule_list", "1"); } catch {} }
         setCurrentView(view);
       }}
       canAddSong={canAddSong}

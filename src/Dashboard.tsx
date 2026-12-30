@@ -48,7 +48,7 @@ interface Song { id: string; title: string; artist: string; created_at?: string;
 interface Props {
     isAdmin: boolean; userRole: string; userName: string; userPhoto: string; userEmail: string; userId: string;
     songs: Song[]; members: Member[]; schedules: Schedule[]; notes: Note[];
-    onNavigate: (view: string, opts?: { boardId?: string; cardId?: string }) => void;
+    onNavigate: (view: string, opts?: { boardId?: string; cardId?: string; eventId?: string; list?: boolean }) => void;
     canAddSong?: boolean; canWriteSchedule?: boolean; canAddMember?: boolean;
   onOpenLineup?: () => void;
   lineupTrackCount?: number;

@@ -151,7 +151,9 @@ const [formPick, setFormPick] = useState("");
 const [detailTab, setDetailTab] = useState<"team" | "songs" | "notes">("team");
 const [showPreviewBeforeSave, setShowPreviewBeforeSave] = useState(false);
 const [previewTab, setPreviewTab] = useState<"summary" | "email">("summary");
-const [scheduleView, setScheduleView] = useState<"month" | "list">("month");
+// The dashboard's Events card asks for the list
+const [scheduleView, setScheduleView] = useState<"month" | "list">(() => { try { return sessionStorage.getItem("wf_open_schedule_list") ? "list" : "month"; } catch { return "month"; } });
+useEffect(() => { try { sessionStorage.removeItem("wf_open_schedule_list"); } catch {} }, []);
 
   // ── Ministry Hub assigned cards ───────────────────────────────────────────
   type MyPlannerCard = {
