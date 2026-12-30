@@ -12,6 +12,10 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/lora": "^6.0.1",
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@fontsource/atkinson-hyperlegible": "^6.0.0",
+    "@fontsource/poppins": "^6.0.0",
     "@google/genai": "^1.29.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",

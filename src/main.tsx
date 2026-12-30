@@ -8,6 +8,17 @@ import './themes/nordvpn.css';
 import './themes/glass.css';
 import './themes/midnight-violet.css'; // the default look: black, dark violet, purple accent
 import './themes/accent-themes.css';   // Ocean, Rose, Emerald, Amber
+import './themes/text-prefs.css';      // font and text size from Settings
+import './textPrefs';
+import '@fontsource-variable/nunito';
+import '@fontsource-variable/lora';
+import '@fontsource/poppins/400.css';
+import '@fontsource/poppins/500.css';
+import '@fontsource/poppins/600.css';
+import '@fontsource/poppins/700.css';
+import '@fontsource/poppins/800.css';
+import '@fontsource/atkinson-hyperlegible/400.css';
+import '@fontsource/atkinson-hyperlegible/700.css';
 import { ThemeProvider } from './ThemeContext.tsx';
 import { AuthProvider, useAuth } from './AuthContext.tsx';
 import LoginPage from './LoginPage.tsx';

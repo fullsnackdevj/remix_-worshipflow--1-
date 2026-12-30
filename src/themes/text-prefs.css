@@ -1,0 +1,51 @@
+/**
+ * Each person's font and text size (Settings). html[data-font] / html[data-text] pick them.
+ * Only text changes size: spacing and layout stay as designed.
+ */
+html[data-font="rounded"]   { --font-sans: "Nunito Variable", ui-rounded, system-ui, sans-serif; }
+html[data-font="geometric"] { --font-sans: "Poppins", system-ui, sans-serif; }
+html[data-font="serif"]     { --font-sans: "Lora Variable", Georgia, serif; }
+html[data-font="readable"]  { --font-sans: "Atkinson Hyperlegible", Verdana, sans-serif; }
+html[data-font], html[data-font] body { font-family: var(--font-sans); }
+
+html[data-text="small"] { --wf-ts: 0.92; }
+html[data-text="large"] { --wf-ts: 1.12; }
+html[data-text="xlarge"] { --wf-ts: 1.22; }
+
+html[data-text] {
+  --text-xs: calc(0.75rem * var(--wf-ts));
+  --text-sm: calc(0.875rem * var(--wf-ts));
+  --text-base: calc(1rem * var(--wf-ts));
+  --text-lg: calc(1.125rem * var(--wf-ts));
+  --text-xl: calc(1.25rem * var(--wf-ts));
+  --text-2xl: calc(1.5rem * var(--wf-ts));
+  --text-3xl: calc(1.875rem * var(--wf-ts));
+  --text-4xl: calc(2.25rem * var(--wf-ts));
+}
+html[data-text] body { font-size: calc(1rem * var(--wf-ts)); }
+
+/* The fixed pixel sizes used around the app */
+html[data-text] .text-\[7px\] { font-size: calc(7px * var(--wf-ts)); }
+html[data-text] .text-\[8px\] { font-size: calc(8px * var(--wf-ts)); }
+html[data-text] .text-\[8\.5px\] { font-size: calc(8.5px * var(--wf-ts)); }
+html[data-text] .text-\[9px\] { font-size: calc(9px * var(--wf-ts)); }
+html[data-text] .text-\[10px\] { font-size: calc(10px * var(--wf-ts)); }
+html[data-text] .text-\[10\.5px\] { font-size: calc(10.5px * var(--wf-ts)); }
+html[data-text] .text-\[11px\] { font-size: calc(11px * var(--wf-ts)); }
+html[data-text] .text-\[11\.5px\] { font-size: calc(11.5px * var(--wf-ts)); }
+html[data-text] .text-\[12px\] { font-size: calc(12px * var(--wf-ts)); }
+html[data-text] .text-\[12\.5px\] { font-size: calc(12.5px * var(--wf-ts)); }
+html[data-text] .text-\[13px\] { font-size: calc(13px * var(--wf-ts)); }
+html[data-text] .text-\[13\.5px\] { font-size: calc(13.5px * var(--wf-ts)); }
+html[data-text] .text-\[14px\] { font-size: calc(14px * var(--wf-ts)); }
+html[data-text] .text-\[14\.5px\] { font-size: calc(14.5px * var(--wf-ts)); }
+html[data-text] .text-\[15px\] { font-size: calc(15px * var(--wf-ts)); }
+html[data-text] .text-\[17px\] { font-size: calc(17px * var(--wf-ts)); }
+html[data-text] .text-\[19px\] { font-size: calc(19px * var(--wf-ts)); }
+html[data-text] .text-\[21px\] { font-size: calc(21px * var(--wf-ts)); }
+html[data-text] .text-\[22px\] { font-size: calc(22px * var(--wf-ts)); }
+html[data-text] .text-\[28px\] { font-size: calc(28px * var(--wf-ts)); }
+html[data-text] .text-\[40px\] { font-size: calc(40px * var(--wf-ts)); }
+@media (width >= 40rem) { html[data-text] .sm\:text-\[19px\] { font-size: calc(19px * var(--wf-ts)); } }
+@media (width >= 40rem) { html[data-text] .sm\:text-\[21px\] { font-size: calc(21px * var(--wf-ts)); } }
+@media (width >= 48rem) { html[data-text] .md\:text-\[10px\] { font-size: calc(10px * var(--wf-ts)); } }

@@ -1,6 +1,7 @@
 // Each person's own settings, saved on their device.
 import React, { useState } from "react";
 import { useTheme, AppTheme } from "./ThemeContext";
+import { FONTS, SIZES, readPref, savePref } from "./textPrefs";
 
 // Tile colours are written out: each tile shows its own theme, whatever theme is active
 const THEMES: { id: AppTheme; name: string; accent: string; dark: [string, string]; light: string }[] = [
@@ -23,6 +24,8 @@ interface Props {
 export default function SettingsView({ isDarkMode, onDarkMode, onEnableNotifications }: Props) {
   const { theme, setTheme } = useTheme();
   const [state, setState] = useState(permission);
+  const [font, setFont] = useState(() => readPref("font"));
+  const [size, setSize] = useState(() => readPref("text"));
   const on = state === "granted";
   const enable = async () => { await onEnableNotifications(); setState(permission()); };
   const note = on ? "On for this device. To turn them off, use your device settings."
@@ -59,7 +62,30 @@ export default function SettingsView({ isDarkMode, onDarkMode, onEnableNotificat
         })}
       </div>
 
-      <div className={`${CARD} flex items-center gap-3 px-4 py-3`}>
+      <h2 className="mt-2 text-sm font-extrabold text-gray-900 dark:text-white">Font</h2>
+      <div role="group" aria-label="Font" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        {FONTS.map(f => (
+          <button key={f.id} type="button" onClick={() => { savePref("font", f.id); setFont(f.id); }} aria-pressed={font === f.id}
+            className={`px-3 py-3 rounded-2xl bg-white dark:bg-gray-800 border-2 ${font === f.id ? "border-indigo-500" : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-500"}`}>
+            <span className="block text-2xl font-bold leading-tight text-gray-900 dark:text-white" style={{ fontFamily: f.family }}>Aa</span>
+            <span className="block mt-1 text-[13px] font-bold text-gray-500 dark:text-gray-400">{f.name}</span>
+          </button>
+        ))}
+      </div>
+
+      <h2 className="mt-2 text-sm font-extrabold text-gray-900 dark:text-white">Text size</h2>
+      <div role="group" aria-label="Text size" className={`${CARD} grid grid-cols-4 p-1`}>
+        {SIZES.map(s => (
+          <button key={s.id} type="button" onClick={() => { savePref("text", s.id); setSize(s.id); }} aria-pressed={size === s.id}
+            className={`min-h-[56px] flex flex-col items-center justify-end pb-1.5 rounded-xl font-bold ${size === s.id ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"}`}>
+            {/* fixed sizes: these show the difference between the choices */}
+            <span className="leading-none" style={{ fontSize: s.sample }}>A</span>
+            <span className="mt-1" style={{ fontSize: 12 }}>{s.name}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className={`${CARD} mt-2 flex items-center gap-3 px-4 py-3`}>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-bold text-gray-900 dark:text-white">Notifications</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{note}</p>
