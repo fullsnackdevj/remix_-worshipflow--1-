@@ -10,21 +10,80 @@ service cloud.firestore {
     function role() {
       return get(/databases/$(database)/documents/approved_users/$(request.auth.token.email)).data.get('role', 'member');
     }
+    // Which church the account belongs to. No mark means the first church.
+    function church() {
+      return get(/databases/$(database)/documents/approved_users/$(request.auth.token.email)).data.get('churchId', 'project8');
+    }
+    // The first church's data is at the top level; every other church's is under churches/{id}
+    function home() {
+      return member() && church() == 'project8';
+    }
+    function of(id) {
+      return member() && church() == id;
+    }
+    function leaderOrAbove() {
+      return role() in ['admin', 'qa_specialist', 'leader', 'planning_lead'];
+    }
     function me(userId) {
       return member() && request.auth.uid == userId;
     }
 
+    // ── The first church ──────────────────────────────────────────────────────
     match /chat_channels/{channelId}/messages/{msgId} {
-      allow read: if member();
+      allow read: if home();
       allow write: if false;
     }
 
     // Who has read each channel: lets "read" follow a person to their other devices
     match /chat_channels/{channelId}/seen_receipts/{userId} {
-      allow read:  if member();
-      allow write: if me(userId);
+      allow read:  if home();
+      allow write: if home() && request.auth.uid == userId;
     }
 
+    match /wfPlaylists/{playlistId} {
+      allow read, write: if home();
+    }
+
+    match /team_templates/{templateId} {
+      allow read, write: if home();
+    }
+
+    // Saved by the server only
+    match /leaves/{leaveId} {
+      allow read:  if home();
+      allow write: if false;
+    }
+
+    match /worship_leader_schedules/{itemId} {
+      allow read:  if home();
+      allow write: if home() && leaderOrAbove();
+    }
+
+    // ── Every other church: its own space, for its own people ─────────────────
+    match /churches/{churchId} {
+      allow read:  if of(churchId);
+      allow write: if false;
+
+      match /chat_channels/{channelId}/messages/{msgId} {
+        allow read: if of(churchId);
+      }
+      match /chat_channels/{channelId}/seen_receipts/{userId} {
+        allow read:  if of(churchId);
+        allow write: if of(churchId) && request.auth.uid == userId;
+      }
+      match /team_templates/{templateId} {
+        allow read, write: if of(churchId);
+      }
+      match /leaves/{leaveId} {
+        allow read: if of(churchId);
+      }
+      match /worship_leader_schedules/{itemId} {
+        allow read:  if of(churchId);
+        allow write: if of(churchId) && leaderOrAbove();
+      }
+    }
+
+    // ── Each person's own ─────────────────────────────────────────────────────
     match /users/{userId}/bibleCollection/{docId} {
       allow read, write: if me(userId);
     }
@@ -32,11 +91,7 @@ service cloud.firestore {
       allow read, write: if me(userId);
     }
 
-    match /wfPlaylists/{playlistId} {
-      allow read, write: if member();
-    }
-
-    // Public: the shared playlist link and the live screen (OBS has no sign-in)
+    // ── Public: the shared playlist link and the live screen (OBS has no sign-in)
     match /sharedPlaylists/{slug} {
       allow read:  if true;
       allow write: if false;
@@ -47,22 +102,7 @@ service cloud.firestore {
     }
     match /media_library/{itemId} {
       allow read:  if true;
-      allow write: if member();
-    }
-
-    match /team_templates/{templateId} {
-      allow read, write: if member();
-    }
-
-    // Saved by the server only
-    match /leaves/{leaveId} {
-      allow read:  if member();
-      allow write: if false;
-    }
-
-    match /worship_leader_schedules/{itemId} {
-      allow read:  if member();
-      allow write: if member() && role() in ['admin', 'qa_specialist', 'leader', 'planning_lead'];
+      allow write: if home();
     }
 
     // Everything else, including events and notifications, is closed to the app

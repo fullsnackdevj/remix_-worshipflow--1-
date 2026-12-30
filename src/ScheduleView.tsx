@@ -14,6 +14,7 @@ import {
   ChevronLeft, ChevronRight, Plus, Calendar, List, X, Settings,
   Copy, Pencil, Lock, Users, Sun, Music, BookOpen, Mail, Eye, Loader2, Heart, SquareKanban, ExternalLink, CheckCircle2, Trash2, Check,
 } from "lucide-react";
+import { inChurch } from "./church";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function eventEmoji(name: string): string {
@@ -195,7 +196,7 @@ const [assignMusiciansManual, setAssignMusiciansManual] = useState(false);
 
 const fetchTeamTemplates = useCallback(async () => {
   try {
-    const q = query(collection(db, "team_templates"), orderBy("createdAt", "desc"));
+    const q = query(collection(db, inChurch("team_templates")), orderBy("createdAt", "desc"));
     const snap = await getDocs(q);
     setTeamTemplates(snap.docs.map(d => ({ id: d.id, ...d.data() } as TeamTemplate)));
   } catch { /* offline / no templates yet — silent */ }
@@ -204,7 +205,7 @@ const fetchTeamTemplates = useCallback(async () => {
 const [leaves, setLeaves] = useState<any[]>([]);
 const fetchLeaves = useCallback(async () => {
   try {
-    const q = query(collection(db, "leaves"));
+    const q = query(collection(db, inChurch("leaves")));
     const snap = await getDocs(q);
     setLeaves(snap.docs.map(d => ({ id: d.id, ...d.data() })));
   } catch { /* silent */ }
@@ -348,7 +349,7 @@ showToast("success", `Birthday wish sent to ${bdayModal.member.name.split("")[0]
     Promise.all(
       celebrantsToday.map(async bm => {
         try {
-          const snap = await getDoc(doc(db, "birthday_reactions", `${bm.id}_${today}`));
+          const snap = await getDoc(doc(db, inChurch("birthday_reactions"), `${bm.id}_${today}`));
           if (!snap.exists()) return { id: bm.id, greeted: false };
           const data = snap.data();
           const wisherHas = (data.wishers ?? []).includes(uid);
@@ -1883,7 +1884,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                                               // Auto-dismiss confirm after 3s
                                               setTimeout(() => setDeletingTemplateId(prev => prev === t.id ? null : prev), 3000);
                                             } else {
-                                              await deleteDoc(doc(db, "team_templates", t.id));
+                                              await deleteDoc(doc(db, inChurch("team_templates"), t.id));
                                               if (selectedTemplateId === t.id) { setSelectedTemplateId(""); setEditSchedMusicians([]); }
                                               setDeletingTemplateId(null);
                                               fetchTeamTemplates();

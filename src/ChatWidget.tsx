@@ -6,6 +6,7 @@ import {
   MessageSquare, X, Send, Trash2, Reply, AtSign, Search, Settings, Paperclip, Smile, Pin, PinOff, ImageIcon, Link2, ExternalLink, Code2, Pencil, Check, ChevronUp, ChevronDown, MoreVertical, Mic2, Music, Bug, Lightbulb
 } from "lucide-react";
 import type { Member } from "./types";
+import { inChurch } from "./church";
 
 // ── Channel type & defaults ──────────────────────────────────────────────────
 export type ChatChannel = {
@@ -493,7 +494,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     if (!userId || !lastMsgId || lastMsgId.startsWith("_opt_")) return;
     try {
       await setDoc(
-        doc(db, "chat_channels", channelId, "seen_receipts", userId),
+        doc(db, inChurch("chat_channels"), channelId, "seen_receipts", userId),
         { userId, userName, userPhoto: userPhoto || "", lastMsgId, seenAt: Date.now() }
       );
     } catch { /* ignore — best-effort */ }
@@ -503,7 +504,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   useEffect(() => {
     if (!userId) return;
     const unsub = onSnapshot(
-      collection(db, "chat_channels", activeChannel, "seen_receipts"),
+      collection(db, inChurch("chat_channels"), activeChannel, "seen_receipts"),
       snap => {
         const receipts = snap.docs.map(d => d.data() as SeenReceipt).filter(r => !!r.lastMsgId);
         setSeenReceipts(prev => ({ ...prev, [activeChannel]: receipts }));
@@ -517,7 +518,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   useEffect(() => {
     if (!userId) return;
     const unsub = onSnapshot(
-      collection(db, "chat_channels", devActiveChannel, "seen_receipts"),
+      collection(db, inChurch("chat_channels"), devActiveChannel, "seen_receipts"),
       snap => {
         const receipts = snap.docs.map(d => d.data() as SeenReceipt).filter(r => !!r.lastMsgId);
         setDevSeenReceipts(prev => ({ ...prev, [devActiveChannel]: receipts }));
@@ -556,7 +557,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     if (cached.length > 0) { setMessages(cached); setSettled(true); }
     else setSettled(false);
     const unsub = onSnapshot(
-      query(collection(db, "chat_channels", activeChannel, "messages"), orderBy("createdAt", "asc"), limitToLast(50)),
+      query(collection(db, inChurch("chat_channels"), activeChannel, "messages"), orderBy("createdAt", "asc"), limitToLast(50)),
       snap => {
         if (!mountedRef.current) return;
         const serverMsgs: ChatMessage[] = snap.docs.map(d => {
@@ -621,7 +622,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     // Team channels
     CH.forEach(ch => {
       subs.push(onSnapshot(
-        query(collection(db, "chat_channels", ch.id, "messages"), orderBy("createdAt", "asc"), limitToLast(1)),
+        query(collection(db, inChurch("chat_channels"), ch.id, "messages"), orderBy("createdAt", "asc"), limitToLast(1)),
         async snap => {
           if (snap.empty) return;
           const msgDoc = snap.docs[0];
@@ -636,7 +637,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           if (isViewing) return;
           // Cross-device check: verify Firestore seen_receipts so messages already read on another device/session don't show a red dot
           try {
-            const receiptSnap = await getDoc(doc(db, "chat_channels", ch.id, "seen_receipts", userId));
+            const receiptSnap = await getDoc(doc(db, inChurch("chat_channels"), ch.id, "seen_receipts", userId));
             if (receiptSnap.exists()) {
               const r = receiptSnap.data() as { lastMsgId?: string; seenAt?: number };
               if (r.lastMsgId === msgDoc.id || (typeof r.seenAt === "number" && r.seenAt >= lastTs)) {
@@ -666,7 +667,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     // Dev channels
     DEV_CHANNELS.forEach(ch => {
       subs.push(onSnapshot(
-        query(collection(db, "chat_channels", ch.id, "messages"), orderBy("createdAt", "asc"), limitToLast(1)),
+        query(collection(db, inChurch("chat_channels"), ch.id, "messages"), orderBy("createdAt", "asc"), limitToLast(1)),
         async snap => {
           if (snap.empty) return;
           const msgDoc = snap.docs[0];
@@ -683,7 +684,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           if (isViewing) return;
           // Cross-device check via Firestore seen_receipts
           try {
-            const receiptSnap = await getDoc(doc(db, "chat_channels", ch.id, "seen_receipts", userId));
+            const receiptSnap = await getDoc(doc(db, inChurch("chat_channels"), ch.id, "seen_receipts", userId));
             if (receiptSnap.exists()) {
               const r = receiptSnap.data() as { lastMsgId?: string; seenAt?: number };
               if (r.lastMsgId === msgDoc.id || (typeof r.seenAt === "number" && r.seenAt >= lastTs)) {
@@ -733,7 +734,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     if (!open || sidebarView !== "dev" || !inThread) return;
     setDevSettled(false);
     const unsub = onSnapshot(
-      query(collection(db, "chat_channels", devActiveChannel, "messages"), orderBy("createdAt", "asc"), limitToLast(50)),
+      query(collection(db, inChurch("chat_channels"), devActiveChannel, "messages"), orderBy("createdAt", "asc"), limitToLast(50)),
       snap => {
         if (!mountedRef.current) return;
         const serverMsgs: ChatMessage[] = snap.docs.map(d => {

@@ -5,6 +5,7 @@ import { popupPrimary, popupSecondary } from "./PopupCard";
 import { db } from "./firebase";
 import { doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, onSnapshot } from "firebase/firestore";
 import { Member } from "./types";
+import { inChurch } from "./church";
 
 // ── Role theme config ─────────────────────────────────────────────────────────
 interface RoleTheme {
@@ -139,7 +140,7 @@ export default function BirthdayCard({
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }); // YYYY-MM-DD
   const docId = `${member.id}_${today}`;
-  const reactDocRef = doc(db, "birthday_reactions", docId);
+  const reactDocRef = doc(db, inChurch("birthday_reactions"), docId);
 
   const MAX_WISHES = 1; // max wishes one user can send per celebrant per day
 

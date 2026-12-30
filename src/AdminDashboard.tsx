@@ -13,6 +13,7 @@ import { broadcastStatus } from "./broadcastSchedule";
 import { toSafeTitle } from "./utils/textFormatting";
 import { Cake, Music, Users, Calendar, NotepadText, ChevronRight, Clock, Bug, Lightbulb, CheckCircle2, Shield, Bell, UserCheck, AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3, TrendingUp, ArrowUpRight, Star, BookOpen, Radio, ListMusic, Headphones, ListTodo, Music2, Flame, Copy, Check, Utensils, GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle, X } from "lucide-react";
 import { formatMinistryScheduleForClipboard, copyTextToClipboard, getRoleLabel } from "./utils/rosterUtils";
+import { inChurch } from "./church";
 
 // Member, ScheduleMember, Schedule are imported from ./types
 interface Song { id: string; title: string; artist: string; created_at?: string; }
@@ -583,7 +584,7 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
             if (cached) setItems(JSON.parse(cached));
         } catch {}
 
-        const q = query(collection(db, "worship_leader_schedules"), orderBy("date", "asc"));
+        const q = query(collection(db, inChurch("worship_leader_schedules")), orderBy("date", "asc"));
         const unsub = onSnapshot(q, (snap) => {
             const fetched = snap.docs.map(d => ({ id: d.id, ...d.data() })) as WorshipLeaderScheduleItem[];
             const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });

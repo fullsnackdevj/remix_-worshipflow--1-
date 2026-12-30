@@ -6,6 +6,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import type { TeamNote } from "./NotesPanel";
+import { inChurch } from "./church";
 
 // ── Timestamp helper (module-scope so cache seed can use it too) ──────────────
 // Safely converts any of: ISO string | Firestore Timestamp | {seconds,nanoseconds} | null → ISO string
@@ -92,7 +93,7 @@ export function useRealtimeNotes(_userId: string | null | undefined) {
     // Filtering deletedAt client-side is safe: soft-deleted docs are rare and the
     // deletedIdsRef guard already handles the optimistic-delete window.
     const q = query(
-      collection(db, "team_notes"),
+      collection(db, inChurch("team_notes")),
       orderBy("createdAt", "desc"),
       limit(200), // cap reads — avoids unbounded fetches as notes grow
     );

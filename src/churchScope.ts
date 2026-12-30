@@ -1,18 +1,17 @@
-// Keeps each church's records apart. The server talks to the database through this wrapper,
-// so one place decides what a church can see and change, not hundreds of routes.
-// It covers the calls the server makes: collection, doc, where, orderBy, limit, get, add,
-// set, update, delete, batch and runTransaction.
+// Keeps each church's data apart. The first church's data stays where it has always been;
+// every other church has its own space under churches/{id}/. The server talks to the
+// database through this view, so one place decides where a church reads and writes.
 
-/** Records saved before churches existed carry no mark and belong here. */
+/** The church that was here first. Its records stay at the top level. */
 export const HOME_CHURCH = "project8";
 
-// Not tied to a church: the tag list, the church list, server bookkeeping, and each
-// person's own folder (already limited to its owner by the sender check)
-const SHARED = new Set(["tags", "churches", "access_check", "live_state", "chat_rate_limits", "users"]);
+// The same for everyone: the church list, server bookkeeping, and each person's own folder
+const SHARED = new Set(["churches", "access_check", "live_state", "chat_rate_limits", "users"]);
 // Every church reads these; only the church that added one may change it
-const LIBRARY = new Set(["songs"]);
-// Fixed names that every church would otherwise share, such as a date
-const KEYED = new Set(["verseOfDay", "assembly_cooldown", "live_stage", "event_manager"]);
+const LIBRARY = new Set(["songs", "tags"]);
+// One list for all churches, because sign-in and public links must find a record before the
+// church is known. Each church sees and changes only its own.
+const DIRECTORY = new Set(["approved_users", "pending_users", "preachingShares", "sharedPlaylists"]);
 
 export class OtherChurch extends Error {
   constructor(path: string) { super(`belongs to another church: ${path}`); }
@@ -20,33 +19,40 @@ export class OtherChurch extends Error {
 
 export interface Scope {
   church: string;
-  /** The main admin may change any church's songs. */
+  /** The main admin may change any church's songs and tags. */
   mainAdmin?: boolean;
 }
 
 type Any = any;
 
-export function scopedDb(db: Any, { church, mainAdmin = false }: Scope): Any {
-  const home = church === HOME_CHURCH;
-  const owner = (data: Any): string => data?.churchId || HOME_CHURCH;
+/** Where a church's records live, e.g. "schedules" or "churches/abc/schedules". */
+export const pathFor = (church: string, path: string) => {
+  const root = path.split("/")[0];
+  return church === HOME_CHURCH || SHARED.has(root) || LIBRARY.has(root) || DIRECTORY.has(root)
+    ? path : `churches/${church}/${path}`;
+};
 
+export function scopedDb(db: Any, { church, mainAdmin = false }: Scope): Any {
   const rootOf = (path: string) => path.split("/")[0];
-  const canSee = (root: string, data: Any) => SHARED.has(root) || LIBRARY.has(root) || owner(data) === church;
-  const canChange = (root: string, data: Any) =>
-    SHARED.has(root) || (LIBRARY.has(root) && mainAdmin) || owner(data) === church;
-  const stamp = (root: string, data: Any) => SHARED.has(root) ? data : { ...data, churchId: church };
+  const marked = (path: string) => LIBRARY.has(rootOf(path)) || DIRECTORY.has(rootOf(path));
+  const owner = (data: Any): string => data?.churchId || HOME_CHURCH;
+  const canSee = (path: string, data: Any) => !DIRECTORY.has(rootOf(path)) || owner(data) === church;
+  const canChange = (path: string, data: Any) =>
+    (LIBRARY.has(rootOf(path)) && mainAdmin) || owner(data) === church;
+  const stamp = (data: Any) => ({ ...data, churchId: church });
   // An edit must never move a record to another church
-  const keep = (root: string, data: Any) => {
-    if (SHARED.has(root) || !data || !("churchId" in data)) return data;
+  const keep = (data: Any) => {
+    if (!data || !("churchId" in data)) return data;
     const { churchId: _ignored, ...rest } = data;
     return rest;
   };
-  const check = (ref: Any, snap: Any) => {
-    if (snap.exists && !canChange(rootOf(ref.path), snap.data())) throw new OtherChurch(ref.path);
+  const check = (path: string, snap: Any) => {
+    if (snap.exists && !canChange(path, snap.data())) throw new OtherChurch(path);
   };
 
+  // Only marked records need wrapping; a church's own space is used as it is
   const docSnap = (snap: Any) => {
-    const visible = snap.exists && canSee(rootOf(snap.ref.path), snap.data());
+    const visible = snap.exists && canSee(snap.ref.path, snap.data());
     return {
       id: snap.id,
       ref: docRef(snap.ref),
@@ -56,82 +62,75 @@ export function scopedDb(db: Any, { church, mainAdmin = false }: Scope): Any {
     };
   };
 
-  const docRef = (real: Any): Any => {
-    const root = rootOf(real.path);
-    return {
-      real,
-      id: real.id,
-      path: real.path,
-      collection: (name: string) => collectionRef(real.collection(name)),
-      get: async () => docSnap(await real.get()),
-      async set(data: Any, options?: Any) {
-        check(real, await real.get());
-        return options ? real.set(stamp(root, data), options) : real.set(stamp(root, data));
-      },
-      async update(data: Any) {
-        check(real, await real.get());
-        return real.update(keep(root, data));
-      },
-      async delete() {
-        check(real, await real.get());
-        return real.delete();
-      },
-    };
-  };
+  const docRef = (real: Any): Any => ({
+    real,
+    id: real.id,
+    path: real.path,
+    collection: (name: string) => real.collection(name),
+    get: async () => docSnap(await real.get()),
+    async set(data: Any, options?: Any) {
+      check(real.path, await real.get());
+      return options ? real.set(stamp(data), options) : real.set(stamp(data));
+    },
+    async update(data: Any) {
+      check(real.path, await real.get());
+      return real.update(keep(data));
+    },
+    async delete() {
+      check(real.path, await real.get());
+      return real.delete();
+    },
+  });
 
-  // `plain`: no sorting or ranges, so the database can filter by church without an index
-  const query = (real: Any, root: string, plain: boolean): Any => ({
-    where: (field: string, op: string, value: unknown) =>
-      query(real.where(field, op, value), root, plain && (op === "==" || op === "in" || op === "array-contains")),
-    orderBy: (...args: unknown[]) => query(real.orderBy(...args), root, false),
-    limit: (n: number) => query(real.limit(n), root, plain),
-    limitToLast: (n: number) => query(real.limitToLast(n), root, plain),
+  const query = (real: Any, path: string): Any => ({
+    where: (...args: unknown[]) => query(real.where(...args), path),
+    orderBy: (...args: unknown[]) => query(real.orderBy(...args), path),
+    limit: (n: number) => query(real.limit(n), path),
     async get() {
-      // The home church cannot ask the database for its mark: older records have none
-      const narrowed = plain && !home && !SHARED.has(root) && !LIBRARY.has(root)
-        ? real.where("churchId", "==", church) : real;
-      const snap = await narrowed.get();
-      const docs = snap.docs.filter((d: Any) => canSee(root, d.data())).map(docSnap);
+      const snap = await real.get();
+      const docs = snap.docs.filter((d: Any) => canSee(path, d.data())).map(docSnap);
       return { docs, size: docs.length, empty: docs.length === 0, forEach: (fn: (d: Any) => void) => docs.forEach(fn) };
     },
   });
 
-  const collectionRef = (real: Any): Any => {
-    const root = rootOf(real.path);
-    return {
-      ...query(real, root, true),
-      id: real.id,
-      path: real.path,
-      doc(id?: string) {
-        if (id === undefined) return docRef(real.doc());
-        return docRef(real.doc(!home && KEYED.has(real.path) ? `${church}_${id}` : id));
-      },
-      add: async (data: Any) => docRef(await real.add(stamp(root, data))),
-    };
-  };
+  const markedCollection = (real: Any): Any => ({
+    ...query(real, real.path),
+    id: real.id,
+    path: real.path,
+    doc: (id?: string) => docRef(id === undefined ? real.doc() : real.doc(id)),
+    add: async (data: Any) => docRef(await real.add(stamp(data))),
+  });
 
-  const write = (target: Any, kind: "set" | "update" | "delete", ref: Any, data?: Any, options?: Any) => {
-    const root = rootOf(ref.path);
+  type Kind = "set" | "update" | "delete";
+  const write = (target: Any, kind: Kind, ref: Any, data?: Any, options?: Any) => {
+    if (!ref.real) return options ? target[kind](ref, data, options) : kind === "delete" ? target.delete(ref) : target[kind](ref, data);
     if (kind === "delete") return target.delete(ref.real);
-    if (kind === "update") return target.update(ref.real, keep(root, data));
-    return options ? target.set(ref.real, stamp(root, data), options) : target.set(ref.real, stamp(root, data));
+    if (kind === "update") return target.update(ref.real, keep(data));
+    return options ? target.set(ref.real, stamp(data), options) : target.set(ref.real, stamp(data));
   };
 
   return {
-    collection: (name: string) => collectionRef(db.collection(name)),
-    doc: (path: string) => docRef(db.doc(path)),
+    collection(name: string) {
+      const real = db.collection(pathFor(church, name));
+      return marked(name) ? markedCollection(real) : real;
+    },
+    doc(path: string) {
+      const real = db.doc(pathFor(church, path));
+      return marked(path) ? docRef(real) : real;
+    },
     batch() {
-      const ops: ["set" | "update" | "delete", Any, Any?, Any?][] = [];
+      const ops: [Kind, Any, Any?, Any?][] = [];
       const batch = {
         set: (ref: Any, data: Any, options?: Any) => { ops.push(["set", ref, data, options]); return batch; },
         update: (ref: Any, data: Any) => { ops.push(["update", ref, data]); return batch; },
         delete: (ref: Any) => { ops.push(["delete", ref]); return batch; },
         async commit() {
-          // Every record is checked before any of them is written
-          for (let i = 0; i < ops.length; i += 100) {
-            const part = ops.slice(i, i + 100);
+          // Every shared record is checked before anything is written
+          const guarded = ops.filter(([, ref]) => ref.real);
+          for (let i = 0; i < guarded.length; i += 100) {
+            const part = guarded.slice(i, i + 100);
             const snaps = await Promise.all(part.map(([, ref]) => ref.real.get()));
-            part.forEach(([, ref], j) => check(ref.real, snaps[j]));
+            part.forEach(([, ref], j) => check(ref.path, snaps[j]));
           }
           const real = db.batch();
           ops.forEach(([kind, ref, data, options]) => write(real, kind, ref, data, options));
@@ -141,23 +140,26 @@ export function scopedDb(db: Any, { church, mainAdmin = false }: Scope): Any {
       return batch;
     },
     runTransaction: (work: (tx: Any) => Promise<unknown>) => db.runTransaction((real: Any) => {
-      // A transaction reads before it writes; writes are checked against what was read
+      // A transaction reads before it writes; shared records are checked against what was read
       const read = new Map<string, Any>();
-      const guarded = (kind: "set" | "update" | "delete", ref: Any, data?: Any, options?: Any) => {
-        const snap = read.get(ref.path);
-        if (!snap) throw new Error(`read ${ref.path} in the transaction before writing it`);
-        check(ref.real, snap);
+      const change = (kind: Kind, ref: Any, data?: Any, options?: Any) => {
+        if (ref.real) {
+          const snap = read.get(ref.path);
+          if (!snap) throw new Error(`read ${ref.path} in the transaction before writing it`);
+          check(ref.path, snap);
+        }
         write(real, kind, ref, data, options);
       };
       return work({
         async get(ref: Any) {
+          if (!ref.real) return real.get(ref);
           const snap = await real.get(ref.real);
           read.set(ref.path, snap);
           return docSnap(snap);
         },
-        set: (ref: Any, data: Any, options?: Any) => guarded("set", ref, data, options),
-        update: (ref: Any, data: Any) => guarded("update", ref, data),
-        delete: (ref: Any) => guarded("delete", ref),
+        set: (ref: Any, data: Any, options?: Any) => change("set", ref, data, options),
+        update: (ref: Any, data: Any) => change("update", ref, data),
+        delete: (ref: Any) => change("delete", ref),
       });
     }),
   };
