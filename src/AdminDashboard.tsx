@@ -14,6 +14,7 @@ import { toSafeTitle } from "./utils/textFormatting";
 import { Cake, Music, Users, Calendar, NotepadText, ChevronRight, Clock, Bug, Lightbulb, CheckCircle2, Shield, Bell, UserCheck, AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3, TrendingUp, ArrowUpRight, Star, BookOpen, Radio, ListMusic, Headphones, ListTodo, Music2, Flame, Copy, Check, Utensils, GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle, X } from "lucide-react";
 import { formatMinistryScheduleForClipboard, copyTextToClipboard, getRoleLabel } from "./utils/rosterUtils";
 import { inChurch } from "./church";
+import ChurchTag from "./ChurchTag";
 
 // Member, ScheduleMember, Schedule are imported from ./types
 interface Song { id: string; title: string; artist: string; created_at?: string; }
@@ -952,6 +953,7 @@ export default function AdminDashboard({
             {/* ── Greeting ────────────────────────────────────────────────── */}
             <div className="flex items-end justify-between gap-3">
                 <div className="min-w-0">
+                    <ChurchTag className="mb-2" />
                     <p className="text-sm text-gray-500 dark:text-gray-400">
                         {new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}
                     </p>

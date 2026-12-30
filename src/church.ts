@@ -16,3 +16,6 @@ export function setChurch(id?: string | null) {
 
 /** The path of one of this church's collections, e.g. inChurch("leaves"). */
 export const inChurch = (name: string) => current === HOME ? name : `churches/${current}/${name}`;
+
+/** This person's church when it isn't the first one, else null. */
+export const otherChurch = () => current === HOME ? null : current;
