@@ -7,6 +7,7 @@ import { guard, checkSender, accessNeeded } from "../../src/apiAccess";
 import { whyNot } from "../../src/apiRoles";
 import { viewFor, scopedDb, forgetViews, HOME_CHURCH } from "../../src/churchScope";
 import { listChurches, createChurch, requestedChurch } from "../../src/churches";
+import { erasePerson } from "../../src/erasePerson";
 import { pickTokens, deepLinkFor, fullLink } from "../../src/push";
 import { Resend } from "resend";
 
@@ -553,7 +554,7 @@ const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => 
     }
 
     // Managing the team is for admins only
-    const TEAM_ADMIN_ROUTES = ["/auth/approve", "/auth/pending", "/auth/users", "/auth/revoke", "/auth/revoke-pending", "/auth/update-role", "/welcome-blast", "/poke", "/assembly-call"];
+    const TEAM_ADMIN_ROUTES = ["/auth/approve", "/auth/pending", "/auth/users", "/auth/revoke", "/auth/revoke-pending", "/auth/update-role", "/auth/erase", "/welcome-blast", "/poke", "/assembly-call"];
     if (TEAM_ADMIN_ROUTES.includes(rawPath) && !(await caller())?.isAdmin) {
         return json(403, method === "GET" ? [] : { error: "Admins only. Please reload and sign in again." });
     }
@@ -1389,6 +1390,31 @@ const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => 
         const devices = await firestore?.collection("fcm_tokens").where("email", "==", String(email).toLowerCase()).get();
         await Promise.all((devices?.docs ?? []).map(d => d.ref.delete()));
         return json(200, { success: true });
+    }
+
+    // Remove someone and erase their data (see src/erasePerson.ts)
+    if (rawPath === "/auth/erase" && method === "POST") {
+        const email = String(body?.email || "").trim();
+        if (!email || !firestore || !allChurches) return json(400, { error: "Missing email" });
+        if (email.toLowerCase() === ADMIN_EMAIL.toLowerCase() || email.toLowerCase() === (await signedInEmail())?.toLowerCase()) {
+            return json(400, { error: "You can't erase your own account or the main admin." });
+        }
+        try {
+            const account = await admin.auth().getUserByEmail(email).catch((e: any) => {
+                if (e?.code === "auth/user-not-found") return null;
+                throw e;
+            });
+            const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+            const done = await erasePerson(firestore, allChurches, church, { email, uid: account?.uid }, today);
+            if (!done) return json(404, { error: "That person isn't in your church." });
+            if (done.deleteAccount && account) await admin.auth().deleteUser(account.uid);
+            forgetViews();
+            cacheDel("members", "schedules", "leaves", "notes");
+            return json(200, { success: true });
+        } catch (e) {
+            console.error("erase:", e);
+            return json(500, { error: "Not everything was erased. Please try again." });
+        }
     }
 
     if (rawPath === "/auth/revoke-pending" && method === "DELETE") {

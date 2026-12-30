@@ -95,6 +95,8 @@ export default function SettingsView({ isDarkMode, onDarkMode, onEnableNotificat
           <span className={`absolute top-[3px] w-5 h-5 rounded-full bg-white transition-all ${on ? "left-[21px]" : "left-[3px]"}`} />
         </button>
       </div>
+
+      <a href="/privacy" className={`${CARD} mt-2 flex items-center min-h-[48px] px-4 text-sm font-bold text-gray-900 dark:text-white`}>Privacy</a>
     </div>
   );
 }

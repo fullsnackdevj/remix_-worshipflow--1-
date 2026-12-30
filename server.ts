@@ -5,6 +5,7 @@ import { guard, checkSender } from "./src/apiAccess";
 import { whyNot } from "./src/apiRoles";
 import { listChurches, createChurch, requestedChurch } from "./src/churches";
 import { scopedDb, HOME_CHURCH } from "./src/churchScope";
+import { erasePerson } from "./src/erasePerson";
 import { pickTokens, deepLinkFor, fullLink } from "./src/push";
 dotenv.config();
 
@@ -2386,7 +2387,7 @@ app.delete("/api/schedules/:id", async (req, res) => {
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "jayfullsnackdev@gmail.com";
 
 // Managing the team is for admins only
-app.use(["/api/auth/approve", "/api/auth/pending", "/api/auth/users", "/api/auth/revoke", "/api/auth/revoke-pending", "/api/auth/update-role", "/api/welcome-blast"], async (req, res, next) => {
+app.use(["/api/auth/approve", "/api/auth/pending", "/api/auth/users", "/api/auth/revoke", "/api/auth/revoke-pending", "/api/auth/update-role", "/api/auth/erase", "/api/welcome-blast"], async (req, res, next) => {
   if ((await caller(req))?.isAdmin) return next();
   return res.status(403).json(req.method === "GET" ? [] : { error: "Admins only. Please reload and sign in again." });
 });
@@ -2409,6 +2410,32 @@ app.all("/api/churches", async (req, res) => {
   } catch (e) {
     console.error("churches:", e);
     return res.status(500).json({ error: "Couldn't load the churches. Please try again." });
+  }
+});
+
+// Remove someone and erase their data (see src/erasePerson.ts). Project8 only, like the rest here.
+app.post("/api/auth/erase", async (req, res) => {
+  const firestore = getDb();
+  const email = String(req.body?.email || "").trim();
+  if (!firestore || !email) return res.status(400).json({ error: "Missing email" });
+  const me = (await signedInEmail(req))?.toLowerCase();
+  if (email.toLowerCase() === ADMIN_EMAIL.toLowerCase() || email.toLowerCase() === me) {
+    return res.status(400).json({ error: "You can't erase your own account or the main admin." });
+  }
+  try {
+    const account = await admin.auth().getUserByEmail(email).catch((e: any) => {
+      if (e?.code === "auth/user-not-found") return null;
+      throw e;
+    });
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+    const view = scopedDb(firestore, { church: HOME_CHURCH });
+    const done = await erasePerson(view, firestore, HOME_CHURCH, { email, uid: account?.uid }, today);
+    if (!done) return res.status(404).json({ error: "That person isn't in your church." });
+    if (done.deleteAccount && account) await admin.auth().deleteUser(account.uid);
+    return res.json({ success: true });
+  } catch (e) {
+    console.error("erase:", e);
+    return res.status(500).json({ error: "Not everything was erased. Please try again." });
   }
 });
 
