@@ -5,6 +5,7 @@ import { releaseNotes } from "../../releaseNotes";
 import { currentBroadcast, scheduleError } from "../../src/broadcastSchedule";
 import { guard, checkSender, accessNeeded } from "../../src/apiAccess";
 import { whyNot } from "../../src/apiRoles";
+import { viewFor, HOME_CHURCH } from "../../src/churchScope";
 import { pickTokens, deepLinkFor, fullLink } from "../../src/push";
 import { Resend } from "resend";
 
@@ -43,18 +44,22 @@ const CACHE_TTL: Record<string, number> = {
     boards:      3 * 60_000,
     leaderboard: 10 * 60_000, // 10 min
 };
-function cacheGet(key: string): any | null {
+// Keys are "church|name", so one church is never answered with another's cached list
+function readCache(key: string): any | null {
     const entry = _cache[key];
     if (!entry) return null;
-    const ttl = CACHE_TTL[key] ?? 3 * 60_000;
+    const ttl = CACHE_TTL[key.slice(key.indexOf("|") + 1)] ?? 3 * 60_000;
     if (Date.now() - entry.ts > ttl) { delete _cache[key]; return null; }
     return entry.data;
 }
-function cacheSet(key: string, data: any): void {
+function writeCache(key: string, data: any): void {
     _cache[key] = { data, ts: Date.now() };
 }
+// A change drops every church's copy: songs, for one, are shared
 function cacheDel(...keys: string[]): void {
-    for (const k of keys) delete _cache[k];
+    for (const stored of Object.keys(_cache)) {
+        if (keys.includes(stored.slice(stored.indexOf("|") + 1))) delete _cache[stored];
+    }
 }
 
 // ── Email Notifications via Resend ────────────────────────────────────────────
@@ -432,7 +437,7 @@ const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => 
       body = {};
     }
 
-    const firestore = getDb();
+    let firestore = getDb();
     if (!firestore && rawPath !== "/auth/check") {
         return json(500, { error: "Firebase not configured in Netlify environment variables." });
     }
@@ -496,6 +501,27 @@ const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => 
             }, note);
         if (refused) return json(refused.status, { error: refused.error });
     }
+
+    // ─── WHICH CHURCH ────────────────────────────────────────────────────────────
+    // From here on the database only shows this church's records (see src/churchScope.ts).
+    let church = HOME_CHURCH;
+    if (firestore) {
+        const share = rawPath.match(/^\/preaching-shares\/public\/([^/]+)/)?.[1];
+        const email = accessNeeded(method, rawPath) === "team" ? await signedInEmail() : null;
+        if (email || share) {
+            try {
+                const view = await viewFor(firestore, { email, mainAdmin: email === ADMIN_EMAIL, shareId: share });
+                church = view.church;
+                firestore = view.db;
+            } catch (e) {
+                // Never fall back to the unfiltered database
+                console.error("could not tell the church:", e);
+                return json(503, { error: "Could not check your sign-in. Please try again." });
+            }
+        }
+    }
+    const cacheGet = (key: string) => readCache(`${church}|${key}`);
+    const cacheSet = (key: string, data: any) => writeCache(`${church}|${key}`, data);
 
     // Managing the team is for admins only
     const TEAM_ADMIN_ROUTES = ["/auth/approve", "/auth/pending", "/auth/users", "/auth/revoke", "/auth/revoke-pending", "/auth/update-role", "/welcome-blast", "/poke", "/assembly-call"];
