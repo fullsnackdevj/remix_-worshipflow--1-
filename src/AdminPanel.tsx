@@ -1904,9 +1904,11 @@ export default function AdminPanel({
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Saved to this device only.</p>
                     </div>
                     {([
-                        { id: "default", name: "Default Purple", desc: "Black, dark violet, purple accents", base: "#1b1430", accent: "#7c3aed" },
-                        { id: "luxury", name: "Luxury Black", desc: "True black, electric blue accents", base: "#000000", accent: "#3b82f6" },
-                        { id: "blush", name: "Blush", desc: "True black, deep rose accents", base: "#000000", accent: "#ec4899" },
+                        { id: "default", name: "Default Purple", desc: "Black, dark violet, purple accents", base: "#140f24", accent: "#6d28d9" },
+                        { id: "luxury", name: "Ocean Blue", desc: "Black, deep navy, blue accents", base: "#0f1724", accent: "#1d4ed8" },
+                        { id: "blush", name: "Rose", desc: "Black, deep wine, rose accents", base: "#221118", accent: "#be185d" },
+                        { id: "emerald", name: "Emerald", desc: "Black, deep forest, green accents", base: "#10231d", accent: "#047857" },
+                        { id: "amber", name: "Amber", desc: "Black, deep brown, amber accents", base: "#211a12", accent: "#b45309" },
                     ] as const).map(t => (
                         <button key={t.id} type="button" onClick={() => setTheme(t.id)} aria-pressed={theme === t.id}
                             className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-[18px] border-2 text-left transition-colors ${theme === t.id ? "" : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-500"}`}

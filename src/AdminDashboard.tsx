@@ -26,7 +26,7 @@ let _approvedRolesCache: Record<string, string> | null = null;
 interface Props {
     userName: string; userEmail: string; userId?: string; userPhoto?: string; userRole?: string;
     songs: Song[]; members: Member[]; schedules: Schedule[]; notes: Note[];
-    onNavigate: (view: string, opts?: { boardId?: string; cardId?: string }) => void;
+    onNavigate: (view: string, opts?: { boardId?: string; cardId?: string; eventId?: string; list?: boolean }) => void;
     broadcasts?: any[]; pendingUsers?: any[]; loadingExtra?: boolean;
     canAddSong?: boolean; canWriteSchedule?: boolean; canAddMember?: boolean;
     onOpenLineup?: () => void;
@@ -331,7 +331,7 @@ function MyTasksCard({
     userName, userEmail, members, onNavigate,
 }: {
     userName: string; userEmail: string; members: Member[];
-    onNavigate: (view: string, opts?: { boardId?: string; cardId?: string }) => void;
+    onNavigate: (view: string, opts?: { boardId?: string; cardId?: string; eventId?: string; list?: boolean }) => void;
 }) {
     const [tasks, setTasks] = useState<TaskItem[]>([]);
     const [loading, setLoading] = useState(true);
@@ -1044,14 +1044,14 @@ export default function AdminDashboard({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 <div className="min-w-0 flex flex-col gap-5">
                     <NextServiceCard ev={nextEvent} songs={songs} members={members} myMemberId={myMemberId}
-                        onDetails={() => onNavigate("schedule")}
+                        onDetails={() => onNavigate("schedule", nextEvent ? { eventId: nextEvent.id } : undefined)}
                         onPlayLineup={onOpenLineup && lineupTrackCount > 0 ? onOpenLineup : undefined}
                         lineupDisabled={isLineupOpen || isLibraryOpen}
                         lineupTitle={isLineupOpen ? "Now Playing" : isLibraryOpen ? "Close Library Player first" : "Lineup Available"} />
                     <StatStrip stats={[
                         { label: "Songs", icon: <Music size={18} />, tone: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300", value: songs.length, sub: `${songsUsed} in services`, onClick: () => onNavigate("songs") },
                         { label: "Members", icon: <Users size={18} />, tone: "bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300", value: members.length, sub: `${members.length} registered`, onClick: () => onNavigate("members") },
-                        { label: "Events", icon: <Calendar size={18} />, tone: "bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300", value: totalEvents, sub: `${upcomingEvents.length} upcoming`, onClick: () => onNavigate("schedule") },
+                        { label: "Events", icon: <Calendar size={18} />, tone: "bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300", value: totalEvents, sub: `${upcomingEvents.length} upcoming`, onClick: () => onNavigate("schedule", { list: true }) },
                         { label: "Issues", icon: <AlertCircle size={18} />, tone: "bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300", value: openBugs + openFeqs, sub: `${openBugs} bugs · ${openFeqs} req` },
                     ]} />
                     {SHOW_MINISTRY_HUB && <MyTasksCard userName={userName} userEmail={userEmail} members={members} onNavigate={onNavigate} />}
@@ -1099,7 +1099,7 @@ export default function AdminDashboard({
                                     const d = new Date(ev.date + "T00:00:00");
                                     const isBday = ev.kind === "birthday";
                                     return (
-                                        <div key={ev.id} className={`flex items-center gap-3 px-5 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors ${i === 0 ? "bg-indigo-50/50 dark:bg-indigo-900/10" : ""}`}>
+                                        <div key={ev.id} onClick={isBday ? undefined : e => { e.stopPropagation(); onNavigate("schedule", { eventId: ev.id }); }} className={`${isBday ? "" : "cursor-pointer "}flex items-center gap-3 px-5 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors ${i === 0 ? "bg-indigo-50/50 dark:bg-indigo-900/10" : ""}`}>
                                             <div className={`flex flex-col items-center justify-center w-11 h-11 rounded-xl shrink-0 ${isBday ? "bg-pink-500 text-white" : i === 0 ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"}`}>
                                                 <p className="text-xs font-semibold leading-none mb-0.5">{d.toLocaleDateString("en", { month: "short" })}</p>
                                                 <p className="text-sm font-black leading-none">{d.getDate()}</p>
@@ -1121,7 +1121,7 @@ export default function AdminDashboard({
                                             const d = new Date(ev.date + "T00:00:00");
                                             const isBday = ev.kind === "birthday";
                                             return (
-                                                <div key={ev.id} className={`shrink-0 flex flex-col items-center px-3 py-2 rounded-xl border text-center min-w-[68px] ${isBday ? "bg-pink-500/10 border-pink-400/30" : "bg-indigo-50 dark:bg-indigo-900/20 border-indigo-100 dark:border-indigo-800/30"}`}>
+                                                <div key={ev.id} onClick={isBday ? undefined : e => { e.stopPropagation(); onNavigate("schedule", { eventId: ev.id }); }} className={`${isBday ? "" : "cursor-pointer "}shrink-0 flex flex-col items-center px-3 py-2 rounded-xl border text-center min-w-[68px] ${isBday ? "bg-pink-500/10 border-pink-400/30" : "bg-indigo-50 dark:bg-indigo-900/20 border-indigo-100 dark:border-indigo-800/30"}`}>
                                                     <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">{d.toLocaleDateString("en", { month: "short" })}</p>
                                                     <p className={`text-base font-black leading-tight ${isBday ? "text-pink-500" : "text-indigo-600 dark:text-indigo-400"}`}>{d.getDate()}</p>
                                                     <p className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[60px]">{ev.label.replace("🎂 ", "").split("'")[0]}</p>

@@ -1,0 +1,254 @@
+/**
+ * The other app themes. Same recipe as Midnight Violet (60-30-10):
+ *   60%  near-black        page backgrounds
+ *   30%  a deep tint       cards, panels, fields and borders
+ *   10%  one accent        buttons, active states, links
+ * Status colours (amber warnings, green, red...) and coloured icons are left alone.
+ * The ids "luxury" and "blush" are kept so saved choices carry over.
+ */
+
+/* Ocean Blue */
+html[data-theme="luxury"] {
+  --color-indigo-50: #eff6ff;
+  --color-indigo-100: #dbeafe;
+  --color-indigo-200: #bfdbfe;
+  --color-indigo-300: #93c5fd;
+  --color-indigo-400: #60a5fa;
+  --color-indigo-500: #3b82f6;
+  --color-indigo-600: #1d4ed8;
+  --color-indigo-700: #1e40af;
+  --color-indigo-800: #1e3a8a;
+  --color-indigo-900: #172b63;
+  --color-indigo-950: #0d1a3f;
+  --color-violet-50: #eff6ff;
+  --color-violet-100: #dbeafe;
+  --color-violet-200: #bfdbfe;
+  --color-violet-300: #93c5fd;
+  --color-violet-400: #60a5fa;
+  --color-violet-500: #3b82f6;
+  --color-violet-600: #1d4ed8;
+  --color-violet-700: #1e40af;
+  --color-violet-800: #1e3a8a;
+  --color-violet-900: #172b63;
+  --color-violet-950: #0d1a3f;
+  --color-gray-50: #f7f8fb;
+  --color-gray-100: #eff2f7;
+  --color-gray-200: #e2e6ee;
+  --color-gray-300: #ccd3df;
+  --color-gray-400: #9da7b8;
+  --color-gray-500: #6b778d;
+  --color-gray-600: #36496a;
+  --color-gray-700: #212e45;
+  --color-gray-800: #0f1724;
+  --color-gray-900: #05080d;
+  --color-gray-950: #020306;
+  --wf-c1: 29,78,216;
+  --wf-c2: 59,130,246;
+  --wf-c3: 96,165,250;
+  --wf-c1-hex: #1d4ed8;
+  --wf-c2-hex: #3b82f6;
+  --wf-c3-hex: #60a5fa;
+  --wf-c1-grd: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  --wf-bg1: #03060a;
+  --wf-bg2: #0a101a;
+  --wf-bg3: #0f1724;
+  --wf-bg4: #05080d;
+  --wf-bg5: #030508;
+  --wf-bg6: #070b13;
+  --wf-bg7: #101929;
+  --wf-bg8: #141e30;
+  --wf-at: #60a5fa;
+  --wf-at2: #93c5fd;
+  --wf-at3: #60a5fa;
+  --wf-overlay: rgba(3,6,10,0.8);
+  --wf-tab-border: #3b82f6;
+}
+html.dark[data-theme="luxury"] { --wf-reader-bg: #05080d; --wf-reader-sel-bg: #0f1724; }
+
+/* Rose */
+html[data-theme="blush"] {
+  --color-indigo-50: #fdf2f8;
+  --color-indigo-100: #fce7f3;
+  --color-indigo-200: #fbcfe8;
+  --color-indigo-300: #f9a8d4;
+  --color-indigo-400: #f472b6;
+  --color-indigo-500: #db2777;
+  --color-indigo-600: #be185d;
+  --color-indigo-700: #9d174d;
+  --color-indigo-800: #831843;
+  --color-indigo-900: #5f1032;
+  --color-indigo-950: #3d0820;
+  --color-violet-50: #fdf2f8;
+  --color-violet-100: #fce7f3;
+  --color-violet-200: #fbcfe8;
+  --color-violet-300: #f9a8d4;
+  --color-violet-400: #f472b6;
+  --color-violet-500: #db2777;
+  --color-violet-600: #be185d;
+  --color-violet-700: #9d174d;
+  --color-violet-800: #831843;
+  --color-violet-900: #5f1032;
+  --color-violet-950: #3d0820;
+  --color-gray-50: #fbf7f9;
+  --color-gray-100: #f6f0f2;
+  --color-gray-200: #ede3e7;
+  --color-gray-300: #ddced4;
+  --color-gray-400: #b5a0a9;
+  --color-gray-500: #8a6e7a;
+  --color-gray-600: #653b4d;
+  --color-gray-700: #412531;
+  --color-gray-800: #221118;
+  --color-gray-900: #0c0608;
+  --color-gray-950: #060204;
+  --wf-c1: 190,24,93;
+  --wf-c2: 219,39,119;
+  --wf-c3: 244,114,182;
+  --wf-c1-hex: #be185d;
+  --wf-c2-hex: #db2777;
+  --wf-c3-hex: #f472b6;
+  --wf-c1-grd: linear-gradient(135deg, #be185d, #db2777);
+  --wf-bg1: #090406;
+  --wf-bg2: #180c11;
+  --wf-bg3: #221118;
+  --wf-bg4: #0c0608;
+  --wf-bg5: #080305;
+  --wf-bg6: #12080c;
+  --wf-bg7: #27121b;
+  --wf-bg8: #2d1720;
+  --wf-at: #f472b6;
+  --wf-at2: #f9a8d4;
+  --wf-at3: #f472b6;
+  --wf-overlay: rgba(9,4,6,0.8);
+  --wf-tab-border: #db2777;
+}
+html.dark[data-theme="blush"] { --wf-reader-bg: #0c0608; --wf-reader-sel-bg: #221118; }
+
+/* Emerald */
+html[data-theme="emerald"] {
+  --color-indigo-50: #ecfdf5;
+  --color-indigo-100: #d1fae5;
+  --color-indigo-200: #a7f3d0;
+  --color-indigo-300: #6ee7b7;
+  --color-indigo-400: #34d399;
+  --color-indigo-500: #059669;
+  --color-indigo-600: #047857;
+  --color-indigo-700: #065f46;
+  --color-indigo-800: #064e3b;
+  --color-indigo-900: #043b2d;
+  --color-indigo-950: #02261d;
+  --color-violet-50: #ecfdf5;
+  --color-violet-100: #d1fae5;
+  --color-violet-200: #a7f3d0;
+  --color-violet-300: #6ee7b7;
+  --color-violet-400: #34d399;
+  --color-violet-500: #059669;
+  --color-violet-600: #047857;
+  --color-violet-700: #065f46;
+  --color-violet-800: #064e3b;
+  --color-violet-900: #043b2d;
+  --color-violet-950: #02261d;
+  --color-gray-50: #f7fbfa;
+  --color-gray-100: #eff7f4;
+  --color-gray-200: #e3edea;
+  --color-gray-300: #cdded8;
+  --color-gray-400: #9eb7af;
+  --color-gray-500: #6d8b81;
+  --color-gray-600: #396758;
+  --color-gray-700: #234338;
+  --color-gray-800: #10231d;
+  --color-gray-900: #050d0a;
+  --color-gray-950: #020605;
+  --wf-c1: 4,120,87;
+  --wf-c2: 5,150,105;
+  --wf-c3: 52,211,153;
+  --wf-c1-hex: #047857;
+  --wf-c2-hex: #059669;
+  --wf-c3-hex: #34d399;
+  --wf-c1-grd: linear-gradient(135deg, #047857, #059669);
+  --wf-bg1: #030a08;
+  --wf-bg2: #0b1914;
+  --wf-bg3: #10231d;
+  --wf-bg4: #050d0a;
+  --wf-bg5: #030806;
+  --wf-bg6: #08120f;
+  --wf-bg7: #112820;
+  --wf-bg8: #152f26;
+  --wf-at: #34d399;
+  --wf-at2: #6ee7b7;
+  --wf-at3: #34d399;
+  --wf-overlay: rgba(3,10,8,0.8);
+  --wf-tab-border: #059669;
+}
+html.dark[data-theme="emerald"] { --wf-reader-bg: #050d0a; --wf-reader-sel-bg: #10231d; }
+
+/* Amber */
+html[data-theme="amber"] {
+  --color-indigo-50: #fffbeb;
+  --color-indigo-100: #fef3c7;
+  --color-indigo-200: #fde68a;
+  --color-indigo-300: #fcd34d;
+  --color-indigo-400: #fbbf24;
+  --color-indigo-500: #d97706;
+  --color-indigo-600: #b45309;
+  --color-indigo-700: #92400e;
+  --color-indigo-800: #78350f;
+  --color-indigo-900: #57260b;
+  --color-indigo-950: #3a1906;
+  --color-violet-50: #fffbeb;
+  --color-violet-100: #fef3c7;
+  --color-violet-200: #fde68a;
+  --color-violet-300: #fcd34d;
+  --color-violet-400: #fbbf24;
+  --color-violet-500: #d97706;
+  --color-violet-600: #b45309;
+  --color-violet-700: #92400e;
+  --color-violet-800: #78350f;
+  --color-violet-900: #57260b;
+  --color-violet-950: #3a1906;
+  --color-gray-50: #faf9f8;
+  --color-gray-100: #f6f3f0;
+  --color-gray-200: #ece8e4;
+  --color-gray-300: #dcd6cf;
+  --color-gray-400: #b4aba1;
+  --color-gray-500: #887c70;
+  --color-gray-600: #62503e;
+  --color-gray-700: #403326;
+  --color-gray-800: #211a12;
+  --color-gray-900: #0c0906;
+  --color-gray-950: #050403;
+  --wf-c1: 180,83,9;
+  --wf-c2: 217,119,6;
+  --wf-c3: 251,191,36;
+  --wf-c1-hex: #b45309;
+  --wf-c2-hex: #d97706;
+  --wf-c3-hex: #fbbf24;
+  --wf-c1-grd: linear-gradient(135deg, #b45309, #d97706);
+  --wf-bg1: #090604;
+  --wf-bg2: #18120c;
+  --wf-bg3: #211a12;
+  --wf-bg4: #0c0906;
+  --wf-bg5: #070604;
+  --wf-bg6: #110d09;
+  --wf-bg7: #251c14;
+  --wf-bg8: #2c2218;
+  --wf-at: #fbbf24;
+  --wf-at2: #fcd34d;
+  --wf-at3: #fbbf24;
+  --wf-overlay: rgba(9,6,4,0.8);
+  --wf-tab-border: #d97706;
+}
+html.dark[data-theme="amber"] { --wf-reader-bg: #0c0906; --wf-reader-sel-bg: #211a12; }
+
+/* Buttons that fade indigo → purple stay in the theme's own colour */
+html[data-theme] [class*="from-indigo-"][class*="to-purple-"] { --tw-gradient-to: var(--color-indigo-700) !important; }
+
+/* Shells and cards that index.css paints with fixed navy greys */
+html[data-theme].dark body,
+html[data-theme].dark .wf-page-bg { background-color: var(--color-gray-900); }
+html[data-theme].dark .wf-sidebar,
+html[data-theme].dark .wf-topbar { background-color: var(--wf-bg2); border-color: var(--color-gray-700); }
+html[data-theme].dark .wf-card { background-color: var(--color-gray-800); border-color: var(--color-gray-700); }
+html[data-theme].dark .wf-card-header,
+html[data-theme].dark .wf-card-footer { border-color: var(--color-gray-700); }
+html[data-theme] .wf-page-bg { background-color: var(--color-gray-50); }
+html[data-theme].dark .wf-page-bg { background-color: var(--color-gray-900); }

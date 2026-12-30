@@ -5,7 +5,7 @@
  *   10%  violet / purple  buttons, active states, links
  * Coloured icons and status colours (amber, green, red, teal...) are left alone.
  * To go back to the old indigo look, remove this file's import in main.tsx.
- * The Luxury and Blush themes set data-theme and are not affected.
+ * The other themes (accent-themes.css) set data-theme.
  */
 html:not([data-theme]) {
   /* Accent (10%): every indigo-* utility becomes violet */

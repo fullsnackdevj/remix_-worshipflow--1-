@@ -7,6 +7,7 @@ import './index.css';
 import './themes/nordvpn.css';
 import './themes/glass.css';
 import './themes/midnight-violet.css'; // the default look: black, dark violet, purple accent
+import './themes/accent-themes.css';   // Ocean, Rose, Emerald, Amber
 import { ThemeProvider } from './ThemeContext.tsx';
 import { AuthProvider, useAuth } from './AuthContext.tsx';
 import LoginPage from './LoginPage.tsx';
