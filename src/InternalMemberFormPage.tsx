@@ -127,14 +127,14 @@ export default function InternalMemberFormPage() {
 
   // ── Loading ──────────────────────────────────────────────────────────────────
   if (loading) return (
-    <div className="min-h-screen bg-[#0d0f14] flex items-center justify-center">
+    <div className="min-h-screen bg-[#07050d] flex items-center justify-center">
       <Loader2 size={28} className="text-amber-400 animate-spin" />
     </div>
   );
 
   // ── Error ────────────────────────────────────────────────────────────────────
   if (error || !event) return (
-    <div className="min-h-screen bg-[#0d0f14] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#07050d] flex items-center justify-center p-4">
       <div className="text-center">
         <AlertCircle size={40} className="text-red-400 mx-auto mb-3" />
         <p className="text-white font-semibold">{error || "Something went wrong."}</p>
@@ -144,7 +144,7 @@ export default function InternalMemberFormPage() {
 
   // ── Success ──────────────────────────────────────────────────────────────────
   if (submitted && selectedTier) return (
-    <div className="min-h-screen bg-[#0d0f14] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#07050d] flex items-center justify-center p-4">
       <div className="text-center max-w-sm">
         <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto mb-4">
           <CheckCircle2 size={32} className="text-emerald-400" />
@@ -166,7 +166,7 @@ export default function InternalMemberFormPage() {
   const canSubmit = name.trim().length >= 2 && selectedTier && isValidAmount() && !alreadySigned && !checkingDupe;
 
   return (
-    <div className="min-h-screen bg-[#0d0f14] flex flex-col items-center justify-start py-8 px-4 overflow-x-hidden">
+    <div className="min-h-screen bg-[#07050d] flex flex-col items-center justify-start py-8 px-4 overflow-x-hidden">
       <div className="w-full max-w-sm">
 
         {/* Header */}

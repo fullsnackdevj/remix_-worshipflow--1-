@@ -266,7 +266,7 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
               {/* Admin bouncing crown */}
               {isAdminUserMenu && (
                 <span
-                  className="crown-bounce"
+                  className="crown-bounce hidden sm:block"
                   style={{
                     position: 'absolute',
                     top: -13,
@@ -303,7 +303,7 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
           {/* Identity */}
           <div className="flex items-center gap-3 p-4 border-b border-gray-100 dark:border-gray-700">
             <div className="relative shrink-0">
-              {isAdminUserMenu && <span aria-hidden="true" className="absolute -top-3.5 left-1/2 -translate-x-1/2 text-[13px] leading-none select-none">👑</span>}
+              {isAdminUserMenu && <span aria-hidden="true" className="hidden sm:block absolute -top-3.5 left-1/2 -translate-x-1/2 text-[13px] leading-none select-none">👑</span>}
               {user.photoURL
                 ? <img src={user.photoURL} alt="" className="w-12 h-12 rounded-full object-cover" />
                 : <div className="w-12 h-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold">{user.displayName?.[0] ?? user.email?.[0]?.toUpperCase()}</div>}
@@ -390,7 +390,9 @@ export default function App() {
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    try { return localStorage.getItem("wf_dark_mode") !== "false"; } catch { return true; }
+  });
   const [currentView, setCurrentView] = useState<"dashboard" | "songs" | "members" | "schedule" | "leave-calendar" | "playground" | "admin" | "team-notes" | "rehearsal" | "freedom-wall" | "design-requests" | "bible" | "playlist" | "live-stage">("dashboard");
   // Tracks when Rehearsal mobile fullscreen is active so we can hide the app header
   const [rehearsalFullscreen, setRehearsalFullscreen] = useState(false);
@@ -894,7 +896,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const showToast = useCallback((type: ToastType, message: string) => {
-    const id = Date.now();
+    const id = Date.now() + Math.random(); // two messages can land in the same millisecond
     setToasts(prev => [...prev, { id, type, message }]);
     setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3500);
   }, []);
@@ -918,6 +920,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
     } else {
       document.documentElement.classList.remove('dark');
     }
+    try { localStorage.setItem("wf_dark_mode", String(isDarkMode)); } catch { /* noop */ }
   }, [isDarkMode]);
 
 
@@ -953,6 +956,13 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
     })();
 
     // Songs + tags
+    let warned = false; // one message, however many lists failed
+    const warnLoadFailed = () => {
+      if (warned) return;
+      warned = true;
+      showToast("error", "Couldn't load the latest data. Check your connection, then reopen the app.");
+    };
+
     const loadSongsFromCache = () => {
       try {
         const raw = localStorage.getItem("wf_songs_cache");
@@ -984,6 +994,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
         // 503 = Firestore offline on server side — fall back to cache, do NOT overwrite
         if (!songsRes.ok) {
           console.warn(`[WorshipFlow] /api/songs returned ${songsRes.status} — loading from cache`);
+          warnLoadFailed();
           loadSongsFromCache();
           setIsLoadingSongs(false);
           return;
@@ -1006,6 +1017,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
         }
       } catch (e) {
         console.warn("[WorshipFlow] Boot song fetch failed (offline?):", e);
+        warnLoadFailed();
         // Network error — use stale cache regardless of age
         loadSongsFromCache();
       } finally {
@@ -1016,12 +1028,18 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
     const fetchMembers = async () => {
       try {
         const res = await fetch("/api/members");
+        if (!res.ok) throw new Error("fetch failed"); // keep the cached list, don't wipe it
         const data = await res.json();
         const members = Array.isArray(data) ? data : [];
         setAllMembers(members);
         try { localStorage.setItem("wf_members_cache", JSON.stringify({ members, ts: Date.now() })); } catch { /* noop */ }
       } catch (e) {
         console.warn("Boot members fetch failed:", e);
+        warnLoadFailed();
+        try {
+          const cached = localStorage.getItem("wf_members_cache");
+          if (cached) setAllMembers(JSON.parse(cached).members ?? []);
+        } catch { /* noop */ }
       }
     };
     // Schedules
@@ -1038,6 +1056,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
         } catch { /* noop */ }
       } catch (e) {
         console.warn("Boot schedules fetch failed:", e);
+        warnLoadFailed();
         // Fall back to stale cache
         try {
           const cached = localStorage.getItem("wf_schedules_cache");
@@ -1579,7 +1598,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                           {inDay.map(n => (
                           <div
                             key={n.id}
-                            className={`relative flex items-start gap-1 pl-4 pr-2 py-2.5 transition-colors ${n.isRead ? "hover:bg-gray-50 dark:hover:bg-gray-800/60" : "bg-indigo-50/70 dark:bg-indigo-900/20 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 shadow-[inset_3px_0_0_#6366f1]"}`}
+                            className={`relative flex items-start gap-1 pl-4 pr-2 py-2.5 transition-colors ${n.isRead ? "hover:bg-gray-50 dark:hover:bg-gray-800/60" : "bg-indigo-50/70 dark:bg-indigo-900/20 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 shadow-[inset_3px_0_0_#7c3aed]"}`}
                           >
                           {/* Clickable main area */}
                           <button
@@ -1641,7 +1660,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               )}
 
             </div>}
-            <UserMenu simulatedRole={simulatedRole} onRoleSwitch={handleRoleSwitch} plannerAccess={isAdmin || (myMemberProfile?.plannerAccess ?? false)} eventsAccess={isAdmin || (myMemberProfile?.eventsAccess ?? false)} />
+            <UserMenu simulatedRole={simulatedRole} onRoleSwitch={handleRoleSwitch} plannerAccess={SHOW_MINISTRY_HUB && (isAdmin || (myMemberProfile?.plannerAccess ?? false))} eventsAccess={SHOW_EVENTS && (isAdmin || (myMemberProfile?.eventsAccess ?? false))} />
           </div>
         </header>
 

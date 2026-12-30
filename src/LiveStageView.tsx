@@ -492,7 +492,7 @@ function Screen({ slide, bgStyle, echoAlign, echoLines, echoLineHeight, lyricsSc
 
           {/* Status — top right */}
           <div style={{ position:"absolute", top:Math.round(box.h*0.03), right:Math.round(box.w*0.03), display:"flex", alignItems:"center", gap:5, zIndex:10 }}>
-            <div style={{ width:8, height:8, borderRadius:"50%", background:slide?"#ef4444":"#374151", boxShadow:slide?"0 0 10px #ef4444":"none", transition:"all 0.3s" }} />
+            <div style={{ width:8, height:8, borderRadius:"50%", background:slide?"#ef4444":"#2b2145", boxShadow:slide?"0 0 10px #ef4444":"none", transition:"all 0.3s" }} />
             <span style={{ fontSize:Math.max(9, Math.round(box.w*0.012)), fontWeight:700, letterSpacing:"0.1em", color:slide?"#ef4444":"#4b5563", textTransform:"uppercase" }}>{slide?"LIVE":"CLEAR"}</span>
           </div>
 
@@ -672,7 +672,7 @@ function sectionColor(label: string) {
   if (l.includes("pre"))     return { accent:"#fb923c", bg:"rgba(251,146,60,0.1)",  border:"rgba(251,146,60,0.25)", active:"rgba(251,146,60,0.22)", activeBorder:"rgba(251,146,60,0.55)" };
   if (l.includes("bridge"))  return { accent:"#34d399", bg:"rgba(52,211,153,0.1)",  border:"rgba(52,211,153,0.25)", active:"rgba(52,211,153,0.22)", activeBorder:"rgba(52,211,153,0.55)" };
   if (l.includes("intro")||l.includes("outro")) return { accent:"#94a3b8", bg:"rgba(100,116,139,0.1)", border:"rgba(100,116,139,0.25)", active:"rgba(100,116,139,0.22)", activeBorder:"rgba(100,116,139,0.55)" };
-  return { accent:"#818cf8", bg:"rgba(99,102,241,0.1)", border:"rgba(99,102,241,0.25)", active:"rgba(99,102,241,0.22)", activeBorder:"rgba(99,102,241,0.55)" };
+  return { accent:"#a78bfa", bg:"rgba(109,40,217,0.1)", border:"rgba(109,40,217,0.25)", active:"rgba(109,40,217,0.22)", activeBorder:"rgba(109,40,217,0.55)" };
 }
 
 // ── Responsive hook ───────────────────────────────────────────────────────────
@@ -1764,8 +1764,8 @@ export default function LiveStageView({ allSongs, onToast, onSongUpdated }: Prop
                           setFadeImageUrlInput("");
                         }}
                         style={{ padding:"9px 14px", borderRadius:8,
-                          background:"rgba(99,102,241,0.2)", border:"1px solid rgba(99,102,241,0.35)",
-                          color:"#818cf8", fontSize:11, fontWeight:700, cursor:"pointer" }}>Apply</button>
+                          background:"rgba(109,40,217,0.2)", border:"1px solid rgba(109,40,217,0.35)",
+                          color:"#a78bfa", fontSize:11, fontWeight:700, cursor:"pointer" }}>Apply</button>
                     </div>
                     {/* 4 — Source status bar */}
                     {sourceLabel && (
@@ -2209,7 +2209,7 @@ export default function LiveStageView({ allSongs, onToast, onSongUpdated }: Prop
                       onKeyDown={e => { if (e.key==="Enter") { const id=extractYtId(ytInputs[tab]); if(id){updateDraft(tab,"bgVideo",{type:"youtube",videoId:id});setYtInputs(prev=>({...prev,[tab]:""}));} } }}
                       style={{ flex:1, padding:"8px 11px", borderRadius:8, background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.09)", color:"#fff", fontSize:12, outline:"none" }} />
                     <button onClick={() => { const id=extractYtId(ytInputs[tab]); if(id){updateDraft(tab,"bgVideo",{type:"youtube",videoId:id});setYtInputs(prev=>({...prev,[tab]:""}));} }}
-                      style={{ padding:"8px 14px", borderRadius:8, background:"rgba(99,102,241,0.2)", border:"1px solid rgba(99,102,241,0.35)", color:"#818cf8", fontSize:11, fontWeight:700, cursor:"pointer" }}>Apply</button>
+                      style={{ padding:"8px 14px", borderRadius:8, background:"rgba(109,40,217,0.2)", border:"1px solid rgba(109,40,217,0.35)", color:"#a78bfa", fontSize:11, fontWeight:700, cursor:"pointer" }}>Apply</button>
                   </div>
                   {draft.bgVideo && (() => {
                     const bv = draft.bgVideo!;

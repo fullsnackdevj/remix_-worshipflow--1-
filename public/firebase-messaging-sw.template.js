@@ -15,12 +15,53 @@ firebase.initializeApp({
     appId: "__VITE_FIREBASE_APP_ID__",
 });
 
+// ── Notification tap handler ─────────────────────────────────────────────────
+// Added BEFORE firebase.messaging(), so it also handles the notifications Firebase shows itself.
+self.addEventListener("notificationclick", (event) => {
+    event.stopImmediatePropagation();
+    event.notification.close();
+
+    const raw = event.notification.data || {};
+    const data = (raw.FCM_MSG && raw.FCM_MSG.data) || raw;
+    let targetUrl = "/";
+
+    if (data.deepLink) {
+        targetUrl = data.deepLink;
+    } else if (data.type === "new_song" && data.resourceId) {
+        targetUrl = `/?notif=new_song&id=${data.resourceId}`;
+    } else if ((data.type === "new_event" || data.type === "updated_event") && data.resourceId) {
+        targetUrl = `/?notif=${data.type}&id=${data.resourceId}${data.resourceDate ? `&date=${data.resourceDate}` : ""}`;
+    } else if (data.type === "access_request") {
+        targetUrl = "/?notif=access_request";
+    }
+
+    const fullUrl = new URL(targetUrl, self.location.origin).href;
+
+    event.waitUntil(
+        clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+            // If app window already open — navigate it to the right page and focus
+            for (const client of clientList) {
+                if (client.url.startsWith(self.location.origin) && "navigate" in client) {
+                    client.navigate(fullUrl);
+                    return client.focus();
+                }
+            }
+            // App is fully closed — open a new window at the right URL
+            if (clients.openWindow) {
+                return clients.openWindow(fullUrl);
+            }
+        })
+    );
+});
+
 const messaging = firebase.messaging();
 
 // ── Background message handler ───────────────────────────────────────────────
 // Called when app is closed or in background
 messaging.onBackgroundMessage((payload) => {
-    console.log("[FCM SW] Background message received:", payload);
+    // A message with a "notification" part is already on screen: Firebase shows those itself.
+    // Showing it again here is what made every notification arrive twice.
+    if (payload.notification) return;
 
     const { title, body, icon } = payload.notification || {};
     const notificationTitle = title || "WorshipFlow";
@@ -41,43 +82,4 @@ messaging.onBackgroundMessage((payload) => {
     };
 
     self.registration.showNotification(notificationTitle, notificationOptions);
-});
-
-// ── Notification tap handler ─────────────────────────────────────────────────
-// Called when user taps the notification banner or lock screen notification
-self.addEventListener("notificationclick", (event) => {
-    event.notification.close();
-
-    // Read the deep-link data we attached above
-    const data = event.notification.data || {};
-    let targetUrl = "/";
-
-    if (data.deepLink) {
-        // Use the pre-built deep link from the server
-        targetUrl = data.deepLink;
-    } else if (data.type === "new_song" && data.resourceId) {
-        targetUrl = `/?notif=new_song&id=${data.resourceId}`;
-    } else if ((data.type === "new_event" || data.type === "updated_event") && data.resourceId) {
-        targetUrl = `/?notif=${data.type}&id=${data.resourceId}${data.resourceDate ? `&date=${data.resourceDate}` : ""}`;
-    } else if (data.type === "access_request") {
-        targetUrl = "/?notif=access_request";
-    }
-
-    const fullUrl = self.location.origin + targetUrl;
-
-    event.waitUntil(
-        clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
-            // If app window already open — navigate it to the right page and focus
-            for (const client of clientList) {
-                if (client.url.startsWith(self.location.origin) && "navigate" in client) {
-                    client.navigate(fullUrl);
-                    return client.focus();
-                }
-            }
-            // App is fully closed — open a new window at the right URL
-            if (clients.openWindow) {
-                return clients.openWindow(fullUrl);
-            }
-        })
-    );
 });

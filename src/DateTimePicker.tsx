@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ChevronDown, X, CalendarDays } from "lucide-react";
+import { nextSlot } from "./broadcastSchedule";
 
 interface DateTimePickerProps {
   /** "YYYY-MM-DDTHH:mm" (datetime-local format) or "" */
@@ -91,13 +92,25 @@ export default function DateTimePicker({
 
   const emit = useCallback((date: string, hh: number, mm: number) => {
     if (!date) return;
-    onChange(`${date}T${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}`);
-  }, [onChange]);
+    let next = `${date}T${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}`;
+    // Never hand back a time before the earliest one allowed
+    if (min && next < min) {
+      next = min;
+      const p = parseVal(min)!;
+      setSelDate(toYMD(p.y, p.m, p.d)); setSelHour(p.hh); setSelMin(p.mm);
+    }
+    onChange(next);
+  }, [onChange, min]);
 
   const handleOpen = () => {
     const p = parseVal(value);
     if (p) { setViewYear(p.y); setViewMonth(p.m); }
-    else   { setViewYear(now.getFullYear()); setViewMonth(now.getMonth() + 1); }
+    else {
+      setViewYear(now.getFullYear()); setViewMonth(now.getMonth() + 1);
+      // Start from the next 5-minute mark, not the top of the hour that already passed
+      const soon = parseVal(nextSlot(Date.now()))!;
+      setSelHour(soon.hh); setSelMin(soon.mm);
+    }
     setYearMode(false);
     setTab("date");
     setOpen(true);
@@ -134,6 +147,8 @@ export default function DateTimePicker({
 
   const fmt12 = (h: number) => { const h12 = h % 12 || 12; return String(h12).padStart(2,"0"); };
   const picked = parseVal(value);
+  const tooEarly = (h: number, m: number) => !!min && !!selDate
+    && `${selDate}T${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}` < min;
 
   // Year range: current year ± 10
   const maxYear  = now.getFullYear() + 5;
@@ -144,7 +159,7 @@ export default function DateTimePicker({
   const iconBtn = "w-10 h-10 shrink-0 flex items-center justify-center rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800";
   const tabCls = (on: boolean) => `flex-1 min-h-[46px] rounded-xl text-[11.5px] font-bold transition-colors ${on ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`;
   const timeList = "relative h-[258px] overflow-y-auto no-scrollbar rounded-2xl p-1 bg-gray-100 dark:bg-gray-800";
-  const timeItem = (on: boolean) => `block w-full min-h-[36px] rounded-[10px] text-[13px] font-extrabold ${on ? "bg-indigo-600 text-white" : "text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700"}`;
+  const timeItem = (on: boolean) => `block w-full min-h-[36px] disabled:opacity-30 disabled:cursor-not-allowed rounded-[10px] text-[13px] font-extrabold ${on ? "bg-indigo-600 text-white" : "text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700"}`;
 
   return (
     <div>
@@ -239,14 +254,14 @@ export default function DateTimePicker({
                 <div className="grid grid-cols-2 gap-2 px-3.5 pt-1">
                   <div ref={hourRef} aria-label="Hour" className={timeList}>
                     {HOURS_24.map(h => (
-                      <button key={h} type="button" aria-pressed={h === selHour} onClick={() => setHour24(h)} className={timeItem(h === selHour)}>
+                      <button key={h} type="button" aria-pressed={h === selHour} disabled={tooEarly(h, 55)} onClick={() => setHour24(h)} className={timeItem(h === selHour)}>
                         {fmt12(h)} {h >= 12 ? "PM" : "AM"}
                       </button>
                     ))}
                   </div>
                   <div ref={minRef} aria-label="Minute" className={timeList}>
                     {MINS.map(m => (
-                      <button key={m} type="button" aria-pressed={m === selMin} onClick={() => setMin5(m)} className={timeItem(m === selMin)}>
+                      <button key={m} type="button" aria-pressed={m === selMin} disabled={tooEarly(selHour, m)} onClick={() => setMin5(m)} className={timeItem(m === selMin)}>
                         :{String(m).padStart(2,"0")}
                       </button>
                     ))}

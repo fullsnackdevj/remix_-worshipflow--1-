@@ -60,7 +60,7 @@ interface Props {
 const ROLE_STYLE: Record<string, { label: string; bg: string; text: string; border: string; glow: string }> = {
     // text: light-mode value first (dark: pair for dark mode) — ensures WCAG AA 4.5:1 contrast in both modes
     admin: { label: "Admin", bg: "bg-amber-500/15", text: "text-amber-700 dark:text-amber-300", border: "border-amber-400/30", glow: "rgba(245,158,11,0.28)" },
-    leader: { label: "Worship Leader", bg: "bg-indigo-500/15", text: "text-indigo-700 dark:text-indigo-300", border: "border-indigo-500/40", glow: "rgba(99,102,241,0.28)" },
+    leader: { label: "Worship Leader", bg: "bg-indigo-500/15", text: "text-indigo-700 dark:text-indigo-300", border: "border-indigo-500/40", glow: "rgba(109,40,217,0.28)" },
     planning_lead: { label: "Planning Lead", bg: "bg-rose-500/15", text: "text-rose-700 dark:text-rose-300", border: "border-rose-500/40", glow: "rgba(244,63,94,0.25)" },
     musician: { label: "Musician", bg: "bg-purple-500/15", text: "text-purple-700 dark:text-purple-300", border: "border-purple-500/40", glow: "rgba(168,85,247,0.25)" },
     audio_tech: { label: "Audio / Tech", bg: "bg-teal-500/15", text: "text-teal-700 dark:text-teal-300", border: "border-teal-500/40", glow: "rgba(20,184,166,0.25)" },
@@ -90,7 +90,7 @@ function svcLabel(t?: string) {
     return ({ sunday_service: "Sunday Service", midweek_service: "Midweek Service", practice: "Practice", special: "Special Event" })[t ?? ""] ?? t ?? "Event";
 }
 function svcColor(t?: string) {
-    return ({ sunday_service: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300", midweek_service: "bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300", practice: "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300", special: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300" })[t ?? ""] ?? "bg-gray-100 dark:bg-gray-700 text-gray-600";
+    return ({ sunday_service: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300", midweek_service: "bg-fuchsia-100 dark:bg-fuchsia-900/40 text-fuchsia-700 dark:text-fuchsia-300", practice: "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300", special: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300" })[t ?? ""] ?? "bg-gray-100 dark:bg-gray-700 text-gray-600";
 }
 function greeting() { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; }
 

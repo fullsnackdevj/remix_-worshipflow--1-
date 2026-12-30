@@ -1,3 +1,4 @@
+import { ensureOk } from "./ensureOk";
 import React, { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } from "react";
 import { gsap } from "gsap";
 import { toSafeTitle } from "./utils/textFormatting";
@@ -247,7 +248,7 @@ function AddToPlaylistBtn({ song, showToast, variant }: { song: Song; showToast:
           onClick={openDropdown}
           title="Add to Playlist"
           className="flex items-center justify-center gap-2 py-3.5 text-sm font-semibold transition-all hover:bg-white/[0.04] active:bg-white/[0.07] w-full"
-          style={{ color: inPlaylistIds.size > 0 ? "rgba(99,102,241,0.85)" : "rgba(255,255,255,0.55)" }}
+          style={{ color: inPlaylistIds.size > 0 ? "rgba(109,40,217,0.85)" : "rgba(255,255,255,0.55)" }}
         >
           <Plus size={15} />
           {inPlaylistIds.size > 0 ? `IN ${inPlaylistIds.size} PLAYLIST${inPlaylistIds.size > 1 ? "S" : ""}` : "ADD TO PLAYLIST"}
@@ -1140,7 +1141,7 @@ showToast("error", "Failed to delete song. Please try again.");
       onConfirm: async () => {
         closeConfirm();
         try {
-          await Promise.all(selectedSongIds.map(id => fetch(`/api/songs/${id}`, { method: "DELETE" })));
+          await Promise.all(selectedSongIds.map(id => fetch(`/api/songs/${id}`, { method: "DELETE" }).then(ensureOk)));
           setSelectedSongIds([]);
           setIsSelectionMode(false);
           clearSongsCache();
@@ -1167,7 +1168,7 @@ showToast("error", "Failed to delete some songs. Please try again.");
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: newTagName, color: newTagColor }),
-      });
+      }).then(ensureOk);
       setNewTagName("");
       fetchTags();
 showToast("success", "Tag created!");
@@ -1187,7 +1188,7 @@ showToast("error", "Failed to create tag. Try again.");
       onConfirm: async () => {
         closeConfirm();
         try {
-          await fetch(`/api/tags/${id}`, { method: "DELETE" });
+          await fetch(`/api/tags/${id}`, { method: "DELETE" }).then(ensureOk);
           clearSongsCache();
           fetchSongs();
 showToast("success", "Tag deleted successfully.");

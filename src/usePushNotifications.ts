@@ -49,7 +49,8 @@ export function usePushNotifications(userId: string | null, userRole: string | n
                 const sessionKey = `wf_fcm_registered_${userId}`;
                 if (!sessionStorage.getItem(sessionKey)) {
                     sessionStorage.setItem(sessionKey, "1");
-                    registerAndStoreToken(userId, userRole).catch(() => { });
+                    // A failed try is retried on the next page load
+                    registerAndStoreToken(userId, userRole).catch(() => sessionStorage.removeItem(sessionKey));
                 }
             }
             setPushEnabled(true);
@@ -178,9 +179,12 @@ async function registerAndStoreToken(userId: string, userRole: string) {
     const { getAuth } = await import("firebase/auth");
     const email = getAuth().currentUser?.email || "";
 
-    await fetch("/api/fcm-token", {
+    const res = await fetch("/api/fcm-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, role: userRole, token, email }),
     });
+    // Tells chat that pushes arrive on this device, so it need not raise its own alert
+    if (!res.ok) throw new Error("push registration not saved");
+    sessionStorage.setItem(`wf_fcm_saved_${userId}`, "1");
 }

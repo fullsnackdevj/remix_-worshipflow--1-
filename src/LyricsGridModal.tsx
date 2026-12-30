@@ -99,7 +99,7 @@ function sectionBarColor(label: string): { bar: string; badge: string; letter: s
   if (l.includes("vamp"))    return { bar: "#475569", badge: "#334155", letter: "V" };
   if (l.includes("tag"))     return { bar: "#db2777", badge: "#9d174d",  letter: "T" };
   if (l.includes("hook"))    return { bar: "#dc2626", badge: "#991b1b",  letter: "H" };
-  return { bar: "#4f46e5", badge: "#3730a3", letter: "S" };
+  return { bar: "#6d28d9", badge: "#3730a3", letter: "S" };
 }
 
 // ── Checkerboard tile background (like ProPresenter) ─────────────────────────
@@ -175,15 +175,15 @@ function SlideCard({ slide, globalNum, activeSlideId, onClick, onEdit, songTitle
             zIndex: 10,
             width: 22, height: 22,
             borderRadius: 4,
-            background: "rgba(99,102,241,0.85)",
-            border: "1px solid rgba(99,102,241,0.9)",
+            background: "rgba(109,40,217,0.85)",
+            border: "1px solid rgba(109,40,217,0.9)",
             display: "flex", alignItems: "center", justifyContent: "center",
             cursor: "pointer",
             backdropFilter: "blur(4px)",
             transition: "background 0.12s",
           }}
           onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = "rgba(129,140,248,0.95)"}
-          onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = "rgba(99,102,241,0.85)"}
+          onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = "rgba(109,40,217,0.85)"}
         >
           <Pencil size={11} color="#fff" />
         </button>
@@ -305,18 +305,18 @@ function LyricsEditSheet({ song, onClose, onSaved }: {
         <div style={{
           display: "flex", alignItems: "center", justifyContent: "space-between",
           padding: "14px 18px",
-          borderBottom: "1px solid #1e1e2e",
+          borderBottom: "1px solid #1b1430",
           background: "#0d0d11",
           flexShrink: 0,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{
               width: 30, height: 30, borderRadius: 8,
-              background: "rgba(99,102,241,0.15)",
-              border: "1px solid rgba(99,102,241,0.3)",
+              background: "rgba(109,40,217,0.15)",
+              border: "1px solid rgba(109,40,217,0.3)",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
-              <Pencil size={13} color="#818cf8" />
+              <Pencil size={13} color="#a78bfa" />
             </div>
             <div>
               <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#e5e7eb" }}>Edit Lyrics</p>
@@ -340,14 +340,14 @@ function LyricsEditSheet({ song, onClose, onSaved }: {
         {/* Tip bar */}
         <div style={{
           padding: "8px 18px",
-          background: "rgba(99,102,241,0.07)",
-          borderBottom: "1px solid rgba(99,102,241,0.12)",
+          background: "rgba(109,40,217,0.07)",
+          borderBottom: "1px solid rgba(109,40,217,0.12)",
           fontSize: 11, color: "rgba(255,255,255,0.4)",
           flexShrink: 0,
         }}>
-          Use section headers like <code style={{ color: "#a5b4fc", background: "rgba(99,102,241,0.15)", padding: "0 4px", borderRadius: 3 }}>VERSE 1:</code>{" "}
-          <code style={{ color: "#a5b4fc", background: "rgba(99,102,241,0.15)", padding: "0 4px", borderRadius: 3 }}>CHORUS:</code>{" "}
-          <code style={{ color: "#a5b4fc", background: "rgba(99,102,241,0.15)", padding: "0 4px", borderRadius: 3 }}>BRIDGE:</code>{" "}
+          Use section headers like <code style={{ color: "#c4b1fd", background: "rgba(109,40,217,0.15)", padding: "0 4px", borderRadius: 3 }}>VERSE 1:</code>{" "}
+          <code style={{ color: "#c4b1fd", background: "rgba(109,40,217,0.15)", padding: "0 4px", borderRadius: 3 }}>CHORUS:</code>{" "}
+          <code style={{ color: "#c4b1fd", background: "rgba(109,40,217,0.15)", padding: "0 4px", borderRadius: 3 }}>BRIDGE:</code>{" "}
           — blank lines separate slides. Saves to Song Management automatically.
         </div>
 
@@ -376,7 +376,7 @@ function LyricsEditSheet({ song, onClose, onSaved }: {
         <div style={{
           display: "flex", alignItems: "center", justifyContent: "space-between",
           padding: "12px 18px",
-          borderTop: "1px solid #1e1e2e",
+          borderTop: "1px solid #1b1430",
           background: "#0d0d11",
           flexShrink: 0,
           gap: 10,
@@ -412,8 +412,8 @@ function LyricsEditSheet({ song, onClose, onSaved }: {
               disabled={saving || saved}
               style={{
                 padding: "7px 20px", borderRadius: 7,
-                background: saved ? "rgba(74,222,128,0.15)" : "rgba(99,102,241,0.85)",
-                border: saved ? "1px solid rgba(74,222,128,0.3)" : "1px solid rgba(99,102,241,0.6)",
+                background: saved ? "rgba(74,222,128,0.15)" : "rgba(109,40,217,0.85)",
+                border: saved ? "1px solid rgba(74,222,128,0.3)" : "1px solid rgba(109,40,217,0.6)",
                 color: saved ? "#4ade80" : "#fff",
                 fontSize: 12, fontWeight: 700, cursor: saving ? "wait" : "pointer",
                 display: "flex", alignItems: "center", gap: 6,
@@ -1113,8 +1113,8 @@ export default function LyricsGridModal({
                 display: "flex", alignItems: "center", justifyContent: "space-between",
                 height: 36, padding: "0 12px",
                 borderRadius: 8,
-                background: dropdownOpen ? "rgba(99,102,241,0.12)" : "rgba(255,255,255,0.04)",
-                border: dropdownOpen ? "1px solid rgba(99,102,241,0.5)" : "1px solid rgba(255,255,255,0.09)",
+                background: dropdownOpen ? "rgba(109,40,217,0.12)" : "rgba(255,255,255,0.04)",
+                border: dropdownOpen ? "1px solid rgba(109,40,217,0.5)" : "1px solid rgba(255,255,255,0.09)",
                 cursor: "pointer", width: "100%", textAlign: "left",
                 transition: "all 0.18s", gap: 8,
               }}
@@ -1156,18 +1156,18 @@ export default function LyricsGridModal({
                   const isPraise = resolved === "praise", isWorship = resolved === "worship";
                   return (
                     <button key={song.id} onClick={() => handleSelectSong(song)}
-                      style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "9px 12px", background: isActive ? "rgba(99,102,241,0.18)" : "transparent", border: "none", borderTop: "1px solid rgba(255,255,255,0.05)", cursor: "pointer", textAlign: "left", transition: "background 0.15s" }}
+                      style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "9px 12px", background: isActive ? "rgba(109,40,217,0.18)" : "transparent", border: "none", borderTop: "1px solid rgba(255,255,255,0.05)", cursor: "pointer", textAlign: "left", transition: "background 0.15s" }}
                       onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.06)"; }}
                       onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = "transparent"; }}
                     >
-                      <div style={{ width: 24, height: 24, borderRadius: 6, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: isPraise ? "rgba(250,204,21,0.12)" : isWorship ? "rgba(167,139,250,0.12)" : "rgba(99,102,241,0.10)", border: isPraise ? "1px solid rgba(250,204,21,0.22)" : isWorship ? "1px solid rgba(167,139,250,0.22)" : "1px solid rgba(99,102,241,0.16)" }}>
-                        {isPraise ? <Zap size={11} color="#fbbf24" /> : isWorship ? <Heart size={11} color="#a78bfa" /> : <Music2 size={11} color="#818cf8" />}
+                      <div style={{ width: 24, height: 24, borderRadius: 6, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: isPraise ? "rgba(250,204,21,0.12)" : isWorship ? "rgba(167,139,250,0.12)" : "rgba(109,40,217,0.10)", border: isPraise ? "1px solid rgba(250,204,21,0.22)" : isWorship ? "1px solid rgba(167,139,250,0.22)" : "1px solid rgba(109,40,217,0.16)" }}>
+                        {isPraise ? <Zap size={11} color="#fbbf24" /> : isWorship ? <Heart size={11} color="#a78bfa" /> : <Music2 size={11} color="#a78bfa" />}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <p style={{ margin: 0, fontSize: 12, fontWeight: isActive ? 700 : 600, color: isActive ? "#a5b4fc" : "rgba(255,255,255,0.8)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{song.title}</p>
+                        <p style={{ margin: 0, fontSize: 12, fontWeight: isActive ? 700 : 600, color: isActive ? "#c4b1fd" : "rgba(255,255,255,0.8)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{song.title}</p>
                         {song.artist && <p style={{ margin: 0, fontSize: 10, color: "rgba(255,255,255,0.28)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{song.artist}</p>}
                       </div>
-                      {isActive && <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#818cf8", flexShrink: 0 }} />}
+                      {isActive && <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#a78bfa", flexShrink: 0 }} />}
                     </button>
                   );
                 })}
@@ -1250,9 +1250,9 @@ export default function LyricsGridModal({
               display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
               height: 36, padding: "0 13px", borderRadius: 8, flexShrink: 0,
               cursor: "pointer", transition: "all 0.15s",
-              background: showPreview ? "rgba(99,102,241,0.18)" : "rgba(255,255,255,0.04)",
-              border: showPreview ? "1px solid rgba(99,102,241,0.5)" : "1px solid rgba(255,255,255,0.09)",
-              color: showPreview ? "#a5b4fc" : "rgba(255,255,255,0.5)",
+              background: showPreview ? "rgba(109,40,217,0.18)" : "rgba(255,255,255,0.04)",
+              border: showPreview ? "1px solid rgba(109,40,217,0.5)" : "1px solid rgba(255,255,255,0.09)",
+              color: showPreview ? "#c4b1fd" : "rgba(255,255,255,0.5)",
               fontSize: 12, fontWeight: 600,
             }}
           >
@@ -1452,7 +1452,7 @@ export default function LyricsGridModal({
               /* Desktop: side panel */
               width: songPanelWidth, flexShrink: 0,
               background: "#080810",
-              borderRight: "1px solid #1e1e2e",
+              borderRight: "1px solid #1b1430",
               display: "flex", flexDirection: "column", overflow: "hidden",
             }}>
               {/* Mobile close row */}
@@ -1508,7 +1508,7 @@ export default function LyricsGridModal({
                 }}>
                   <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", color: "rgba(255,255,255,0.3)", textTransform: "uppercase" }}>Scene Playlist</span>
                   {sceneSongs.length > 0 && (
-                    <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 20, background: "rgba(99,102,241,0.18)", border: "1px solid rgba(99,102,241,0.35)", color: "#818cf8" }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 20, background: "rgba(109,40,217,0.18)", border: "1px solid rgba(109,40,217,0.35)", color: "#a78bfa" }}>
                       {sceneSongs.length} song{sceneSongs.length !== 1 ? "s" : ""}
                     </span>
                   )}
@@ -1518,7 +1518,7 @@ export default function LyricsGridModal({
               {!songPanelQuery.trim() && isMobile && sceneSongs.length > 0 && (
                 <div style={{ padding: "8px 16px 4px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "rgba(255,255,255,0.25)", textTransform: "uppercase" }}>Scene Playlist</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 10px", borderRadius: 20, background: "rgba(99,102,241,0.18)", border: "1px solid rgba(99,102,241,0.35)", color: "#818cf8" }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 10px", borderRadius: 20, background: "rgba(109,40,217,0.18)", border: "1px solid rgba(109,40,217,0.35)", color: "#a78bfa" }}>
                     {sceneSongs.length} song{sceneSongs.length !== 1 ? "s" : ""}
                   </span>
                 </div>
@@ -1593,9 +1593,9 @@ export default function LyricsGridModal({
                             (item as HTMLElement).style.borderBottom = "";
                           });
                           if (isTop) {
-                            el.style.borderTop = "2px solid rgba(99,102,241,0.8)";
+                            el.style.borderTop = "2px solid rgba(109,40,217,0.8)";
                           } else {
-                            el.style.borderBottom = "2px solid rgba(99,102,241,0.8)";
+                            el.style.borderBottom = "2px solid rgba(109,40,217,0.8)";
                           }
                         }}
                         onDragLeave={e => {
@@ -1651,10 +1651,10 @@ export default function LyricsGridModal({
                         <div style={{
                           width: iconSize, height: iconSize, borderRadius: isMobile ? 12 : 8,
                           flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
-                          background: isPraise ? "rgba(250,204,21,0.12)" : isWorship ? "rgba(167,139,250,0.12)" : "rgba(99,102,241,0.10)",
-                          border: isPraise ? "1px solid rgba(250,204,21,0.22)" : isWorship ? "1px solid rgba(167,139,250,0.22)" : "1px solid rgba(99,102,241,0.16)",
+                          background: isPraise ? "rgba(250,204,21,0.12)" : isWorship ? "rgba(167,139,250,0.12)" : "rgba(109,40,217,0.10)",
+                          border: isPraise ? "1px solid rgba(250,204,21,0.22)" : isWorship ? "1px solid rgba(167,139,250,0.22)" : "1px solid rgba(109,40,217,0.16)",
                         }}>
-                          {isPraise ? <Zap size={iconInner} color="#fbbf24" /> : isWorship ? <Heart size={iconInner} color="#a78bfa" /> : <Music2 size={iconInner} color="#818cf8" />}
+                          {isPraise ? <Zap size={iconInner} color="#fbbf24" /> : isWorship ? <Heart size={iconInner} color="#a78bfa" /> : <Music2 size={iconInner} color="#a78bfa" />}
                         </div>
 
                         {/* Title + artist */}
@@ -1705,13 +1705,13 @@ export default function LyricsGridModal({
                   const inScene = sceneSongIdsProp.includes(song.id);
                   return (
                     <div key={song.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 10px", borderRadius: 10, marginBottom: 4,
-                      background: inScene ? "rgba(99,102,241,0.07)" : "rgba(255,255,255,0.03)",
-                      border: inScene ? "1px solid rgba(99,102,241,0.22)" : "1px solid rgba(255,255,255,0.05)",
+                      background: inScene ? "rgba(109,40,217,0.07)" : "rgba(255,255,255,0.03)",
+                      border: inScene ? "1px solid rgba(109,40,217,0.22)" : "1px solid rgba(255,255,255,0.05)",
                       transition: "all 0.15s" }}>
                       <div style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
-                        background: isPraise ? "rgba(250,204,21,0.12)" : isWorship ? "rgba(167,139,250,0.12)" : "rgba(99,102,241,0.10)",
-                        border: isPraise ? "1px solid rgba(250,204,21,0.22)" : isWorship ? "1px solid rgba(167,139,250,0.22)" : "1px solid rgba(99,102,241,0.16)" }}>
-                        {isPraise ? <Zap size={12} color="#fbbf24" /> : isWorship ? <Heart size={12} color="#a78bfa" /> : <Music2 size={12} color="#818cf8" />}
+                        background: isPraise ? "rgba(250,204,21,0.12)" : isWorship ? "rgba(167,139,250,0.12)" : "rgba(109,40,217,0.10)",
+                        border: isPraise ? "1px solid rgba(250,204,21,0.22)" : isWorship ? "1px solid rgba(167,139,250,0.22)" : "1px solid rgba(109,40,217,0.16)" }}>
+                        {isPraise ? <Zap size={12} color="#fbbf24" /> : isWorship ? <Heart size={12} color="#a78bfa" /> : <Music2 size={12} color="#a78bfa" />}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: inScene ? "rgba(165,180,252,0.9)" : "rgba(255,255,255,0.8)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{song.title}</p>
@@ -1719,10 +1719,10 @@ export default function LyricsGridModal({
                       </div>
                       {inScene ? (
                         <button onClick={() => onRemoveFromScene?.(song.id)} title="Remove from scene"
-                          style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(99,102,241,0.2)", border: "1px solid rgba(99,102,241,0.4)", cursor: "pointer", transition: "all 0.15s" }}
+                          style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(109,40,217,0.2)", border: "1px solid rgba(109,40,217,0.4)", cursor: "pointer", transition: "all 0.15s" }}
                           onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "rgba(239,68,68,0.22)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(239,68,68,0.4)"; }}
-                          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "rgba(99,102,241,0.2)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(99,102,241,0.4)"; }}>
-                          <Check size={12} color="#a5b4fc" />
+                          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "rgba(109,40,217,0.2)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(109,40,217,0.4)"; }}>
+                          <Check size={12} color="#c4b1fd" />
                         </button>
                       ) : (
                         <button
@@ -1763,11 +1763,11 @@ export default function LyricsGridModal({
                 onMouseDown={handleSongPanelResizeMouseDown}
                 style={{
                   width: 5, flexShrink: 0, cursor: "col-resize",
-                  background: "#1e1e2e", transition: "background 0.15s",
+                  background: "#1b1430", transition: "background 0.15s",
                   position: "relative", zIndex: 5,
                 }}
                 onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#34d399"; }}
-                onMouseLeave={e => { if (!isSongPanelDraggingRef.current) (e.currentTarget as HTMLElement).style.background = "#1e1e2e"; }}
+                onMouseLeave={e => { if (!isSongPanelDraggingRef.current) (e.currentTarget as HTMLElement).style.background = "#1b1430"; }}
               >
                 <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", display: "flex", flexDirection: "column", gap: 3 }}>
                   {[0,1,2].map(i => (<div key={i} style={{ width: 3, height: 3, borderRadius: "50%", background: "rgba(255,255,255,0.25)" }} />))}
@@ -1890,13 +1890,13 @@ export default function LyricsGridModal({
                 width: 5,
                 flexShrink: 0,
                 cursor: "col-resize",
-                background: isDraggingRef.current ? "#6366f1" : "#1e1e2e",
+                background: isDraggingRef.current ? "#7c3aed" : "#1b1430",
                 transition: "background 0.15s",
                 position: "relative",
                 zIndex: 5,
               }}
-              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#6366f1"; }}
-              onMouseLeave={e => { if (!isDraggingRef.current) (e.currentTarget as HTMLElement).style.background = "#1e1e2e"; }}
+              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#7c3aed"; }}
+              onMouseLeave={e => { if (!isDraggingRef.current) (e.currentTarget as HTMLElement).style.background = "#1b1430"; }}
             >
               {/* Grip dots */}
               <div style={{

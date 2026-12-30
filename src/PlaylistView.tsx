@@ -82,7 +82,7 @@ function EmojiPicker({ selected, onSelect, onClose }: {
 }
 
 // ── SoundBar animation — small 3-bar equalizer shown on the now-playing row ──
-function SoundBar({ color = "#818cf8" }: { color?: string }) {
+function SoundBar({ color = "#a78bfa" }: { color?: string }) {
   return (
     <span className="flex gap-px items-end" style={{ height: 14, width: 12 }}>
       <span className="w-0.5 rounded-full" style={{ backgroundColor: color, height: "60%", animation: "plSoundbar 0.5s ease-in-out infinite alternate" }} />
@@ -840,7 +840,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
   // RENDER
   // ==========================================================================
   return (
-    <div className="flex flex-col h-full w-full bg-gray-50 dark:bg-[#0d0f14] text-gray-900 dark:text-white overflow-hidden">
+    <div className="flex flex-col h-full w-full bg-gray-50 dark:bg-[#07050d] text-gray-900 dark:text-white overflow-hidden">
 
       {/* ════════════════════════════════════════════════════════════════════
            3-COLUMN MAIN AREA
@@ -876,7 +876,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
 
           {/* Create form */}
           {creating && (
-            <div className="px-3 py-2.5 border-b border-gray-200 dark:border-gray-800/40 bg-gray-50 dark:bg-[#0f1117] shrink-0">
+            <div className="px-3 py-2.5 border-b border-gray-200 dark:border-gray-800/40 bg-gray-50 dark:bg-[#07050d] shrink-0">
               <div className="flex items-center gap-1.5">
                 <div className="relative shrink-0">
                   <button
@@ -974,7 +974,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
 
         {/* ── MOBILE-ONLY: Playlist List Panel ───────────────────────────────── */}
         {mobileShowList && (
-          <div className="lg:hidden flex flex-col flex-1 min-w-0 overflow-hidden bg-gray-50 dark:bg-[#0d0f14]">
+          <div className="lg:hidden flex flex-col flex-1 min-w-0 overflow-hidden bg-gray-50 dark:bg-[#07050d]">
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-4 border-b border-gray-200 dark:border-gray-800/50 shrink-0">
               <div className="flex items-center gap-3">
@@ -1163,7 +1163,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
             <>
               {/* ── Playlist header ── */}
               <div
-                className={`shrink-0 px-4 pt-3 pb-3 ${!activePlaylist.accentColor ? "bg-gradient-to-b from-indigo-50 dark:from-indigo-950/50 via-white dark:via-[#0d0f14]/80 to-gray-50 dark:to-[#0d0f14]" : ""}`}
+                className={`shrink-0 px-4 pt-3 pb-3 ${!activePlaylist.accentColor ? "bg-gradient-to-b from-indigo-50 dark:from-indigo-950/50 via-white dark:via-[#07050d]/80 to-gray-50 dark:to-[#07050d]" : ""}`}
                 style={activePlaylist.accentColor
                   ? { background: `linear-gradient(to bottom, ${activePlaylist.accentColor}30, ${activePlaylist.accentColor}08, transparent)` }
                   : undefined
@@ -1219,7 +1219,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
                         }}
                         disabled={!hasSongs}
                         className="flex items-center gap-2 px-4 py-2.5 rounded-full disabled:opacity-40 text-white font-bold text-sm whitespace-nowrap transition-all active:scale-95 shadow-md"
-                        style={{ background: activePlaylist.accentColor || "#4f46e5" }}
+                        style={{ background: activePlaylist.accentColor || "#6d28d9" }}
                       >
                         {isPlaying && currentSong
                           ? <><Pause size={14} className="fill-white shrink-0" /> Pause</>
@@ -1326,22 +1326,22 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
                             ...(isNow ? {
                               background: activePlaylist.accentColor
                                 ? `${activePlaylist.accentColor}20`
-                                : "rgba(99,102,241,0.12)",
-                              boxShadow: `inset 0 0 0 1px ${activePlaylist.accentColor || "#6366f1"}33`,
+                                : "rgba(109,40,217,0.12)",
+                              boxShadow: `inset 0 0 0 1px ${activePlaylist.accentColor || "#7c3aed"}33`,
                             } : dragOver === idx && dragId !== song.id ? {
                               background: activePlaylist.accentColor
                                 ? `${activePlaylist.accentColor}12`
-                                : "rgba(99,102,241,0.08)",
-                              boxShadow: `inset 0 0 0 1px ${activePlaylist.accentColor || "#6366f1"}44`,
+                                : "rgba(109,40,217,0.08)",
+                              boxShadow: `inset 0 0 0 1px ${activePlaylist.accentColor || "#7c3aed"}44`,
                             } : {}),
                           }}
                         >
                           {/* # or playing indicator */}
                           <div className="flex items-center justify-center w-full">
                             {isNow && isPlaying
-                              ? <SoundBar color={activePlaylist.accentColor || "#818cf8"} />
+                              ? <SoundBar color={activePlaylist.accentColor || "#a78bfa"} />
                               : isNow
-                                ? <Music size={16} style={{ color: activePlaylist.accentColor || "#818cf8" }} />
+                                ? <Music size={16} style={{ color: activePlaylist.accentColor || "#a78bfa" }} />
                                 : <>
                                     <span className="text-sm text-gray-500 dark:text-gray-600 group-hover:hidden tabular-nums">{idx + 1}</span>
                                     <Play size={16} className="hidden group-hover:block text-gray-700 dark:text-white fill-gray-700 dark:fill-white" />
@@ -1353,7 +1353,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
                           <div className="min-w-0 pr-2">
                             <p
                               className={`text-base font-semibold truncate ${isNow ? "" : "text-gray-900 dark:text-white"}`}
-                              style={isNow ? { color: activePlaylist.accentColor || "#818cf8" } : undefined}
+                              style={isNow ? { color: activePlaylist.accentColor || "#a78bfa" } : undefined}
                             >{song.title}</p>
                             {song.artist && <p className="text-sm text-gray-500 truncate mt-0.5">{song.artist}</p>}
                           </div>
@@ -1417,7 +1417,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
         {showHowTo && (
           <>
             <div className="fixed inset-0 z-[55] bg-black/70 backdrop-blur-sm" onClick={() => setShowHowTo(false)} />
-            <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[60] max-w-lg mx-auto bg-[#13151c] border border-gray-700/60 rounded-3xl shadow-2xl overflow-hidden">
+            <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[60] max-w-lg mx-auto bg-[#120d20] border border-gray-700/60 rounded-3xl shadow-2xl overflow-hidden">
               {/* Header */}
               <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-800/50">
                 <div className="flex items-center gap-3">
@@ -1514,7 +1514,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
               {/* Backdrop */}
               <div className="fixed inset-0 z-[55] bg-black/70 backdrop-blur-sm" onClick={() => setShareModalPlaylistId(null)} />
               {/* Modal */}
-              <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[60] max-w-md mx-auto bg-[#13151c] border border-gray-700/60 rounded-3xl shadow-2xl overflow-hidden">
+              <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[60] max-w-md mx-auto bg-[#120d20] border border-gray-700/60 rounded-3xl shadow-2xl overflow-hidden">
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-800/50">
                   <div className="flex items-center gap-3">
@@ -1731,8 +1731,8 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
                               : "border-transparent hover:border-gray-500"
                           }`}
                           style={{
-                            background: value || "linear-gradient(135deg, #6366f1, #818cf8)",
-                            boxShadow: shareAccentColor === value ? `0 0 12px ${value || "#6366f1"}88` : undefined,
+                            background: value || "linear-gradient(135deg, #7c3aed, #a78bfa)",
+                            boxShadow: shareAccentColor === value ? `0 0 12px ${value || "#7c3aed"}88` : undefined,
                           }}
                         />
                       ))}
@@ -1836,7 +1836,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
             />
             {/* Sheet */}
             <div
-              className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-[#13151c] border-t border-gray-200 dark:border-gray-700/60 rounded-t-3xl shadow-2xl animate-slide-up lg:hidden flex flex-col"
+              className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-[#120d20] border-t border-gray-200 dark:border-gray-700/60 rounded-t-3xl shadow-2xl animate-slide-up lg:hidden flex flex-col"
               style={{ maxHeight: "80vh" }}
             >
               {/* Handle */}
@@ -1969,7 +1969,7 @@ export default function PlaylistView({ allSongs, showToast, onNavigateToSongs }:
             className="h-full rounded-r-full"
             style={{
               width: `${progress * 100}%`,
-              background: activePlaylist?.accentColor || "linear-gradient(to right, #6366f1, #9333ea)",
+              background: activePlaylist?.accentColor || "linear-gradient(to right, #7c3aed, #9333ea)",
             }}
           />
           <input

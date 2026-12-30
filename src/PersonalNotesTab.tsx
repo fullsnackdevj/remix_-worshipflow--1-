@@ -1,3 +1,4 @@
+import { ensureOk } from "./ensureOk";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -426,7 +427,7 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ userId, ...data }),
         });
-        const { id } = await res.json();
+        const { id } = await ensureOk(res).json();
         if (id) setNotes(prev => prev.map(n => n.id === tempId ? { ...n, id } : n));
         onToast?.("success", "Personal note saved. 🔒");
       } catch {
@@ -445,7 +446,7 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, pinned }),
-      });
+      }).then(ensureOk);
     } catch {
       setNotes(prev => prev.map(n => n.id === id ? { ...n, pinned: !pinned } : n));
       onToast?.("error", "Failed to update pin.");
@@ -536,7 +537,7 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
           </p>
           {!q && catFilter === "all" && (
             <button onClick={() => { setEditing(null); setShowForm(true); }}
-              className="mt-5 flex items-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-amber-500/25">
+              className="mt-5 flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-indigo-500/25">
               <Plus size={15} /> Write your first note
             </button>
           )}

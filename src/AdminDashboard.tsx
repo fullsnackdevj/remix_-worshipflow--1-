@@ -10,7 +10,7 @@ import BirthdayBanner from "./BirthdayBanner";
 import AssemblyBell from "./AssemblyBell";
 import { broadcastStatus } from "./broadcastSchedule";
 import { toSafeTitle } from "./utils/textFormatting";
-import { Music, Users, Calendar, NotepadText, ChevronRight, Clock, Bug, Lightbulb, CheckCircle2, AlertCircle, Shield, Bell, UserCheck, AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3, TrendingUp, ArrowUpRight, Star, Mic2, BookOpen, Radio, ListMusic, Headphones, ListTodo, Crown, ClipboardCheck, Music2, User, Flame, Copy, Check, Utensils, GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle, X } from "lucide-react";
+import { Music, Users, Calendar, NotepadText, ChevronRight, Clock, Bug, Lightbulb, CheckCircle2, AlertCircle, Shield, Bell, UserCheck, AlertTriangle, CheckCheck, Megaphone, Plus, UserPlus, Zap, BarChart3, TrendingUp, ArrowUpRight, Star, BookOpen, Radio, ListMusic, Headphones, ListTodo, Music2, Flame, Copy, Check, Utensils, GraduationCap, HeartHandshake, HandHeart, Droplets, Sparkle, X } from "lucide-react";
 import { formatMinistryScheduleForClipboard, copyTextToClipboard, getRoleLabel } from "./utils/rosterUtils";
 
 // Member, ScheduleMember, Schedule are imported from ./types
@@ -35,30 +35,6 @@ interface Props {
     isLibraryOpen?: boolean;
     isAdmin?: boolean;
 }
-
-
-
-const ROLE_STYLE: Record<string, { label: string; bg: string; text: string; border: string; glow: string }> = {
-    // text: light-mode value first (dark: pair for dark mode) — ensures WCAG AA 4.5:1 contrast in both modes
-    admin: { label: "Admin", bg: "bg-amber-500/15", text: "text-amber-700 dark:text-amber-300", border: "border-amber-400/30", glow: "rgba(245,158,11,0.28)" },
-    leader: { label: "Worship Leader", bg: "bg-indigo-500/15", text: "text-indigo-700 dark:text-indigo-300", border: "border-indigo-500/40", glow: "rgba(99,102,241,0.28)" },
-    planning_lead: { label: "Planning Lead", bg: "bg-rose-500/15", text: "text-rose-700 dark:text-rose-300", border: "border-rose-500/40", glow: "rgba(244,63,94,0.25)" },
-    musician: { label: "Musician", bg: "bg-purple-500/15", text: "text-purple-700 dark:text-purple-300", border: "border-purple-500/40", glow: "rgba(168,85,247,0.25)" },
-    audio_tech: { label: "Audio / Tech", bg: "bg-teal-500/15", text: "text-teal-700 dark:text-teal-300", border: "border-teal-500/40", glow: "rgba(20,184,166,0.25)" },
-    member: { label: "Member", bg: "bg-gray-500/10", text: "text-gray-600 dark:text-gray-400", border: "border-gray-500/20", glow: "none" },
-    qa_specialist: { label: "QA Specialist", bg: "bg-fuchsia-500/15", text: "text-fuchsia-700 dark:text-fuchsia-300", border: "border-fuchsia-500/40", glow: "rgba(217,70,239,0.25)" },
-};
-
-// Role → icon badge config (icon-only, gradient stroke ring — no glow)
-const ROLE_ICON: Record<string, { Icon: React.ElementType; iconColor: string; gradA: string; gradB: string }> = {
-    admin:        { Icon: Crown,         iconColor: "text-amber-300",  gradA: "#f59e0b", gradB: "#fde68a" },
-    leader:       { Icon: Mic2,          iconColor: "text-indigo-300", gradA: "#6366f1", gradB: "#a5b4fc" },
-    planning_lead:{ Icon: ClipboardCheck,iconColor: "text-rose-300",   gradA: "#f43f5e", gradB: "#fda4af" },
-    musician:     { Icon: Music2,        iconColor: "text-purple-300", gradA: "#a855f7", gradB: "#d8b4fe" },
-    audio_tech:   { Icon: Headphones,    iconColor: "text-teal-300",   gradA: "#14b8a6", gradB: "#5eead4" },
-    member:       { Icon: User,          iconColor: "text-slate-300",  gradA: "#64748b", gradB: "#cbd5e1" },
-    qa_specialist:{ Icon: Shield,        iconColor: "text-fuchsia-300",gradA: "#d946ef", gradB: "#f0abfc" },
-};
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function daysUntil(dateStr: string) {
@@ -85,8 +61,8 @@ function svcColor(t?: string) {
     return ({
         sunday_service: "bg-indigo-100 dark:bg-indigo-600/30 text-indigo-700 dark:text-indigo-200",
         sunday: "bg-indigo-100 dark:bg-indigo-600/30 text-indigo-700 dark:text-indigo-200",
-        midweek_service: "bg-violet-100 dark:bg-violet-600/30 text-violet-700 dark:text-violet-200",
-        midweek: "bg-violet-100 dark:bg-violet-600/30 text-violet-700 dark:text-violet-200",
+        midweek_service: "bg-fuchsia-100 dark:bg-fuchsia-600/30 text-fuchsia-700 dark:text-fuchsia-200",
+        midweek: "bg-fuchsia-100 dark:bg-fuchsia-600/30 text-fuchsia-700 dark:text-fuchsia-200",
         practice: "bg-green-100 dark:bg-green-600/30 text-green-700 dark:text-green-200",
         special: "bg-amber-100 dark:bg-amber-600/30 text-amber-700 dark:text-amber-200",
     })[t ?? ""] ?? "bg-violet-100 dark:bg-violet-600/30 text-violet-700 dark:text-violet-200";
@@ -836,13 +812,6 @@ export default function AdminDashboard({
     const openBugs = notes.filter(n => n.type === "bug" && !n.resolved && !isDismissed(n)).length;
     const openFeqs = notes.filter(n => n.type === "feature" && !n.resolved && !isDismissed(n)).length;
 
-    const [roleBadgeExpanded, setRoleBadgeExpanded] = useState(false);
-    const roleBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const toggleRoleBadge = () => {
-        if (roleBadgeTimerRef.current) clearTimeout(roleBadgeTimerRef.current);
-        if (!roleBadgeExpanded) roleBadgeTimerRef.current = setTimeout(() => setRoleBadgeExpanded(false), 4000);
-        setRoleBadgeExpanded(!roleBadgeExpanded);
-    };
 
     const resolvedNotes = notes.filter(n => n.resolved).length;
     const totalNotes = notes.length;
@@ -980,17 +949,6 @@ export default function AdminDashboard({
                     <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{greeting()}, {first}</h1>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                    {(() => {
-                        const ri = ROLE_ICON[userRole] ?? ROLE_ICON.admin;
-                        const rs = ROLE_STYLE[userRole] ?? ROLE_STYLE.admin;
-                        return (
-                            <button type="button" onClick={toggleRoleBadge} aria-label={`Your role: ${rs.label}`}
-                                className={`sm:hidden min-w-[44px] min-h-[44px] px-3 flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-700 ${rs.text}`}>
-                                <ri.Icon size={16} />
-                                {roleBadgeExpanded && <span className="text-xs font-semibold">{rs.label}</span>}
-                            </button>
-                        );
-                    })()}
                     <button type="button" onClick={() => onNavigate(isAdmin ? "admin" : "schedule")}
                         className="min-h-[44px] px-3 flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/40">
                         {isAdmin ? <><Shield size={15} /> Admin</> : <><Calendar size={15} /> Calendar</>}

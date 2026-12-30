@@ -1,5 +1,8 @@
 import * as dotenv from "dotenv";
 import { releaseNotes } from "./releaseNotes";
+import { currentBroadcast, scheduleError } from "./src/broadcastSchedule";
+import { recordAccess } from "./src/apiAccess";
+import { pickTokens, deepLinkFor, fullLink } from "./src/push";
 dotenv.config();
 
 import express from "express";
@@ -128,6 +131,20 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+// ── Access check: record only ─────────────────────────────────────────────────
+// Notes which requests a sign-in rule would refuse. Every request still goes through.
+app.use('/api', async (req, _res, next) => {
+  const firestore = getDb();
+  if (firestore) {
+    await recordAccess(req.method, req.path, {
+      email: () => signedInEmail(req),
+      isOnTeam: async email => email === ADMIN_EMAIL || (await firestore.collection("approved_users").doc(email).get()).exists,
+    }, (key, r) => firestore.collection("access_check").doc(key).set(
+      { ...r, lastSeen: new Date().toISOString(), seen: admin.firestore.FieldValue.increment(1) }, { merge: true }));
+  }
+  next();
+});
+
 // ── Global crash guard ────────────────────────────────────────────────────────
 // Prevents the server from crashing when a Firestore query completes AFTER the
 // timeout middleware already sent a 503 response (ERR_HTTP_HEADERS_SENT).
@@ -168,35 +185,14 @@ async function sendPushNotification(firestore: admin.firestore.Firestore, payloa
     const tokensSnap = await firestore.collection("fcm_tokens").get();
     if (tokensSnap.empty) return;
 
-    const tokens: string[] = [];
-    tokensSnap.docs.forEach(doc => {
-      const data = doc.data();
-      const token: string = data.token;
-      const role: string = data.role || "member";
-      const tokenUserId: string = data.userId || "";
-      if (!token) return;
-      // Direct: only the specific recipient gets this push
-      if (payload.targetAudience === "direct") {
-        if (tokenUserId === payload.recipientUserId) tokens.push(token);
-        return;
-      }
-      if (payload.actorUserId && tokenUserId === payload.actorUserId) return;
-      if (payload.targetAudience === "admin_only" && role !== "admin") return;
-      if (payload.targetAudience === "non_member" && role === "member") return;
-      tokens.push(token);
+    const direct = payload.targetAudience === "direct";
+    const tokens = pickTokens(tokensSnap.docs.map(d => d.data()), {
+      targetAudience: payload.targetAudience,
+      actorUserId: direct ? undefined : payload.actorUserId,
+      targetUserId: payload.recipientUserId,
     });
-
     if (tokens.length === 0) return;
-
-    // Build deep-link URL for notification tap
-    let deepLink = "/";
-    if (payload.type === "new_song" && payload.resourceId) {
-      deepLink = `/?notif=new_song&id=${payload.resourceId}`;
-    } else if ((payload.type === "new_event" || payload.type === "updated_event") && payload.resourceId) {
-      deepLink = `/?notif=${payload.type}&id=${payload.resourceId}${payload.resourceDate ? `&date=${payload.resourceDate}` : ""}`;
-    } else if (payload.type === "access_request") {
-      deepLink = "/?notif=access_request";
-    }
+    const deepLink = deepLinkFor(payload.type, payload.resourceId, payload.resourceDate);
 
     for (let i = 0; i < tokens.length; i += 500) {
       const batch = tokens.slice(i, i + 500);
@@ -218,7 +214,7 @@ async function sendPushNotification(firestore: admin.firestore.Firestore, payloa
             badge: "/favicon-32.png",
             vibrate: [200, 100, 200],
           },
-          fcmOptions: { link: deepLink },
+          fcmOptions: { link: fullLink(deepLink, process.env.URL) },
         },
       });
       response.responses.forEach((r, idx) => {
@@ -937,6 +933,9 @@ app.post("/api/fcm-token", async (req, res) => {
       userId, email: (email || "").toLowerCase(), role: role || "member", token,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
+    // One phone, one owner: forget this device under anyone who used it before
+    const same = await firestore.collection("fcm_tokens").where("token", "==", token).get();
+    await Promise.all(same.docs.filter(d => d.id !== docId).map(d => d.ref.delete()));
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: "Failed to store token" }); }
 });
@@ -1362,26 +1361,10 @@ app.get("/api/broadcasts", async (req, res) => {
     // No composite index needed — filter active only, sort in memory
     const snap = await firestore.collection("broadcasts")
       .where("active", "==", true).get();
-    const now = Date.now();
     const docs = snap.docs
       .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
       .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-    for (const data of docs) {
-      // ── Schedule window check ──────────────────────────────────────
-      if (data.scheduledStart && new Date(data.scheduledStart).getTime() > now) continue; // not yet started
-      if (data.scheduledEnd   && new Date(data.scheduledEnd).getTime()   < now) continue; // already expired
-      // ── Audience check ────────────────────────────────────────────
-      const targets: string[] = data.targetEmails || [];
-      const isAll = targets.includes("__all__");
-      const isTargeted = targets.includes(email);
-      if (!isAll && !isTargeted) continue;
-      if (data.type === "whats_new") {
-        const dismissed: string[] = data.dismissedBy || [];
-        if (dismissed.includes(email)) continue;
-      }
-      return res.json(data);
-    }
-    return res.json(null);
+    return res.json(currentBroadcast(docs, email));
   } catch (e) { console.error("broadcasts fetch error:", e); res.status(500).json(null); }
 });
 
@@ -1426,6 +1409,8 @@ app.post("/api/broadcasts", async (req, res) => {
   if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only" });
   const { type, title, message, bulletPoints, targetEmails, scheduledStart, scheduledEnd } = req.body;
   if (!type || !title || !targetEmails) return res.status(400).json({ error: "Missing fields" });
+  const badTimes = scheduleError(scheduledStart, scheduledEnd);
+  if (badTimes) return res.status(400).json({ error: badTimes });
   try {
     const ref = await firestore.collection("broadcasts").add({
       type, title, message: message || "", bulletPoints: bulletPoints || [],
@@ -1469,6 +1454,8 @@ app.put("/api/broadcasts/:id", async (req, res) => {
   if (!(await caller(req))?.isAdmin) return res.status(403).json({ error: "Admins only" });
   const { title, message, bulletPoints, targetEmails, type, scheduledStart, scheduledEnd } = req.body;
   if (!title?.trim()) return res.status(400).json({ error: "Title is required" });
+  const badTimes = scheduleError(scheduledStart, scheduledEnd);
+  if (badTimes) return res.status(400).json({ error: badTimes });
   try {
     const update: Record<string, any> = {
       title: title.trim(), message: message || "", bulletPoints: bulletPoints || [],

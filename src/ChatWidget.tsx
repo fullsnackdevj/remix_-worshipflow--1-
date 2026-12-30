@@ -651,7 +651,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           // Push only for @mentions / @everyone (not every message)
           if (!openRef.current && !muteNotifsRef.current && shouldPush(data, lastTs)) {
             playNotifSoundRef.current();
-            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+            if (typeof Notification !== "undefined" && Notification.permission === "granted" && !sessionStorage.getItem(`wf_fcm_saved_${userId}`)) {
               const isEveryone = (data.text || "").toLowerCase().includes("@everyone");
               const title = isEveryone ? `📢 ${data.userName} — @everyone` : `💬 ${data.userName} mentioned you`;
               try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-tm-${msgDoc.id}`, renotify: false }); } catch {}
@@ -697,7 +697,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
           // Push only for @mentions / @everyone
           if (!openRef.current && !muteNotifsRef.current && shouldPush(data, lastTs)) {
             playNotifSoundRef.current();
-            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+            if (typeof Notification !== "undefined" && Notification.permission === "granted" && !sessionStorage.getItem(`wf_fcm_saved_${userId}`)) {
               const isEveryone = (data.text || "").toLowerCase().includes("@everyone");
               const title = isEveryone ? `📢 ${data.userName} — @everyone` : `💬 ${data.userName} mentioned you`;
               try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-dev-${msgDoc.id}`, renotify: false }); } catch {}
@@ -1063,6 +1063,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
   useEffect(() => {
     if (!open || !userId || !userName) return;
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    if (sessionStorage.getItem(`wf_fcm_saved_${userId}`)) return; // the push already alerts this device
     const full  = (userName || "").toLowerCase().replace(/\s+/g, "");
     const first = (userName || "").trim().split(/\s+/)[0]?.toLowerCase() || "";
     if (!full) return;
@@ -1890,9 +1891,9 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
     <>
       <style>{`
         @keyframes msgPulseFind {
-          0%   { background: rgba(99,102,241,0.22); box-shadow: 0 0 0 2px rgba(99,102,241,0.6); }
-          35%  { background: rgba(99,102,241,0.08); box-shadow: 0 0 0 1px rgba(99,102,241,0.2); }
-          65%  { background: rgba(99,102,241,0.16); box-shadow: 0 0 0 2px rgba(99,102,241,0.45); }
+          0%   { background: rgba(109,40,217,0.22); box-shadow: 0 0 0 2px rgba(109,40,217,0.6); }
+          35%  { background: rgba(109,40,217,0.08); box-shadow: 0 0 0 1px rgba(109,40,217,0.2); }
+          65%  { background: rgba(109,40,217,0.16); box-shadow: 0 0 0 2px rgba(109,40,217,0.45); }
           100% { background: transparent;            box-shadow: none; }
         }
         .msg-found {

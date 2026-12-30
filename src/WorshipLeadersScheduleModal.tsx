@@ -348,6 +348,8 @@ export default function WorshipLeadersScheduleModal({
               data.preacherServiceType ||
               (data.category === "prayer_leader" ? "midweek" : "sunday"),
             ...data,
+            // rows saved without a month label were grouped under "undefined"
+            month: data.month || new Date(`${data.date}T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" }),
             assignedMembers: Array.isArray(data.assignedMembers) ? data.assignedMembers : [],
             backupSingers: Array.isArray(data.backupSingers) ? data.backupSingers : [],
           };

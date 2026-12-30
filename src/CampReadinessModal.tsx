@@ -197,7 +197,7 @@ export default function CampReadinessModal({ onClose, songsCount, sceneSongs = [
       display: "flex", alignItems: "center", justifyContent: "center", padding: 16,
     }} onClick={onClose}>
       <div style={{
-        background: "linear-gradient(135deg,#0d1117 0%,#0f1923 100%)",
+        background: "linear-gradient(135deg,#07050d 0%,#0f1923 100%)",
         border: "1px solid rgba(255,255,255,0.1)",
         borderRadius: 20, padding: 28, width: "100%", maxWidth: 480,
         maxHeight: "90vh", overflowY: "auto",

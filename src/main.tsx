@@ -6,11 +6,15 @@ import './index.css';
 // import './themes/nord.css';         // reserved
 import './themes/nordvpn.css';
 import './themes/glass.css';
+import './themes/midnight-violet.css'; // the default look: black, dark violet, purple accent
 import { ThemeProvider } from './ThemeContext.tsx';
 import { AuthProvider, useAuth } from './AuthContext.tsx';
 import LoginPage from './LoginPage.tsx';
 import AccessDenied from './AccessDenied.tsx';
 import SplashScreen from './SplashScreen.tsx';
+import { sendSignInToken } from './sendSignInToken.ts';
+
+sendSignInToken(); // before anything calls /api
 
 const EventRegistrationPage    = lazy(() => import('./EventRegistrationPage.tsx'));
 const EventDashboardPage       = lazy(() => import('./EventDashboardPage.tsx'));
@@ -96,7 +100,7 @@ function Root() {
   }
 
   const fallback = (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: '#030712' }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: '#030206' }}>
       <div style={{ width: 32, height: 32, border: '3px solid transparent', borderTopColor: '#6d28d9', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
     </div>
   );

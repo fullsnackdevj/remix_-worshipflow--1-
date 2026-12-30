@@ -103,7 +103,7 @@ function formatNoteText(raw: string): string {
 function AboutModal({ onClose }: { onClose: () => void }) {
   return createPortal(
     <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="w-full max-w-sm bg-[#16161e] rounded-3xl border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-sm bg-[#140f24] rounded-3xl border border-white/10 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center text-lg">📌</div>
@@ -256,7 +256,7 @@ function NoteCard({
         cursor: isDraggingState ? "grabbing" : isFrozen ? "default" : "grab",
         willChange: isDraggingState ? "transform" : undefined,
         touchAction: "none",
-        outline: isHolding ? "3px solid rgba(99,102,241,0.85)" : isDraggingState ? "2px solid rgba(99,102,241,0.5)" : "none",
+        outline: isHolding ? "3px solid rgba(109,40,217,0.85)" : isDraggingState ? "2px solid rgba(109,40,217,0.5)" : "none",
         outlineOffset: "3px",
         transition: isFrozen
           ? "opacity 0.2s ease"
@@ -478,7 +478,7 @@ function EditNoteModal({ note, onClose, onSave }: {
   useEffect(() => { setTimeout(() => textRef.current?.focus(), 80); }, []);
   return (
     <div className="fixed inset-0 z-[400] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm px-4 pb-4 sm:pb-0" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="w-full max-w-md bg-[#16161e] rounded-3xl border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-md bg-[#140f24] rounded-3xl border border-white/10 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-amber-500/15 flex items-center justify-center"><Pencil size={14} className="text-amber-400" /></div>
@@ -518,7 +518,7 @@ function AddNoteModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (m
   const handleSubmit = () => { if (!message.trim()) return; onSubmit(message, selectedColor); onClose(); };
   return (
     <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm px-4 pb-4 sm:pb-0" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="w-full max-w-md bg-[#16161e] rounded-3xl border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-md bg-[#140f24] rounded-3xl border border-white/10 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center text-lg">📌</div>
@@ -971,7 +971,7 @@ export default function FreedomWallView({ isAdmin, currentUserId, onToast }: Fre
           {/* View All */}
           <button onClick={() => setShowViewAll(true)}
             className="flex items-center gap-1.5 px-3 h-9 rounded-xl transition-all hover:scale-105 active:scale-95 flex-shrink-0"
-            style={{ background: "rgba(99,102,241,0.15)", border: "1px solid rgba(99,102,241,0.3)", backdropFilter: "blur(6px)" }}
+            style={{ background: "rgba(109,40,217,0.15)", border: "1px solid rgba(109,40,217,0.3)", backdropFilter: "blur(6px)" }}
             title="View all notes">
             <LayoutGrid size={14} className="text-indigo-400" />
             <span className="text-xs font-semibold text-indigo-400 whitespace-nowrap hidden sm:inline">View All</span>
@@ -1062,7 +1062,7 @@ export default function FreedomWallView({ isAdmin, currentUserId, onToast }: Fre
       {/* ── Confirm Delete Modal ───────────────────────────────────────── */}
       {confirmDeleteId && (
         <div className="fixed inset-0 z-[500] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
-          <div className="w-full max-w-xs bg-[#1a1a24] rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
+          <div className="w-full max-w-xs bg-[#1b1430] rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
             <div className="px-5 pt-5 pb-3 flex flex-col items-center gap-3 text-center">
               <div className="w-12 h-12 rounded-2xl bg-red-500/15 flex items-center justify-center">
                 <Trash2 size={22} className="text-red-400" />

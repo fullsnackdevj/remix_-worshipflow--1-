@@ -2,6 +2,9 @@ import type { Handler, HandlerEvent, HandlerContext } from "@netlify/functions";
 import admin from "firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 import { releaseNotes } from "../../releaseNotes";
+import { currentBroadcast, scheduleError } from "../../src/broadcastSchedule";
+import { recordAccess } from "../../src/apiAccess";
+import { pickTokens, deepLinkFor, fullLink } from "../../src/push";
 import { Resend } from "resend";
 
 // Firebase init
@@ -354,32 +357,9 @@ async function sendPush(firestore: FirebaseFirestore.Firestore | null, payload: 
     try {
         const tokensSnap = await firestore.collection("fcm_tokens").get();
         if (tokensSnap.empty) return;
-        const tokens: string[] = [];
-        tokensSnap.docs.forEach(doc => {
-            const data = doc.data();
-            const token: string = data.token;
-            const role: string = data.role || "member";
-            const tokenUserId: string = data.userId || "";
-            if (!token) return;
-            // Never push to the actor themselves
-            if (payload.actorUserId && tokenUserId === payload.actorUserId) return;
-            // Direct push — only send to the specific target user
-            if (payload.targetUserId && tokenUserId !== payload.targetUserId) return;
-            if (payload.targetAudience === "admin_only" && role !== "admin") return;
-            if (payload.targetAudience === "non_member" && role === "member") return;
-            tokens.push(token);
-        });
+        const tokens = pickTokens(tokensSnap.docs.map(d => d.data()), payload);
         if (tokens.length === 0) return;
-
-        // Build deep-link URL
-        let deepLink = "/";
-        if (payload.type === "new_song" && payload.resourceId) {
-            deepLink = `/?notif=new_song&id=${payload.resourceId}`;
-        } else if ((payload.type === "new_event" || payload.type === "updated_event") && payload.resourceId) {
-            deepLink = `/?notif=${payload.type}&id=${payload.resourceId}${payload.resourceDate ? `&date=${payload.resourceDate}` : ""}`;
-        } else if (payload.type === "access_request") {
-            deepLink = "/?notif=access_request";
-        }
+        const deepLink = deepLinkFor(payload.type, payload.resourceId, payload.resourceDate);
 
         for (let i = 0; i < tokens.length; i += 500) {
             const batch = tokens.slice(i, i + 500);
@@ -394,7 +374,7 @@ async function sendPush(firestore: FirebaseFirestore.Firestore | null, payload: 
                 notification: { title: payload.title, body: payload.body },
                 webpush: {
                     notification: { title: payload.title, body: payload.body, icon: "/icon-192x192.png", badge: "/favicon-32.png", vibrate: [200, 100, 200] },
-                    fcmOptions: { link: deepLink },
+                    fcmOptions: { link: fullLink(deepLink, process.env.URL) },
                 },
             });
             response.responses.forEach((r, idx) => {
@@ -539,8 +519,18 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
         } catch (e) { console.error("sign-in check failed:", e); return null; }
     };
 
+    // ─── ACCESS CHECK: RECORD ONLY ───────────────────────────────────────────────
+    // Notes which requests a sign-in rule would refuse. Every request still goes through.
+    if (firestore) {
+        await recordAccess(method, rawPath, {
+            email: signedInEmail,
+            isOnTeam: async email => email === ADMIN_EMAIL || !!(await firestore.collection("approved_users").doc(email).get()).exists,
+        }, (key, r) => firestore.collection("access_check").doc(key).set(
+            { ...r, lastSeen: new Date().toISOString(), seen: admin.firestore.FieldValue.increment(1) }, { merge: true }));
+    }
+
     // Managing the team is for admins only
-    const TEAM_ADMIN_ROUTES = ["/auth/approve", "/auth/pending", "/auth/users", "/auth/revoke", "/auth/revoke-pending", "/auth/update-role", "/welcome-blast"];
+    const TEAM_ADMIN_ROUTES = ["/auth/approve", "/auth/pending", "/auth/users", "/auth/revoke", "/auth/revoke-pending", "/auth/update-role", "/welcome-blast", "/poke", "/assembly-call"];
     if (TEAM_ADMIN_ROUTES.includes(rawPath) && !(await caller())?.isAdmin) {
         return json(403, method === "GET" ? [] : { error: "Admins only. Please reload and sign in again." });
     }
@@ -787,14 +777,9 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
                       }),
             ]);
 
-            const tokens: string[] = [];
-            tokensSnap?.docs.forEach(doc => {
-                const data = doc.data();
-                const t: string = data.token;
-                if (!t) return;
-                if (isTest && data.userId !== callerId) return; // test: my token only
-                tokens.push(t);
-            });
+            // test: my own devices only
+            const tokens = pickTokens(tokensSnap?.docs.map(d => d.data()) ?? [],
+                { targetAudience: "all", targetUserId: isTest ? callerId : undefined });
 
             const notifTitle = isTest ? "🧪 TEST — Assembly Call" : "🚨 ASSEMBLY CALL";
 
@@ -828,7 +813,7 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
                                     vibrate: [300, 100, 300, 100, 300, 100, 300],
                                     requireInteraction: true,
                                 },
-                                fcmOptions: { link: "/" },
+                                fcmOptions: { link: fullLink("/", process.env.URL) },
                             },
                             data: { type: "assembly_call", deepLink: "/" },
                         });
@@ -1017,7 +1002,7 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
             // Also blast an FCM push to all that user's devices (instant if app is closed)
             const tokensSnap = await firestore.collection("fcm_tokens")
                 .where("userId", "==", toUserId).get();
-            const tokens: string[] = tokensSnap.docs.map(d => d.data().token).filter(Boolean);
+            const tokens = pickTokens(tokensSnap.docs.map(d => d.data()), { targetAudience: "all" });
 
             if (tokens.length > 0) {
                 await admin.messaging().sendEachForMulticast({
@@ -1092,6 +1077,10 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
                 token,
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             });
+
+            // One phone, one owner: forget this device under anyone who used it before
+            const same = await firestore?.collection("fcm_tokens").where("token", "==", token).get();
+            await Promise.all((same?.docs ?? []).filter(d => d.id !== docId).map(d => d.ref.delete()));
 
             // Proactively prune stale tokens (60-day TTL, fire-and-forget)
             const cutoff = admin.firestore.Timestamp.fromMillis(Date.now() - 60 * 24 * 60 * 60 * 1000);
@@ -1187,17 +1176,7 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
             const docs = (snap?.docs || [])
                 .map(d => { const data = d.data(); return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null } as any; })
                 .sort((a: any, b: any) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-            const now = Date.now();
-            for (const data of docs) {
-                // Schedule window: not yet started, or already ended
-                if (data.scheduledStart && new Date(data.scheduledStart).getTime() > now) continue;
-                if (data.scheduledEnd && new Date(data.scheduledEnd).getTime() < now) continue;
-                const targets: string[] = data.targetEmails || [];
-                if (!targets.includes("__all__") && !targets.includes(email)) continue;
-                if (data.type === "whats_new" && (data.dismissedBy || []).includes(email)) continue;
-                return json(200, data);
-            }
-            return json(200, null);
+            return json(200, currentBroadcast(docs as any[], email));
         } catch (e) { console.error("broadcast fetch error:", e); return json(200, null); }
     }
 
@@ -1311,6 +1290,8 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
         if (!(await caller())?.isAdmin) return json(403, { error: "Admins only" });
         const { type, title, message, bulletPoints, targetEmails, scheduledStart, scheduledEnd } = body;
         if (!type || !title || !targetEmails) return json(400, { error: "Missing fields" });
+        const badTimes = scheduleError(scheduledStart, scheduledEnd);
+        if (badTimes) return json(400, { error: badTimes });
         try {
             const ref = await firestore?.collection("broadcasts").add({
                 type, title, message: message || "", bulletPoints: bulletPoints || [],
@@ -1334,6 +1315,8 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
         if (method === "PUT") {
             const { title, message, bulletPoints, targetEmails, type, scheduledStart, scheduledEnd } = body;
             if (!title?.trim()) return json(400, { error: "Title is required" });
+            const badTimes = scheduleError(scheduledStart, scheduledEnd);
+            if (badTimes) return json(400, { error: badTimes });
             try {
                 await firestore?.collection("broadcasts").doc(bId).update({
                     title: title.trim(), message: message || "", bulletPoints: bulletPoints || [],
@@ -1373,6 +1356,9 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
         const { email } = body;
         if (!email) return json(400, { error: "Missing email" });
         await firestore?.collection("approved_users").doc(email).delete();
+        // Someone removed from the team stops getting its notifications
+        const devices = await firestore?.collection("fcm_tokens").where("email", "==", String(email).toLowerCase()).get();
+        await Promise.all((devices?.docs ?? []).map(d => d.ref.delete()));
         return json(200, { success: true });
     }
 
@@ -1476,8 +1462,8 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
                 actorName: senderName,
                 actorPhoto: senderPhoto?.startsWith("http") ? senderPhoto : "",
                 actorUserId: senderUserId,
-                targetAudience: celebrantUserId ? "direct" : "all", // fallback to all if we can't resolve UID
-                targetUserId: celebrantUserId,
+                targetAudience: "direct",   // unknown celebrant = nobody, never the whole team
+                targetUserId: celebrantUserId || "",
                 resourceId: memberId,
             });
             return json(200, { success: true });
@@ -2420,7 +2406,7 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
                 created_at: admin.firestore.FieldValue.serverTimestamp(),
                 updated_at: admin.firestore.FieldValue.serverTimestamp(),
             });
-            writeNotif(firestore, { type: "new_event", message: `${aN1} created a new event`, subMessage: `📅 ${eventName || "Event"} — ${dl1}`, actorName: aN1, actorPhoto: aP1, actorUserId: aU1, targetAudience: "all", resourceId: docRef.id, resourceType: "event", resourceDate: date });
+            await writeNotif(firestore, { type: "new_event",message: `${aN1} created a new event`, subMessage: `📅 ${eventName || "Event"} — ${dl1}`, actorName: aN1, actorPhoto: aP1, actorUserId: aU1, targetAudience: "all", resourceId: docRef.id, resourceType: "event", resourceDate: date });
             cacheDel("schedules");
             return json(201, { id: docRef.id });
         } catch (err) {
@@ -3771,7 +3757,7 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
                 const draftTitle = (snap.data()?.title as string) || "Untitled Sermon";
                 const preacherName = submittedByName || "A preacher";
                 const isResubmission = prevVersion >= 1;
-                writeNotif(firestore, {
+                await writeNotif(firestore, {
                     type: "new_design_request",
                     message: isResubmission
                         ? `📋 Updated sermon from ${preacherName}`
@@ -3833,7 +3819,7 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
 
             // Notify the preacher
             if (result.authorId) {
-                writeNotif(firestore, {
+                await writeNotif(firestore, {
                     type: "design_claimed",
                     message: "Your slides are being designed! 🎨",
                     subMessage: `${designerName} has volunteered to design the slides for "${result.title || "your sermon"}".`,
@@ -3880,7 +3866,7 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
             await ref.update(updateData);
             // Notify the preacher via in-app + FCM
             if (data.authorId) {
-                writeNotif(firestore, {
+                await writeNotif(firestore, {
                     type: "design_done",
                     message: "Slides are ready! ✅",
                     subMessage: `${designerName} has finished designing the slides for "${data.title || "your sermon"}". You're all set for Sunday!`,
@@ -4154,7 +4140,7 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
             });
 
             // Notify Audio/Tech + Admin that a guest submitted
-            writeNotif(firestore, {
+            await writeNotif(firestore, {
                 type: "new_design_request",
                 message: `🎤 New request from ${preacherName.trim()}`,
                 subMessage: `"${title.trim()}" has been submitted via the preaching share link.`,
@@ -4333,7 +4319,8 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
             // ── @everyone broadcast (Admin/Leader only, rate-limited server-side) ──────────
             const isEveryoneCommand = (text || "").toLowerCase().includes("@everyone");
             if (isEveryoneCommand && firestore) {
-                Promise.resolve().then(async () => {
+                // Awaited: Netlify can freeze the function once the response is returned
+                await Promise.resolve().then(async () => {
                     try {
                         const ALLOWED_ROLES = ["admin", "leader"];
                         const senderRole = (userRole || "").toLowerCase();
@@ -4369,60 +4356,53 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
                             countResetAt:   everyoneCount === 0 ? now : countResetAt,
                         }, { merge: true });
 
-                        // Fan out — in-app notification for every approved user (skip sender)
-                        const usersSnap = await firestore.collection("approved_users").get();
-                        await Promise.allSettled(usersSnap.docs.map(async (uDoc) => {
-                            if (uDoc.id === userId) return;
-                            await writeNotif(firestore!, {
-                                type: "chat_everyone",
-                                message: `📢 ${userName || "Someone"} sent an @everyone`,
-                                subMessage: (text || "").slice(0, 100),
-                                actorName: userName || "",
-                                actorPhoto: userPhoto || "",
-                                actorUserId: userId,
-                                targetAudience: "direct",
-                                targetUserId: uDoc.id,
-                                resourceId: channelId,
-                            });
-                        }));
+                        // One notification for the whole team (the sender is skipped)
+                        await writeNotif(firestore, {
+                            type: "chat_everyone",
+                            message: `📢 ${userName || "Someone"} sent an @everyone`,
+                            subMessage: (text || "").slice(0, 100),
+                            actorName: userName || "",
+                            actorPhoto: userPhoto || "",
+                            actorUserId: userId,
+                            targetAudience: "all",
+                            resourceId: channelId,
+                        });
                     } catch (e) { console.error("[chat @everyone]", e); }
                 });
             }
 
             // ── @mention push for specific users (unchanged logic) ──────────────────────
             if (!isEveryoneCommand && mentions.length > 0 && firestore) {
-                Promise.resolve().then(async () => {
+                await Promise.resolve().then(async () => {
                     try {
                         const targetIds: string[] = Array.isArray(mentionUserIds) ? mentionUserIds : [];
-                        // If client provided explicit user IDs, use them; else fall back to name matching
-                        let mentionedUids = targetIds.filter(id => id && id !== userId);
-                        if (mentionedUids.length === 0 && mentions.length > 0) {
-                            const usersSnap = await firestore!.collection("approved_users").get();
-                            usersSnap.docs.forEach(doc => {
-                                if (doc.id === userId) return;
-                                const uData = doc.data();
-                                const uFull  = (uData.name || "").toLowerCase().replace(/\s+/g, "");
-                                const uFirst = (uData.name || "").trim().split(/\s+/)[0]?.toLowerCase() || "";
-                                const hit = mentions.some((h: string) => {
-                                    const t = h.toLowerCase();
-                                    return t === uFull || (uFirst.length >= 2 && t === uFirst) ||
-                                           uFull.startsWith(t) || (uFirst.length >= 2 && t.startsWith(uFirst));
-                                });
-                                if (hit) mentionedUids.push(doc.id);
+                        // Picked people arrive as member record IDs; push needs their sign-in ID
+                        const membersSnap = await firestore!.collection("members").get();
+                        const mentioned = membersSnap.docs.filter(doc => {
+                            if (targetIds.includes(doc.id)) return true;
+                            const name = (doc.data().name || "").trim().toLowerCase();
+                            const full = name.replace(/\s+/g, "");
+                            const first = name.split(/\s+/)[0] || "";
+                            return mentions.some((h: string) => {
+                                const t = h.toLowerCase();
+                                return t === full || (first.length >= 2 && t === first);
                             });
+                        });
+                        const mentionedUids = new Set<string>();
+                        for (const doc of mentioned) {
+                            const m = doc.data();
+                            let uid: string | undefined = m.userId;
+                            if (!uid && m.email) {
+                                uid = (await admin.auth().getUserByEmail(String(m.email).trim().toLowerCase()).catch(() => null))?.uid;
+                            }
+                            if (uid && uid !== userId) mentionedUids.add(uid);
                         }
                         for (const uid of mentionedUids) {
                             // 5-minute cooldown per user per channel
-                            const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
-                            const recent = await firestore!.collection("notifications")
-                                .where("targetUserId", "==", uid)
-                                .where("type", "==", "chat_mention")
-                                .where("resourceId", "==", channelId)
-                                .orderBy("createdAt", "desc").limit(1).get().catch(() => null);
-                            if (recent && !recent.empty) {
-                                const lastAt: Date | null = recent.docs[0].data().createdAt?.toDate?.() ?? null;
-                                if (lastAt && lastAt > fiveMinAgo) continue;
-                            }
+                            const limitRef = firestore!.collection("chat_rate_limits").doc(`mention_${uid}_${channelId}`);
+                            const lastAt: number = (await limitRef.get()).data()?.at || 0;
+                            if (Date.now() - lastAt < 5 * 60 * 1000) continue;
+                            await limitRef.set({ at: Date.now() });
                             await writeNotif(firestore, {
                                 type: "chat_mention",
                                 message: `💬 ${userName || "Someone"} mentioned you`,
@@ -4715,6 +4695,7 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
                     deletedBy: [],
                     createdAt: admin.firestore.FieldValue.serverTimestamp(),
                 }).catch(err => console.error("Failed to add leave notification:", err));
+                await sendPush(firestore, { title: `${data.memberName} requested a leave`, body: `${data.startDate} to ${data.endDate}`, actorUserId, targetAudience: "admin_only", type: "leave_requested" });
             }
 
             return json(200, { id: docRef.id, ...data });
@@ -4814,6 +4795,7 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
                                     deletedBy: [],
                                     createdAt: admin.firestore.FieldValue.serverTimestamp(),
                                 });
+                                await sendPush(firestore, { title: `Your leave request was ${data.status}`, body: `${leaveData.startDate} to ${leaveData.endDate}`, actorUserId, targetUserId, targetAudience: "direct", type: "leave_status_updated" });
                                 console.log(`[leaves] Notification sent to userId=${targetUserId} for leave ${id} status=${data.status}`);
                             } else {
                                 console.warn(`[leaves] Member ${leaveData.memberId} has no userId and no email — notification skipped`);

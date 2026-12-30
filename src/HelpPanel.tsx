@@ -1,3 +1,4 @@
+import { SHOW_LIVE_STAGE } from "./features";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   X, HelpCircle, ChevronRight, ChevronLeft, Bell, BookOpen, Calendar, Users, Shield, Smartphone, Search, LayoutGrid, Mic2, Palette, Dumbbell, Gift, UserCircle, BarChart2, Lightbulb, CheckCircle2, Circle, Send, Loader2, ChevronDown, Pencil, Trash2, Radio, MessageSquare, AlertTriangle, Feather
@@ -681,8 +682,8 @@ export default function HelpPanel({
   const isGuest = userRole === "guest";
   const visibleArticles = isGuest
     ? ARTICLES.filter(a => a.id === "live-stage")
-    : ARTICLES.filter(a => !a.adminOnly || isAdmin);
-  const publicArticles = ARTICLES.filter(a => !a.adminOnly);
+    : ARTICLES.filter(a => (!a.adminOnly || isAdmin) && (SHOW_LIVE_STAGE || a.id !== "live-stage"));
+  const publicArticles = ARTICLES.filter(a => !a.adminOnly && (SHOW_LIVE_STAGE || a.id !== "live-stage"));
   const filteredArticles = query.trim()
     ? visibleArticles.filter(a =>
         a.title.toLowerCase().includes(query.toLowerCase()) ||
