@@ -3,7 +3,7 @@ import admin from "firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 import { releaseNotes } from "../../releaseNotes";
 import { currentBroadcast, scheduleError } from "../../src/broadcastSchedule";
-import { guard, accessNeeded } from "../../src/apiAccess";
+import { guard, checkSender, accessNeeded } from "../../src/apiAccess";
 import { pickTokens, deepLinkFor, fullLink } from "../../src/push";
 import { Resend } from "resend";
 
@@ -473,11 +473,22 @@ const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => 
     // ─── SIGN-IN REQUIRED ────────────────────────────────────────────────────────
     // Only the public pages' requests (see src/apiAccess.ts) work without an approved sign-in.
     if (firestore) {
+        const note = (key: string, r: object) => firestore.collection("access_check").doc(key).set(
+            { ...r, lastSeen: new Date().toISOString(), seen: admin.firestore.FieldValue.increment(1) }, { merge: true });
         const refused = await guard(method, rawPath, {
             email: signedInEmail,
             isOnTeam: async email => email === ADMIN_EMAIL || !!(await firestore.collection("approved_users").doc(email).get()).exists,
-        }, (key, r) => firestore.collection("access_check").doc(key).set(
-            { ...r, lastSeen: new Date().toISOString(), seen: admin.firestore.FieldValue.increment(1) }, { merge: true }));
+        }, note)
+            // A request that names its sender must name the person signed in
+            ?? await checkSender(method, rawPath, event.queryStringParameters, body, {
+                me: async () => {
+                    const token = (event.headers.authorization || event.headers.Authorization || "").replace(/^Bearer /, "");
+                    const { uid, email } = await admin.auth().verifyIdToken(token);
+                    return email ? { uid, email } : null;
+                },
+                role: async email => email === ADMIN_EMAIL ? "admin"
+                    : (await firestore.collection("approved_users").doc(email).get()).data()?.role ?? "member",
+            }, note);
         if (refused) return json(refused.status, { error: refused.error });
     }
 
