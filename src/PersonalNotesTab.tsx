@@ -537,7 +537,7 @@ export default function PersonalNotesTab({ userId, onToast, openTrigger = 0 }: P
           </p>
           {!q && catFilter === "all" && (
             <button onClick={() => { setEditing(null); setShowForm(true); }}
-              className="mt-5 flex items-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-amber-500/25">
+              className="mt-5 flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-indigo-500/25">
               <Plus size={15} /> Write your first note
             </button>
           )}

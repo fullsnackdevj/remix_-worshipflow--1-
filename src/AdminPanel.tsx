@@ -832,7 +832,7 @@ export default function AdminPanel({
                     <Shield size={20} className="text-indigo-500" /> Admin Panel
                 </h2>
                 <p className="text-sm text-gray-400 mt-1">Manage team access and app announcements.</p>
-                <div className="flex gap-1.5 mt-3 overflow-x-auto no-scrollbar">
+                <div className="flex gap-1.5 mt-3 overflow-x-auto no-scrollbar sm:flex-wrap">
                     <button onClick={() => setActiveTab("team")} className={tabClass("team")}>
                         <span className="flex items-center gap-1.5"><Users size={14} /> Team Access</span>
                     </button>
