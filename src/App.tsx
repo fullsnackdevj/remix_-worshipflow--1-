@@ -56,6 +56,7 @@ class ModuleErrorBoundary extends Component<
 const AdminPanel    = lazy(() => import("./AdminPanel"));
 const HelpPanel     = lazy(() => import("./HelpPanel"));
 const ChatWidget    = lazy(() => import("./ChatWidget"));
+const SettingsView  = lazy(() => import("./SettingsView"));
 const NotesPanel    = lazy(() => import("./NotesPanel"));
 const Dashboard     = lazy(() => import("./Dashboard"));
 const DashboardView = lazy(() => import("./DashboardView"));
@@ -81,7 +82,7 @@ const LiveStageView       = lazy(() => import("./LiveStageView"));
 import AutoTextarea from "./AutoTextarea";
 import DatePicker from "./DatePicker";
 
-import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare, CircleX, Info, Megaphone } from "lucide-react";
+import { Settings as SettingsIcon, Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, Menu, ChevronLeft, ChevronRight, Moon, Sun, ImagePlus, Loader2, ExternalLink, CheckSquare, Check, Filter, Users, Calendar, CalendarOff, Ticket, Phone, UserPlus, Camera, BookOpen, BookMarked, LayoutGrid, Mic2, Copy, Pencil, Shield, Mail, Bell, Lock, AlertTriangle, CheckCircle, HelpCircle, FlaskConical, NotebookPen, SquareKanban, Feather, Palette, Code2, ListMusic, Radio, MessageSquare, CircleX, Info, Megaphone } from "lucide-react";
 import PopupCard, { popupTitle, popupText, popupPrimary, popupSecondary } from "./PopupCard";
 import { Song, Tag, Member, ScheduleMember, Schedule } from "./types";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
@@ -393,7 +394,7 @@ export default function App() {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     try { return localStorage.getItem("wf_dark_mode") !== "false"; } catch { return true; }
   });
-  const [currentView, setCurrentView] = useState<"dashboard" | "songs" | "members" | "schedule" | "leave-calendar" | "playground" | "admin" | "team-notes" | "rehearsal" | "freedom-wall" | "design-requests" | "bible" | "playlist" | "live-stage">("dashboard");
+  const [currentView, setCurrentView] = useState<"dashboard" | "songs" | "members" | "schedule" | "leave-calendar" | "playground" | "admin" | "team-notes" | "rehearsal" | "freedom-wall" | "design-requests" | "bible" | "playlist" | "live-stage" | "settings">("dashboard");
   // Tracks when Rehearsal mobile fullscreen is active so we can hide the app header
   const [rehearsalFullscreen, setRehearsalFullscreen] = useState(false);
   // Bump this key every time user navigates to Design Requests — forces a remount + fresh fetch
@@ -1385,6 +1386,10 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                   </>
                 )}
 
+                {/* Everyone: their own look and notifications */}
+                {heading("You")}
+                {item("settings", "Settings", SettingsIcon)}
+
                 {/* Admin Panel — admin only, always hidden for QA Specialist */}
                 {isRoleAdmin && !isQA && (
                   <>
@@ -1462,7 +1467,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
           <div className="flex-1 flex flex-col items-start justify-center sm:flex-row sm:items-center sm:justify-start sm:gap-2.5 min-w-0">
             <h1 className="max-w-full text-base leading-tight sm:text-lg font-extrabold text-gray-900 dark:text-white truncate">
-              {isGuest && !SHOW_LIVE_STAGE ? "WorshipFlow" : currentView === "dashboard" ? "Dashboard" : currentView === "schedule" ? "Scheduling" : currentView === "leave-calendar" ? "Leave Calendar" : currentView === "members" ? "Team Members" : currentView === "admin" ? "Team Access" : currentView === "playground" ? "Playground" : currentView === "planner" ? "Ministry Hub" : currentView === "team-notes" ? "Notes" : currentView === "rehearsal" ? "Rehearsal" : currentView === "freedom-wall" ? "Freedom Wall" : currentView === "design-requests" ? "Design Requests" : currentView === "events" ? "Events" : currentView === "bible" ? "Bible" : currentView === "playlist" ? "Playlist" : currentView === "live-stage" ? "Live Stage" : "Song Management"}
+              {isGuest && !SHOW_LIVE_STAGE ? "WorshipFlow" : currentView === "settings" ? "Settings" : currentView === "dashboard" ? "Dashboard" : currentView === "schedule" ? "Scheduling" : currentView === "leave-calendar" ? "Leave Calendar" : currentView === "members" ? "Team Members" : currentView === "admin" ? "Team Access" : currentView === "playground" ? "Playground" : currentView === "planner" ? "Ministry Hub" : currentView === "team-notes" ? "Notes" : currentView === "rehearsal" ? "Rehearsal" : currentView === "freedom-wall" ? "Freedom Wall" : currentView === "design-requests" ? "Design Requests" : currentView === "events" ? "Events" : currentView === "bible" ? "Bible" : currentView === "playlist" ? "Playlist" : currentView === "live-stage" ? "Live Stage" : "Song Management"}
             </h1>
             {/* Mobile offline badge — shows in topbar on mobile since sidebar is hidden */}
             {!isOnline && (
@@ -1950,6 +1955,8 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
                     </div>
                   </div>
                 )
+              ) : currentView === "settings" ? (
+                <SettingsView isDarkMode={isDarkMode} onDarkMode={setIsDarkMode} onEnableNotifications={requestPushPermission} />
               ) : currentView === "bible" ? (
                 <BibleView userId={user?.uid ?? "guest"} />
               ) : currentView === "events" && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) ? (

@@ -3,9 +3,8 @@ import { useState, useEffect, useCallback, useRef, type RefObject } from "react"
 import { createPortal } from "react-dom";
 import { pollWhileVisible } from "./pollWhileVisible";
 import { useAuth } from "./AuthContext";
-import { useTheme } from "./ThemeContext";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
-import { UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Palette, Ticket, Cake } from "lucide-react";
+import { UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Ticket, Cake } from "lucide-react";
 import AutoTextarea from "./AutoTextarea";
 import DateTimePicker from "./DateTimePicker";
 import { broadcastStatus, scheduleTime, scheduleError, nextSlot } from "./broadcastSchedule";
@@ -347,8 +346,7 @@ export default function AdminPanel({
 }) {
     const { isAdmin: isOwner, userRole, user } = useAuth();
     const isAdmin = isOwner || userRole === "admin"; // same rule as the sidebar and the server
-    const { theme, setTheme } = useTheme();
-    const [activeTab, setActiveTab] = useState<"team" | "planner" | "events" | "live-stage" | "broadcasts" | "birthdays" | "activity" | "appearance">("team");
+    const [activeTab, setActiveTab] = useState<"team" | "planner" | "events" | "live-stage" | "broadcasts" | "birthdays" | "activity">("team");
     const [members, setMembers] = useState<any[]>([]);
     const [users, setUsers] = useState<ApprovedUser[]>([]);
     const [pending, setPending] = useState<PendingUser[]>([]);
@@ -885,9 +883,6 @@ export default function AdminPanel({
                                 <span className="flex items-center justify-center w-4 h-4 rounded-full bg-emerald-500 text-white text-[9px] font-bold">{activityData.online.length}</span>
                             )}
                         </span>
-                    </button>
-                    <button onClick={() => setActiveTab("appearance")} className={tabClass("appearance")}>
-                        <span className="flex items-center gap-1.5"><Palette size={14} /> Appearance</span>
                     </button>
                 </div>
             </div>
@@ -1896,42 +1891,6 @@ export default function AdminPanel({
                 document.body
             )}
 
-            {/* ── APPEARANCE TAB ─────────────────────────────────────────────── */}
-            {activeTab === "appearance" && (
-                <div className="space-y-2.5">
-                    <div>
-                        <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">App theme</h3>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Saved to this device only.</p>
-                    </div>
-                    {([
-                        { id: "default", name: "Default Purple", desc: "Black, dark violet, purple accents", base: "#140f24", accent: "#6d28d9" },
-                        { id: "luxury", name: "Ocean Blue", desc: "Black, deep navy, blue accents", base: "#0f1724", accent: "#1d4ed8" },
-                        { id: "blush", name: "Rose", desc: "Black, deep wine, rose accents", base: "#221118", accent: "#be185d" },
-                        { id: "emerald", name: "Emerald", desc: "Black, deep forest, green accents", base: "#10231d", accent: "#047857" },
-                        { id: "amber", name: "Amber", desc: "Black, deep brown, amber accents", base: "#211a12", accent: "#b45309" },
-                    ] as const).map(t => (
-                        <button key={t.id} type="button" onClick={() => setTheme(t.id)} aria-pressed={theme === t.id}
-                            className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-[18px] border-2 text-left transition-colors ${theme === t.id ? "" : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-500"}`}
-                            style={theme === t.id ? { borderColor: t.accent } : undefined}>
-                            {/* inline colours: each theme must show its own, whatever theme is active */}
-                            <span className="shrink-0 flex">
-                                <span className="w-[22px] h-[22px] rounded-full border-2 border-gray-200 dark:border-gray-600" style={{ background: t.base }} />
-                                <span className="w-[22px] h-[22px] -ml-1.5 rounded-full border-2 border-gray-200 dark:border-gray-600" style={{ background: t.accent }} />
-                            </span>
-                            <span className="flex-1 min-w-0">
-                                <span className="block text-[13.5px] font-bold text-gray-900 dark:text-white">{t.name}</span>
-                                <span className="block text-xs text-gray-500 dark:text-gray-400">{t.desc}</span>
-                            </span>
-                            {theme === t.id && (
-                                <span className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-white" style={{ background: t.accent }}>
-                                    <Check size={14} strokeWidth={3} />
-                                </span>
-                            )}
-                        </button>
-                    ))}
-                    <p className="px-1 pt-1 text-xs text-gray-500 dark:text-gray-400">Each team member can set their own theme preference. It only affects their own device.</p>
-                </div>
-            )}
         </div>
     );
 }
