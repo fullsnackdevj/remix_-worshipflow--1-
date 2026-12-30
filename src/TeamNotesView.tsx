@@ -553,8 +553,8 @@ export default function TeamNotesView({
         if (found) {
           setViewing(found);
           onPendingNoteHandled?.();
-        } else if (attempts < 10) {
-          // Notes may still be loading — retry every 300ms, up to 3s
+        } else if (attempts < 40) {
+          // Notes may still be loading (a cold server takes a while) — retry every 300ms, up to 12s
           setTimeout(() => tryOpen(attempts + 1), 300);
         } else {
           onPendingNoteHandled?.();

@@ -7,6 +7,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from "react";
+import { activeOnly } from "./activeMembers";
 import { db } from "./firebase";
 import {
   collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query,
@@ -192,7 +193,7 @@ export default function TeamTemplatesModal({ onClose, allMembers, onToast }: Pro
   const matches = (name: string) =>
     !memberSearch.trim() || name.toLowerCase().includes(memberSearch.toLowerCase());
 
-  const players = allMembers.filter(m => instrumentRolesOf(m).length > 0);
+  const players = activeOnly(allMembers).filter(m => instrumentRolesOf(m).length > 0);
   // Saved musicians who are no longer in that list must still be removable
   const others = formMusicians.filter(mu => !players.some(m => m.id === mu.memberId));
   const rows = [

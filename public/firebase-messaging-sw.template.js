@@ -42,8 +42,9 @@ self.addEventListener("notificationclick", (event) => {
             // If app window already open — navigate it to the right page and focus
             for (const client of clientList) {
                 if (client.url.startsWith(self.location.origin) && "navigate" in client) {
-                    client.navigate(fullUrl);
-                    return client.focus();
+                    // A window this worker does not control cannot be navigated: open a new one
+                    return client.navigate(fullUrl).then((c) => (c || client).focus())
+                        .catch(() => clients.openWindow(fullUrl));
                 }
             }
             // App is fully closed — open a new window at the right URL

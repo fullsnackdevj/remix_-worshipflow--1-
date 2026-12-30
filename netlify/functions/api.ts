@@ -2271,7 +2271,8 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
     // ─── SCHEDULES ───────────────────────────────────────────────────────────────
     // GET /schedules
     if (rawPath === "/schedules" && method === "GET") {
-        const cached = cacheGet("schedules");
+        // ?fresh=1 skips the saved copy (a notification can be about an event newer than it)
+        const cached = event.queryStringParameters?.fresh ? null : cacheGet("schedules");
         if (cached) return json(200, cached);
         try {
             const [schedSnap, membersSnap] = await Promise.all([

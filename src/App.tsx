@@ -512,17 +512,7 @@ export default function App() {
     const id     = params.get("id");
     const date   = params.get("date");
     if (!notif) return; // no deep-link params, nothing to do
-    // Navigate based on notif type
-    if ((notif === "new_event" || notif === "updated_event") && id && date) {
-      setCurrentView("schedule");
-      setPendingDeepLinkEventId(id);
-      setPendingDeepLinkEventDate(date);
-    } else if (notif === "new_song" && id) {
-      setCurrentView("songs");
-      setPendingNavSongId(id);
-    } else if (notif === "access_request") {
-      setCurrentView("admin");
-    }
+    openNotificationTarget(notif, id ?? undefined, date ?? undefined, true);
     // Strip params from URL bar so refresh doesn't re-trigger navigation
     window.history.replaceState({}, "", window.location.pathname);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -553,6 +543,7 @@ export default function App() {
   } = useRealtimeNotifications(user?.uid, effectiveRole);
   const [notifOpen, setNotifOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatRequest, setChatRequest] = useState<{ channelId: string; at: number } | null>(null); // open this channel
   const [chatUnread, setChatUnread] = useState(0);
   const notifRef = useRef<HTMLDivElement>(null);
 
@@ -627,41 +618,41 @@ export default function App() {
     setTimeout(() => refetchNotifications(), 500); // re-verify from server
   };
 
+  // Where each notification leads, from the bell or from a tapped push
+  const openNotificationTarget = (type: string, id?: string, date?: string, fromPush = false) => {
+    if (type === "new_song") {
+      setCurrentView("songs");
+      if (id) setPendingNavSongId(id);
+    } else if (["new_event", "updated_event", "lineup_ack"].includes(type)) {
+      setCurrentView("schedule");
+      if (id) { setPendingDeepLinkEventId(id); setPendingDeepLinkEventDate(date ?? null); }
+    } else if (type === "access_request") {
+      setCurrentView("admin");
+    } else if (type.startsWith("leave_")) {
+      setCurrentView("leave-calendar");
+    } else if (type === "team_note" || type.startsWith("note_")) {
+      setCurrentView("team-notes");
+      if (id) setPendingTeamNoteId(id);
+    } else if (type === "new_design_request" || type === "design_claimed" || type === "design_done") {
+      // A tapped push arrives before the role has loaded; the screen itself checks access
+      if (type === "new_design_request" || fromPush || canAccessDesignRequests) {
+        setCurrentView("design-requests");
+        if (id) setPendingDesignDraftId(id);
+      }
+    } else if (type === "chat_mention" || type === "chat_everyone") {
+      setChatOpen(true);
+      if (id) setChatRequest({ channelId: id, at: Date.now() });
+    } else if (type === "birthday_wish") {
+      setCurrentView("dashboard");
+    }
+  };
+
   const markOneRead = async (notifId: string, type: string, resourceId?: string, resourceDate?: string) => {
     if (!user) return;
     setNotifications(prev => prev.map(n => n.id === notifId ? { ...n, isRead: true } : n));
     setNotifOpen(false);
     await fetch("/api/notifications/read", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: user.uid, notifId }) });
-    // Deep-link navigation
-    if (type === "new_song" && resourceId) {
-      setCurrentView("songs");
-      // Find song in local state or fetch it
-      // Find song in local state, or set pending nav for when SongsView loads
-      setPendingNavSongId(resourceId);
-      setCurrentView("songs");
-      // If already located, clear in SongsView via onPendingNavHandled
-    } else if ((type === "new_event" || type === "updated_event") && resourceId && resourceDate) {
-      setCurrentView("schedule");
-      setPendingDeepLinkEventId(resourceId);
-      setPendingDeepLinkEventDate(resourceDate);
-    } else if (type === "access_request") {
-      setCurrentView("admin");
-    } else if (type === "leave_requested" || type === "leave_status_updated" || type === "leave_reminder") {
-      setCurrentView("leave-calendar");
-    } else if (["team_note", "note_resolved", "note_done", "note_acknowledged", "note_followup"].includes(type)) {
-      // Navigate to the Team Notes module and deep-link to the specific note
-      setCurrentView("team-notes");
-      if (resourceId) setPendingTeamNoteId(resourceId);
-    } else if (type === "new_design_request") {
-      // Audio/Tech: go to Design Requests and highlight the specific sermon card
-      setCurrentView("design-requests");
-      if (resourceId) setPendingDesignDraftId(resourceId);
-    } else if (type === "design_claimed" || type === "design_done") {
-      if (canAccessDesignRequests) {
-        setCurrentView("design-requests");
-        if (resourceId) setPendingDesignDraftId(resourceId);
-      }
-    }
+    openNotificationTarget(type, resourceId, resourceDate);
   };
 
 
@@ -2216,6 +2207,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
           userRole={effectiveRole}
           allMembers={allMembers}
           externalOpen={chatOpen}
+          openRequest={chatRequest}
           onClose={() => setChatOpen(false)}
           onUnreadChange={setChatUnread}
         />

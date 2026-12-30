@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { activeOnly } from "./activeMembers";
 import { SHOW_MINISTRY_HUB } from "./features";
 import { toSafeTitle } from "./utils/textFormatting";
 import { getAuth } from "firebase/auth";
@@ -734,12 +735,29 @@ showToast("error", "Could not save acknowledgment. Try again.");
   }, [user?.email, myMemberProfile?.name]);
 
   // ── Deep-link: open specific event from notification ─────────────────────
+  const fetchedForLink = useRef("");
   useEffect(() => {
-    if (!deepLinkEventId || !deepLinkEventDate || !allSchedules.length) return;
-    openEventById(deepLinkEventId, deepLinkEventDate);
-    onDeepLinkHandled?.();
+    if (!deepLinkEventId || !allSchedules.length) return;
+    const ev = allSchedules.find(s => s.id === deepLinkEventId);
+    if (ev) {
+      const day = new Date(ev.date + "T00:00:00");
+      setCalendarMonth(new Date(day.getFullYear(), day.getMonth(), 1));
+      openEventById(ev.id, ev.date);
+      onDeepLinkHandled?.();
+      return;
+    }
+    // Newer than the saved list: ask the server once before giving up
+    if (fetchedForLink.current === deepLinkEventId) return;
+    fetchedForLink.current = deepLinkEventId;
+    fetch("/api/schedules?fresh=1")
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then((list: Schedule[]) => {
+        if (!list.some(s => s.id === deepLinkEventId)) throw new Error("gone");
+        setAllSchedules(list);
+      })
+      .catch(() => { showToast("error", "That event is no longer on the calendar."); onDeepLinkHandled?.(); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deepLinkEventId, deepLinkEventDate, allSchedules.length]);
+  }, [deepLinkEventId, allSchedules]);
 
   // ── Render ────────────────────────────────────────────────────────────────
   const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
@@ -1174,13 +1192,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
               selectedScheduleDate <= l.endDate
             );
           };
-          let pickerMembersSource = allMembers;
-          if (isServiceEvent) {
-            pickerMembersSource = pickerMembersSource.filter(m => 
-              !m.name.toLowerCase().includes("ricknel") && 
-              !m.name.toLowerCase().includes("angelica")
-            );
-          }
+          const pickerMembersSource = activeOnly(allMembers);
           const pickerMembers = schedMemberSearch.trim()
             ? pickerMembersSource.filter(m => m.name.toLowerCase().includes(schedMemberSearch.toLowerCase()))
             : pickerMembersSource;
@@ -1519,7 +1531,7 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                       {/* Existing role assignment groups */}
                       {editSchedAssignments.map((asgn, gi) => {
                         const suggestions = asgn.search.trim()
-                          ? allMembers.filter(m =>
+                          ? activeOnly(allMembers).filter(m =>
                             m.name.toLowerCase().includes(asgn.search.toLowerCase()) &&
                             !asgn.members.some(am => am.memberId === m.id)
                           )
@@ -1647,19 +1659,19 @@ navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("success", 
                     const isBSRole = (m: typeof allMembers[0]) => m.roles.includes("Backup Singer");
                     const isMuRole = (m: typeof allMembers[0]) => m.roles.some(r => INSTRUMENTALIST_ROLES.includes(r));
                     // Exclusions: selected members don't appear in other sections
-                    const wlCandidates = allMembers.filter(m =>
+                    const wlCandidates = activeOnly(allMembers).filter(m =>
                       isWLRole(m) &&
                       m.id !== editSchedWorshipLeader?.memberId &&
                       !editSchedBackupSingers.some(b => b.memberId === m.id) &&
                       !editSchedMusicians.some(mu => mu.memberId === m.id)
                     );
-                    const bsCandidates = allMembers.filter(m =>
+                    const bsCandidates = activeOnly(allMembers).filter(m =>
                       isBSRole(m) &&
                       m.id !== editSchedWorshipLeader?.memberId &&
                       !editSchedBackupSingers.some(b => b.memberId === m.id) &&
                       !editSchedMusicians.some(mu => mu.memberId === m.id)
                     );
-                    const muCandidates = allMembers.filter(m =>
+                    const muCandidates = activeOnly(allMembers).filter(m =>
                       isMuRole(m) &&
                       m.id !== editSchedWorshipLeader?.memberId &&
                       !editSchedBackupSingers.some(b => b.memberId === m.id) &&
