@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { auth } from "./firebase";
 import { Search, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Music2, Layers, Play, Wand2, AlignCenter, AlignLeft, Video, Upload, Copy, Check as CheckIcon, Settings, Zap, Heart, EyeOff, Image as ImageIcon, Timer, PlusCircle, Minus, FolderOpen, Tent, ShieldCheck, AlertTriangle, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import LyricsGridModal from "./LyricsGridModal";
 import CampReadinessModal from "./CampReadinessModal";
@@ -2142,10 +2143,12 @@ export default function LiveStageView({ allSongs, onToast, onSongUpdated }: Prop
                           setLocalOnlyUploading(prev => ({ ...prev, [tab]: true }));
                           setLocalOnlyProgress(prev => ({ ...prev, [tab]: 0 }));
 
+                          const idToken = await auth.currentUser?.getIdToken().catch(() => undefined);
                           // XHR so we can track upload progress to local server
                           const localUrl = await new Promise<string>((resolve, reject) => {
                             const xhr = new XMLHttpRequest();
                             xhr.open("POST", `/api/live-bg-video/${tab}`);
+                            if (idToken) xhr.setRequestHeader("Authorization", `Bearer ${idToken}`); // XHR is not covered by the fetch sign-in
                             xhr.upload.onprogress = ev => {
                               if (ev.lengthComputable)
                                 setLocalOnlyProgress(prev => ({ ...prev, [tab]: Math.round(ev.loaded / ev.total * 100) }));

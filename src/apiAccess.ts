@@ -42,15 +42,30 @@ export async function wouldRefuse(method: string, path: string, who: Caller, now
   return null;
 }
 
-/** Record only: never throws and never changes the response. Each kind is saved once an hour. */
-export async function recordAccess(method: string, path: string, who: Caller, save: (key: string, r: Refusal) => Promise<unknown>, now = Date.now()) {
-  try {
-    const r = await wouldRefuse(method, path, who, now);
-    if (!r) return;
-    const key = `${r.method} ${r.route} ${r.reason}`.replace(/\//g, "_");
-    if ((written.get(key) ?? 0) > now) return;
+export interface Answer { status: 401 | 403 | 503; error: string }
+const ANSWERS: Record<Refusal["reason"], Answer> = {
+  "no sign-in": { status: 401, error: "Please sign in again, then retry." },
+  "not on the team": { status: 403, error: "Your account is not approved for this team." },
+};
+
+/**
+ * Null lets the request through; anything else is the answer to send instead.
+ * Refusals are also noted (each kind once an hour) so a wrongly blocked request shows up.
+ * If the team list cannot be read, nothing is let through.
+ */
+export async function guard(method: string, path: string, who: Caller, save: (key: string, r: Refusal) => Promise<unknown>, now = Date.now()): Promise<Answer | null> {
+  let r: Refusal | null;
+  try { r = await wouldRefuse(method, path, who, now); }
+  catch (e) {
+    console.error("[access] could not check:", e);
+    return { status: 503, error: "Could not check your sign-in. Please try again." };
+  }
+  if (!r) return null;
+  const key = `${r.method} ${r.route} ${r.reason}`.replace(/\//g, "_");
+  if ((written.get(key) ?? 0) <= now) {
     written.set(key, now + 60 * MINUTE);
-    console.warn(`[access-check] would refuse ${r.method} ${r.route}: ${r.reason}`);
-    await save(key, r);
-  } catch (e) { console.error("[access-check] failed:", e); }
+    console.warn(`[access] refused ${r.method} ${r.route}: ${r.reason}`);
+    try { await save(key, r); } catch (e) { console.error("[access] could not note it:", e); }
+  }
+  return ANSWERS[r.reason];
 }

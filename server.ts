@@ -1,7 +1,7 @@
 import * as dotenv from "dotenv";
 import { releaseNotes } from "./releaseNotes";
 import { currentBroadcast, scheduleError } from "./src/broadcastSchedule";
-import { recordAccess } from "./src/apiAccess";
+import { guard } from "./src/apiAccess";
 import { pickTokens, deepLinkFor, fullLink } from "./src/push";
 dotenv.config();
 
@@ -131,16 +131,17 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// ── Access check: record only ─────────────────────────────────────────────────
-// Notes which requests a sign-in rule would refuse. Every request still goes through.
-app.use('/api', async (req, _res, next) => {
+// ── Sign-in required ──────────────────────────────────────────────────────────
+// Only the public pages' requests (see src/apiAccess.ts) work without an approved sign-in.
+app.use('/api', async (req, res, next) => {
   const firestore = getDb();
   if (firestore) {
-    await recordAccess(req.method, req.path, {
+    const refused = await guard(req.method, req.path, {
       email: () => signedInEmail(req),
       isOnTeam: async email => email === ADMIN_EMAIL || (await firestore.collection("approved_users").doc(email).get()).exists,
     }, (key, r) => firestore.collection("access_check").doc(key).set(
       { ...r, lastSeen: new Date().toISOString(), seen: admin.firestore.FieldValue.increment(1) }, { merge: true }));
+    if (refused) return res.status(refused.status).json({ error: refused.error });
   }
   next();
 });
