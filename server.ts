@@ -2774,6 +2774,7 @@ app.patch("/api/team-notes/:id/like", async (req, res) => {
 });
 
 app.post("/api/ocr", async (req, res) => {
+  if (!(await caller(req))) return res.status(401).json({ error: "Please sign in again to scan." });
   try {
     const { base64Data, mimeType, type } = req.body;
     if (!base64Data || !mimeType || !type) {
@@ -4104,6 +4105,7 @@ app.post("/api/preaching-shares/public/:id/submit", async (req, res) => {
 
 // POST /api/ocr-preaching — OCR image URL → Gemini text extraction (Designer tool)
 app.post("/api/ocr-preaching", async (req, res) => {
+  if (!(await caller(req))) return res.status(401).json({ error: "Please sign in again to scan." });
   try {
     const { imageUrl } = req.body as { imageUrl: string };
     if (!imageUrl) return res.status(400).json({ error: "imageUrl required" });
