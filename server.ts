@@ -3,6 +3,8 @@ import { releaseNotes } from "./releaseNotes";
 import { currentBroadcast, scheduleError } from "./src/broadcastSchedule";
 import { guard, checkSender } from "./src/apiAccess";
 import { whyNot } from "./src/apiRoles";
+import { listChurches, createChurch, requestedChurch } from "./src/churches";
+import { scopedDb, HOME_CHURCH } from "./src/churchScope";
 import { pickTokens, deepLinkFor, fullLink } from "./src/push";
 dotenv.config();
 
@@ -2389,6 +2391,27 @@ app.use(["/api/auth/approve", "/api/auth/pending", "/api/auth/users", "/api/auth
   return res.status(403).json(req.method === "GET" ? [] : { error: "Admins only. Please reload and sign in again." });
 });
 
+// Churches and invite links (see src/churches.ts)
+app.get("/api/churches/public/:id", async (req, res) => {
+  const found = await getDb()?.collection("churches").doc(req.params.id).get();
+  return found?.exists ? res.json({ name: found.data()?.name }) : res.status(404).json({ error: "This invite link isn't valid." });
+});
+app.all("/api/churches", async (req, res) => {
+  const firestore = getDb();
+  if (!firestore || (await signedInEmail(req)) !== ADMIN_EMAIL) return res.status(403).json({ error: "Only the main admin can manage churches." });
+  try {
+    if (req.method === "GET") return res.json(await listChurches(firestore));
+    if (req.method === "POST") {
+      const made = await createChurch(firestore, req.body);
+      return res.status(made.status).json(made.body);
+    }
+    return res.status(405).json({ error: "Not supported" });
+  } catch (e) {
+    console.error("churches:", e);
+    return res.status(500).json({ error: "Couldn't load the churches. Please try again." });
+  }
+});
+
 app.get("/api/auth/check", async (req, res) => {
   const email = req.query.email as string;
   if (!email) return res.status(400).json({ error: "Missing email" });
@@ -2424,19 +2447,23 @@ app.post("/api/auth/request", async (req, res) => {
   const existing = await firestore.collection("approved_users").doc(email).get();
   if (existing.exists) return res.json({ skipped: true });
 
+  // The church from the invite link; its request and notice stay in that church
+  const church = await requestedChurch(firestore, email, req.body.churchId);
+  const its = church === HOME_CHURCH ? firestore : scopedDb(firestore, { church }) as typeof firestore;
+
   // Already pending — silently update (name/photo may have changed) but DON'T
   // fire another notification. This stops spam when the user taps sign-in
   // multiple times or refreshes the login page.
-  const pendingDoc = await firestore.collection("pending_users").doc(email).get();
+  const pendingDoc = await its.collection("pending_users").doc(email).get();
   const alreadyPending = pendingDoc.exists;
 
-  await firestore.collection("pending_users").doc(email).set({
+  await its.collection("pending_users").doc(email).set({
     email, name, photo, requestedAt: new Date().toISOString(),
   });
 
   if (!alreadyPending) {
     // Only notify admin on the FIRST request from this email
-    writeNotification(firestore, {
+    writeNotification(its, {
       type: "access_request",
       message: "New access request",
       subMessage: `${name || email} is requesting access to WorshipFlow`,
@@ -2453,14 +2480,15 @@ app.get("/api/auth/pending", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.json([]);
   const snap = await firestore.collection("pending_users").orderBy("requestedAt", "desc").get();
-  return res.json(snap.docs.map(d => d.data()));
+  // The local server is Project8's: other churches' people are left to their own admins
+  return res.json(snap.docs.map(d => d.data()).filter(d => (d.churchId || HOME_CHURCH) === HOME_CHURCH));
 });
 
 app.get("/api/auth/users", async (req, res) => {
   const firestore = getDb();
   if (!firestore) return res.json([]);
   const snap = await firestore.collection("approved_users").get();
-  return res.json(snap.docs.map(d => d.data()));
+  return res.json(snap.docs.map(d => d.data()).filter(d => (d.churchId || HOME_CHURCH) === HOME_CHURCH));
 });
 
 app.delete("/api/auth/revoke", async (req, res) => {

@@ -1,3 +1,4 @@
+import ChurchTag from "./ChurchTag";
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense, Component } from "react";
 import { isMissingFile } from "./staleBuild";
 
@@ -321,6 +322,7 @@ function UserMenu({ simulatedRole, onRoleSwitch, plannerAccess, eventsAccess }: 
                 <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${badge.className}`}>
                   {canSimulate && effectiveDisplay !== userRole ? `Testing: ${badge.label}` : badge.label}
                 </span>
+                <ChurchTag />
               </div>
             </div>
           </div>

@@ -1,8 +1,12 @@
+import { useEffect, useState } from "react";
+import { joinName } from "./join";
 import SignInBackdrop from "./SignInBackdrop";
 import { useAuth } from "./AuthContext";
 
 export default function AccessDenied() {
     const { user, logOut, requestState, requestAccess } = useAuth();
+    const [church, setChurch] = useState<string | null>(null);
+    useEffect(() => { joinName().then(setChurch); }, []);
 
     const view = {
         sending: { chip: "Sending", tone: "bg-indigo-500/20 text-indigo-300", title: "Sending your request" },
@@ -26,7 +30,7 @@ export default function AccessDenied() {
                 <h1 className="mt-3 text-2xl font-extrabold text-white tracking-tight">{view.title}</h1>
                 <p className="mt-3 text-[13.5px] leading-relaxed text-gray-300" role="status">
                     {requestState === "sending" && <>Sending your access request for {who}...</>}
-                    {requestState === "sent" && <>Please wait for your worship team admin to approve {who}.</>}
+                    {requestState === "sent" && <>Please wait for {church ? `the ${church} admin` : "your worship team admin"} to approve {who}.</>}
                     {requestState === "failed" && <>Try again, or contact your worship team admin. Signed in as {who}.</>}
                     {requestState === "approved" && <>Your account {who} is already approved. Reload to continue.</>}
                 </p>

@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 import { pollWhileVisible } from "./pollWhileVisible";
 import { useAuth } from "./AuthContext";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
-import { UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Ticket, Cake } from "lucide-react";
+import { Church, UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Ticket, Cake } from "lucide-react";
+import ChurchesTab from "./ChurchesTab";
 import AutoTextarea from "./AutoTextarea";
 import DateTimePicker from "./DateTimePicker";
 import { broadcastStatus, scheduleTime, scheduleError, nextSlot } from "./broadcastSchedule";
@@ -346,7 +347,7 @@ export default function AdminPanel({
 }) {
     const { isAdmin: isOwner, userRole, user } = useAuth();
     const isAdmin = isOwner || userRole === "admin"; // same rule as the sidebar and the server
-    const [activeTab, setActiveTab] = useState<"team" | "planner" | "events" | "live-stage" | "broadcasts" | "birthdays" | "activity">("team");
+    const [activeTab, setActiveTab] = useState<"team" | "planner" | "events" | "live-stage" | "broadcasts" | "birthdays" | "activity" | "churches">("team");
     const [members, setMembers] = useState<any[]>([]);
     const [users, setUsers] = useState<ApprovedUser[]>([]);
     const [pending, setPending] = useState<PendingUser[]>([]);
@@ -870,6 +871,11 @@ export default function AdminPanel({
                             </span>
                         </button>
                     )}
+                    {isOwner && (
+                        <button onClick={() => setActiveTab("churches")} className={tabClass("churches")}>
+                            <span className="flex items-center gap-1.5"><Church size={14} /> Churches</span>
+                        </button>
+                    )}
                     <button onClick={() => setActiveTab("broadcasts")} className={tabClass("broadcasts")}>
                         <span className="flex items-center gap-1.5"><Megaphone size={14} /> Broadcasts {broadcasts.filter(b => b.active).length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />}</span>
                     </button>
@@ -888,6 +894,8 @@ export default function AdminPanel({
             </div>
 
             {/* ── BROADCASTS TAB ─────────────────────────────────────────── */}
+            {activeTab === "churches" && isOwner && <ChurchesTab onToast={onToast} />}
+
             {activeTab === "broadcasts" && (
                 <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">

@@ -5,7 +5,8 @@ import { releaseNotes } from "../../releaseNotes";
 import { currentBroadcast, scheduleError } from "../../src/broadcastSchedule";
 import { guard, checkSender, accessNeeded } from "../../src/apiAccess";
 import { whyNot } from "../../src/apiRoles";
-import { viewFor, HOME_CHURCH } from "../../src/churchScope";
+import { viewFor, scopedDb, forgetViews, HOME_CHURCH } from "../../src/churchScope";
+import { listChurches, createChurch, requestedChurch } from "../../src/churches";
 import { pickTokens, deepLinkFor, fullLink } from "../../src/push";
 import { Resend } from "resend";
 
@@ -505,7 +506,14 @@ const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => 
     // ─── WHICH CHURCH ────────────────────────────────────────────────────────────
     // From here on the database only shows this church's records (see src/churchScope.ts).
     let church = HOME_CHURCH;
-    if (firestore) {
+    const allChurches = firestore; // unfiltered, for the routes that look across churches
+    if (firestore && rawPath === "/auth/request" && method === "POST") {
+        const email = await signedInEmail();
+        if (email) {
+            church = await requestedChurch(firestore, email, body.churchId);
+            if (church !== HOME_CHURCH) firestore = scopedDb(firestore, { church }) as FirebaseFirestore.Firestore;
+        }
+    } else if (firestore) {
         const share = rawPath.match(/^\/preaching-shares\/public\/([^/]+)/)?.[1];
         const email = accessNeeded(method, rawPath) === "team" ? await signedInEmail() : null;
         if (email || share) {
@@ -522,6 +530,27 @@ const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => 
     }
     const cacheGet = (key: string) => readCache(`${church}|${key}`);
     const cacheSet = (key: string, data: any) => writeCache(`${church}|${key}`, data);
+
+    // ─── CHURCHES ────────────────────────────────────────────────────────────────
+    const inviteMatch = rawPath.match(/^\/churches\/public\/([a-z0-9-]+)$/);
+    if (inviteMatch && method === "GET") {
+        const found = await allChurches?.collection("churches").doc(inviteMatch[1]).get();
+        return found?.exists ? json(200, { name: found.data()?.name }) : json(404, { error: "This invite link isn't valid." });
+    }
+    if (rawPath === "/churches") {
+        if ((await signedInEmail()) !== ADMIN_EMAIL) return json(403, { error: "Only the main admin can manage churches." });
+        try {
+            if (method === "GET") return json(200, await listChurches(allChurches));
+            if (method === "POST") {
+                const made = await createChurch(allChurches, body);
+                forgetViews(); // so the new church is separated straight away
+                return json(made.status, made.body);
+            }
+        } catch (e) {
+            console.error("churches:", e);
+            return json(500, { error: "Couldn't load the churches. Please try again." });
+        }
+    }
 
     // Managing the team is for admins only
     const TEAM_ADMIN_ROUTES = ["/auth/approve", "/auth/pending", "/auth/users", "/auth/revoke", "/auth/revoke-pending", "/auth/update-role", "/welcome-blast", "/poke", "/assembly-call"];
