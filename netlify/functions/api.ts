@@ -696,7 +696,8 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
             if (notifId) {
                 await firestore?.collection("notifications").doc(notifId).update({ readBy: admin.firestore.FieldValue.arrayUnion(userId) });
             } else {
-                const snap = await firestore?.collection("notifications").get();
+                // The same latest 50 the bell shows, not every notification ever
+                const snap = await firestore?.collection("notifications").orderBy("createdAt", "desc").limit(50).get();
                 const batch = firestore?.batch();
                 snap?.docs.forEach(d => batch?.update(d.ref, { readBy: admin.firestore.FieldValue.arrayUnion(userId) }));
                 await batch?.commit();
@@ -720,7 +721,7 @@ export const handler: Handler = async (event: HandlerEvent, _context: HandlerCon
         const { userId } = body;
         if (!userId) return json(400, { error: "userId required" });
         try {
-            const snap = await firestore?.collection("notifications").get();
+            const snap = await firestore?.collection("notifications").orderBy("createdAt", "desc").limit(50).get();
             const batch = firestore?.batch();
             snap?.docs.forEach(d => batch?.update(d.ref, { deletedBy: admin.firestore.FieldValue.arrayUnion(userId) }));
             await batch?.commit();
@@ -2793,7 +2794,9 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
 
             // ── Notify the note author when their report is actioned ────────────
             // Skip: if the author is resolving their own note, or if unresolving
-            if (resolved && noteData.authorId && noteData.authorId !== userId) {
+            // Only once per note: ticking it off and on again must not ring the bell again
+            if (resolved && !noteData.resolveNotified && noteData.authorId && noteData.authorId !== userId) {
+                await ref?.update({ resolveNotified: true });
                 const noteType = noteData.type as string;
                 // Type-specific notification content
                 const notifType  = noteType === "bug"     ? "note_resolved"

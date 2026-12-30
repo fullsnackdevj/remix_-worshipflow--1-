@@ -7,6 +7,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Who has read each channel: lets "read" follow a person to their other devices
+    match /chat_channels/{channelId}/seen_receipts/{userId} {
+      allow read:  if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
     match /events/{eventId} {
       allow read:  if true;
       allow write: if request.auth != null;
