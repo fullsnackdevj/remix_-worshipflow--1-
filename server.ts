@@ -1,7 +1,7 @@
 import * as dotenv from "dotenv";
 import { releaseNotes } from "./releaseNotes";
 import { currentBroadcast, scheduleError } from "./src/broadcastSchedule";
-import { guard } from "./src/apiAccess";
+import { guard, checkSender } from "./src/apiAccess";
 import { pickTokens, deepLinkFor, fullLink } from "./src/push";
 dotenv.config();
 
@@ -136,11 +136,21 @@ app.use('/api', (req, res, next) => {
 app.use('/api', async (req, res, next) => {
   const firestore = getDb();
   if (firestore) {
+    const note = (key: string, r: object) => firestore.collection("access_check").doc(key).set(
+      { ...r, lastSeen: new Date().toISOString(), seen: admin.firestore.FieldValue.increment(1) }, { merge: true });
     const refused = await guard(req.method, req.path, {
       email: () => signedInEmail(req),
       isOnTeam: async email => email === ADMIN_EMAIL || (await firestore.collection("approved_users").doc(email).get()).exists,
-    }, (key, r) => firestore.collection("access_check").doc(key).set(
-      { ...r, lastSeen: new Date().toISOString(), seen: admin.firestore.FieldValue.increment(1) }, { merge: true }));
+    }, note)
+      // A request that names its sender must name the person signed in
+      ?? await checkSender(req.method, req.path, req.query as Record<string, unknown>, req.body, {
+        me: async () => {
+          const { uid, email } = await admin.auth().verifyIdToken((req.headers.authorization || "").replace(/^Bearer /, ""));
+          return email ? { uid, email } : null;
+        },
+        role: async email => email === ADMIN_EMAIL ? "admin"
+          : (await firestore.collection("approved_users").doc(email).get()).data()?.role ?? "member",
+      }, note);
     if (refused) return res.status(refused.status).json({ error: refused.error });
   }
   next();

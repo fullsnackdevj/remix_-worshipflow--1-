@@ -43,6 +43,16 @@ export async function wouldRefuse(method: string, path: string, who: Caller, now
 }
 
 export interface Answer { status: 401 | 403 | 503; error: string }
+
+type Save = (key: string, r: { method: string; route: string; reason: string }) => Promise<unknown>;
+/** Writes down a refusal, each kind once an hour, so a wrongly blocked request shows up. */
+async function note(method: string, route: string, reason: string, save: Save, now: number) {
+  const key = `${method} ${route} ${reason}`.replace(/\//g, "_");
+  if ((written.get(key) ?? 0) > now) return;
+  written.set(key, now + 60 * MINUTE);
+  console.warn(`[access] refused ${method} ${route}: ${reason}`);
+  try { await save(key, { method, route, reason }); } catch (e) { console.error("[access] could not note it:", e); }
+}
 const ANSWERS: Record<Refusal["reason"], Answer> = {
   "no sign-in": { status: 401, error: "Please sign in again, then retry." },
   "not on the team": { status: 403, error: "Your account is not approved for this team." },
@@ -61,11 +71,66 @@ export async function guard(method: string, path: string, who: Caller, save: (ke
     return { status: 503, error: "Could not check your sign-in. Please try again." };
   }
   if (!r) return null;
-  const key = `${r.method} ${r.route} ${r.reason}`.replace(/\//g, "_");
-  if ((written.get(key) ?? 0) <= now) {
-    written.set(key, now + 60 * MINUTE);
-    console.warn(`[access] refused ${r.method} ${r.route}: ${r.reason}`);
-    try { await save(key, r); } catch (e) { console.error("[access] could not note it:", e); }
-  }
+  await note(r.method, r.route, r.reason, save, now);
   return ANSWERS[r.reason];
+}
+
+// ── Who the request says it is from ──────────────────────────────────────────
+// Several requests name their sender. The sign-in proves who that is, so a request
+// naming anyone else is refused, and the sender's role is read from the team list.
+
+export interface Me { uid: string; email: string }
+type Fields = Record<string, unknown> | null | undefined;
+
+/** Fields that always mean "me". */
+const ID_FIELDS = ["userId", "authorId", "actorUserId", "_actorUserId", "senderUserId", "designerId"];
+
+/** The first field that names someone other than the signed-in person, if any. */
+export function namesSomeoneElse(path: string, query: Fields, body: Fields, me: Me): string | null {
+  const mine = (v: unknown) => v === undefined || v === null || v === ""
+    || (typeof v === "string" && (v === me.uid || v.toLowerCase() === me.email.toLowerCase()));
+  const ids = [...ID_FIELDS];
+  if (path.startsWith("/preaching-shares")) ids.push("createdBy");
+  // An email means the sender only here; elsewhere it is the person being managed
+  const emails = path === "/fcm-token" || path === "/activity/heartbeat" ? ["email"]
+    : path === "/help/read" ? ["userEmail"] : [];
+  for (const source of [query, body]) {
+    for (const field of [...ids, ...emails]) if (source && !mine(source[field])) return field;
+  }
+  return null;
+}
+
+/** Replaces the role a request claims for its sender with the one on the team list. */
+export function useRealRole(path: string, query: Fields, body: Fields, role: string) {
+  if (body && "userRole" in body) body.userRole = role;
+  if (body && "role" in body && (path === "/fcm-token" || path === "/activity/heartbeat")) body.role = role;
+  if (query && "role" in query && path === "/notifications") query.role = role;
+}
+
+export interface Sender {
+  me: () => Promise<Me | null>;                  // proven by the sign-in token
+  role: (email: string) => Promise<string>;      // from the team list
+}
+
+/**
+ * For team requests, after guard(): refuses one that names another person as its sender,
+ * and replaces any role it claims with the real one. Null lets it through.
+ */
+export async function checkSender(method: string, path: string, query: Fields, body: Fields, who: Sender, save: Save, now = Date.now()): Promise<Answer | null> {
+  if (accessNeeded(method, path) !== "team") return null;
+  try {
+    const me = await who.me();
+    if (!me) return ANSWERS["no sign-in"];
+    const field = namesSomeoneElse(path, query, body, me);
+    if (field) {
+      await note(method, routeShape(path), `not your ${field}`, save, now);
+      return { status: 403, error: "This was sent for a different account. Please reload and sign in again." };
+    }
+    if ((body && ("userRole" in body || "role" in body)) || (query && "role" in query))
+      useRealRole(path, query, body, await who.role(me.email));
+    return null;
+  } catch (e) {
+    console.error("[access] could not check the sender:", e);
+    return { status: 503, error: "Could not check your sign-in. Please try again." };
+  }
 }
