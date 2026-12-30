@@ -24,6 +24,7 @@ import '@fontsource/atkinson-hyperlegible/700.css';
 import { ThemeProvider } from './ThemeContext.tsx';
 import { AuthProvider, useAuth } from './AuthContext.tsx';
 import LoginPage from './LoginPage.tsx';
+import PrivacyPage from './PrivacyPage.tsx';
 import AccessDenied from './AccessDenied.tsx';
 import SplashScreen from './SplashScreen.tsx';
 import { sendSignInToken } from './sendSignInToken.ts';
@@ -118,6 +119,8 @@ function Root() {
       <div style={{ width: 32, height: 32, border: '3px solid transparent', borderTopColor: '#6d28d9', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
     </div>
   );
+
+  if (pathname === '/privacy') return <PrivacyPage />;
 
   // ── Public preaching request form: /preach-request/:shareId ─────────────
   if (pathPreachMatch?.[1]) {

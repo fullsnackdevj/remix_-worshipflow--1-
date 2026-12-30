@@ -34,6 +34,7 @@ export default function LoginPage() {
                 </button>
 
                 <p className="mt-3.5 text-[11.5px] text-gray-300">{church ? "Your church admin approves each new member." : "Access is restricted to approved team members only."}</p>
+                <a href="/privacy" className="mt-1 inline-flex items-center min-h-[36px] text-[11.5px] font-bold text-gray-200 underline">Privacy</a>
             </div>
 
             <p className="absolute z-10 bottom-[calc(env(safe-area-inset-bottom,0px)+22px)] inset-x-0 text-[11.5px] text-gray-400">

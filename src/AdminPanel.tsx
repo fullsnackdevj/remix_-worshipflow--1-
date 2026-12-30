@@ -6,6 +6,7 @@ import { useAuth } from "./AuthContext";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import { Church, UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Ticket, Cake } from "lucide-react";
 import ChurchesTab from "./ChurchesTab";
+import EraseMemberDialog from "./EraseMemberDialog";
 import AutoTextarea from "./AutoTextarea";
 import DateTimePicker from "./DateTimePicker";
 import { broadcastStatus, scheduleTime, scheduleError, nextSlot } from "./broadcastSchedule";
@@ -750,6 +751,26 @@ export default function AdminPanel({
         else doRevoke();
     };
 
+    const [removing, setRemoving] = useState<{ email: string; name: string } | null>(null);
+    const [erasing, setErasing] = useState(false);
+    const eraseUser = async () => {
+        if (!removing) return;
+        setErasing(true);
+        try {
+            const res = await authFetch("/api/auth/erase", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: removing.email }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error);
+            onToast?.("success", `${removing.name} was removed and erased.`);
+            setRemoving(null);
+            fetchAll();
+        } catch (e: any) { onToast?.("error", e?.message || "Couldn't erase. Please try again."); }
+        finally { setErasing(false); }
+    };
+
     const dismissPending = async (email: string) => {
         try {
             const res = await authFetch("/api/auth/revoke-pending", {
@@ -1251,7 +1272,7 @@ export default function AdminPanel({
                                                     className={`${SQUARE} text-gray-600 dark:text-gray-300 hover:text-indigo-500`}>
                                                     <Pencil size={15} />
                                                 </button>
-                                                <button onClick={() => revokeUser(u.email)} title="Remove access" aria-label="Remove access"
+                                                <button onClick={() => setRemoving({ email: u.email, name: profile?.name || u.email })} title="Remove member" aria-label="Remove member"
                                                     className={`${SQUARE} text-red-500`}>
                                                     <Trash2 size={15} />
                                                 </button>
@@ -1896,6 +1917,12 @@ export default function AdminPanel({
                         </div>
                     </div>
                 </div>,
+                document.body
+            )}
+
+            {removing && createPortal(
+                <EraseMemberDialog name={removing.name} busy={erasing} onCancel={() => setRemoving(null)} onErase={eraseUser}
+                    onAccessOnly={() => { const { email } = removing; setRemoving(null); revokeUser(email); }} />,
                 document.body
             )}
 
