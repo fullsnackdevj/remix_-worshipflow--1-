@@ -111,11 +111,11 @@ export default function MembersView({
       setIsLoadingMembers(true);
     }
     try {
-      const res = await fetch("/api/members");
+      const res = await fetch("/api/members").then(ensureOk);
       const data = await res.json();
       const members = Array.isArray(data) ? data : [];
       setAllMembers(members); writeCache(members);
-    } catch { showToast("error", "Failed to load members."); if (!background) setAllMembers([]); }
+    } catch { showToast("error", "Failed to load members."); }
     finally { if (!background) setIsLoadingMembers(false); }
   }, []);
 

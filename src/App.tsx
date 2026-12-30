@@ -894,7 +894,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const showToast = useCallback((type: ToastType, message: string) => {
-    const id = Date.now();
+    const id = Date.now() + Math.random(); // two messages can land in the same millisecond
     setToasts(prev => [...prev, { id, type, message }]);
     setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3500);
   }, []);
@@ -953,6 +953,13 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
     })();
 
     // Songs + tags
+    let warned = false; // one message, however many lists failed
+    const warnLoadFailed = () => {
+      if (warned) return;
+      warned = true;
+      showToast("error", "Couldn't load the latest data. Check your connection, then reopen the app.");
+    };
+
     const loadSongsFromCache = () => {
       try {
         const raw = localStorage.getItem("wf_songs_cache");
@@ -984,6 +991,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
         // 503 = Firestore offline on server side — fall back to cache, do NOT overwrite
         if (!songsRes.ok) {
           console.warn(`[WorshipFlow] /api/songs returned ${songsRes.status} — loading from cache`);
+          warnLoadFailed();
           loadSongsFromCache();
           setIsLoadingSongs(false);
           return;
@@ -1006,6 +1014,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
         }
       } catch (e) {
         console.warn("[WorshipFlow] Boot song fetch failed (offline?):", e);
+        warnLoadFailed();
         // Network error — use stale cache regardless of age
         loadSongsFromCache();
       } finally {
@@ -1016,12 +1025,18 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
     const fetchMembers = async () => {
       try {
         const res = await fetch("/api/members");
+        if (!res.ok) throw new Error("fetch failed"); // keep the cached list, don't wipe it
         const data = await res.json();
         const members = Array.isArray(data) ? data : [];
         setAllMembers(members);
         try { localStorage.setItem("wf_members_cache", JSON.stringify({ members, ts: Date.now() })); } catch { /* noop */ }
       } catch (e) {
         console.warn("Boot members fetch failed:", e);
+        warnLoadFailed();
+        try {
+          const cached = localStorage.getItem("wf_members_cache");
+          if (cached) setAllMembers(JSON.parse(cached).members ?? []);
+        } catch { /* noop */ }
       }
     };
     // Schedules
@@ -1038,6 +1053,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
         } catch { /* noop */ }
       } catch (e) {
         console.warn("Boot schedules fetch failed:", e);
+        warnLoadFailed();
         // Fall back to stale cache
         try {
           const cached = localStorage.getItem("wf_schedules_cache");
