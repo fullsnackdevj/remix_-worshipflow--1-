@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense, Component } from "react";
+import { isMissingFile } from "./staleBuild";
 
 import { createPortal } from "react-dom";
 import { useAuth } from "./AuthContext";
@@ -41,7 +42,8 @@ class ModuleErrorBoundary extends Component<
           <p className="text-base font-semibold text-gray-700 dark:text-gray-300">Something went wrong loading this module.</p>
           <p className="text-xs text-gray-400 max-w-sm text-center">{this.state.error}</p>
           <button
-            onClick={() => this.setState({ hasError: false, error: "" })}
+            // A missing file needs a fresh page: showing the module again would fail the same way
+            onClick={() => isMissingFile(this.state.error) ? window.location.reload() : this.setState({ hasError: false, error: "" })}
             className="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-all">
             Try Again
           </button>

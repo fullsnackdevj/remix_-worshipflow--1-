@@ -10,6 +10,7 @@ import './themes/midnight-violet.css'; // the default look: black, dark violet, 
 import './themes/accent-themes.css';   // Ocean, Rose, Emerald, Amber
 import './themes/text-prefs.css';      // font and text size from Settings
 import './textPrefs';
+import './staleBuild';
 import '@fontsource-variable/nunito';
 import '@fontsource-variable/lora';
 import '@fontsource/poppins/400.css';
