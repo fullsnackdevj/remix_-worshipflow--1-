@@ -2,52 +2,36 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // ── Proof of payment images — public registrants can upload ───────────────
-    match /events/{eventId}/proofs/{filename} {
-      allow read:  if true;
-      allow write: if true;   // no login needed — public registration flow
+    function member() {
+      return request.auth != null && request.auth.token.email != null
+        && firestore.exists(/databases/(default)/documents/approved_users/$(request.auth.token.email));
+    }
+    function under(mb) {
+      return request.resource.size < mb * 1024 * 1024;
     }
 
-    // ── QR images uploaded by admin ──────────────────────────────────────────
-    match /events/{fileName} {
-      allow read:  if true;
-      allow write: if request.auth != null;
-    }
-
-    // ── Live Stage background videos — uploaded by admin, read by OBS ────────
-    // OBS Browser Source has no auth session, so reads must be public.
-    // Writes require admin login (admin is always authenticated).
+    // Public reads: the live screen (OBS) has no sign-in
     match /live-bg-videos/{filename} {
-      allow read:  if true;
-      allow write: if request.auth != null;
+      allow read: if true;
     }
-
-    // ── Live Stage fade screen image/video — uploaded by admin, read by OBS ────
-    // OBS Browser Source has no auth session, so reads must be public.
     match /live-fade-bg/{filename} {
-      allow read:  if true;
-      allow write: if request.auth != null;
+      allow read: if true;
     }
-
-    // ── Media Library — uploaded by admin, thumbnails & URLs read by the app ──
-    // Items in this path have Firebase Storage download tokens in their URLs,
-    // which bypass auth checks. Adding an explicit rule ensures reads are
-    // consistent regardless of token state and eliminates any auth edge cases.
     match /media_library/{filename} {
-      allow read:  if true;
-      allow write: if request.auth != null;
+      allow read: if true;
     }
 
-    // ── Preaching share request attachments — guest preachers upload via share link ──
+    // Guest preachers add files through their share link: new files only, 100 MB at most
     match /preaching_shares/{shareId}/{filename} {
-      allow read:  if true;   // designer needs to download/preview the file
-      allow write: if true;   // no login needed — public share-link flow
+      allow read:   if true;
+      allow create: if resource == null && under(100);
     }
 
-
-    // ── All other paths: require authentication ───────────────────────────────
-    match /{allPaths=**} {
-      allow read, write: if request.auth != null;
+    // Approved members, everywhere except the unused event folders
+    match /{folder}/{allPaths=**} {
+      allow read:           if member() && folder != 'events';
+      allow create, update: if member() && folder != 'events' && under(500);
+      allow delete:         if member() && folder != 'events';
     }
 
   }

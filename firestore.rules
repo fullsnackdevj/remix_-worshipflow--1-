@@ -2,77 +2,70 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Signed in is not enough: the account must be approved for the team
+    function member() {
+      return request.auth != null && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/approved_users/$(request.auth.token.email));
+    }
+    function role() {
+      return get(/databases/$(database)/documents/approved_users/$(request.auth.token.email)).data.get('role', 'member');
+    }
+    function me(userId) {
+      return member() && request.auth.uid == userId;
+    }
+
     match /chat_channels/{channelId}/messages/{msgId} {
-      allow read: if request.auth != null;
+      allow read: if member();
       allow write: if false;
     }
 
     // Who has read each channel: lets "read" follow a person to their other devices
     match /chat_channels/{channelId}/seen_receipts/{userId} {
-      allow read:  if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId;
-    }
-
-    match /events/{eventId} {
-      allow read:  if true;
-      allow write: if request.auth != null;
-    }
-    match /events/{eventId}/registrants/{registrantId} {
-      allow get:    if request.auth != null;
-      allow list:   if true;
-      allow create: if true;
-      allow update: if request.auth != null;
-    }
-    match /events/{eventId}/contributions/{memberId} {
-      allow read:   if true;
-      allow create: if true;
-      allow update: if true;
-      allow delete: if request.auth != null;
+      allow read:  if member();
+      allow write: if me(userId);
     }
 
     match /users/{userId}/bibleCollection/{docId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if me(userId);
     }
     match /users/{userId}/bibleDevotions/{devotionId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if me(userId);
     }
 
     match /wfPlaylists/{playlistId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if member();
     }
 
+    // Public: the shared playlist link and the live screen (OBS has no sign-in)
     match /sharedPlaylists/{slug} {
       allow read:  if true;
       allow write: if false;
     }
-
     match /live_state/{doc} {
       allow read:  if true;
       allow write: if false;
     }
-
     match /media_library/{itemId} {
       allow read:  if true;
-      allow write: if request.auth != null;
+      allow write: if member();
     }
 
     match /team_templates/{templateId} {
-      allow read:  if request.auth != null;
-      allow write: if request.auth != null;
+      allow read, write: if member();
     }
 
+    // Saved by the server only
     match /leaves/{leaveId} {
-      allow read, write: if request.auth != null;
-    }
-
-    match /notifications/{notificationId} {
-      allow read, write: if request.auth != null;
+      allow read:  if member();
+      allow write: if false;
     }
 
     match /worship_leader_schedules/{itemId} {
-      allow read, write: if true;
+      allow read:  if member();
+      allow write: if member() && role() in ['admin', 'qa_specialist', 'leader', 'planning_lead'];
     }
 
+    // Everything else, including events and notifications, is closed to the app
     match /{document=**} {
       allow read, write: if false;
     }
