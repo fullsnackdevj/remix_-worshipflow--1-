@@ -2,6 +2,7 @@ import * as dotenv from "dotenv";
 import { releaseNotes } from "./releaseNotes";
 import { currentBroadcast, scheduleError } from "./src/broadcastSchedule";
 import { guard, checkSender } from "./src/apiAccess";
+import { whyNot } from "./src/apiRoles";
 import { pickTokens, deepLinkFor, fullLink } from "./src/push";
 dotenv.config();
 
@@ -150,6 +151,10 @@ app.use('/api', async (req, res, next) => {
         },
         role: async email => email === ADMIN_EMAIL ? "admin"
           : (await firestore.collection("approved_users").doc(email).get()).data()?.role ?? "member",
+        may: me => whyNot(req.method, req.path, req.body ?? {}, me, {
+          get: async path => (await firestore.doc(path.join("/")).get()).data() ?? null,
+          myMember: async () => (await firestore.collection("members").where("email", "==", me.email.toLowerCase()).limit(1).get()).docs[0]?.data() ?? null,
+        }),
       }, note);
     if (refused) return res.status(refused.status).json({ error: refused.error });
   }
@@ -2154,7 +2159,7 @@ app.put("/api/members/:id", async (req, res) => {
       email: (email || "").trim().toLowerCase(),
       photo: photo || "",
       roles: roles || [],
-      status: status || "active",
+      ...(status !== undefined && { status: status || "active" }),
       notes: notes || "",
       updated_at: admin.firestore.FieldValue.serverTimestamp(),
     });

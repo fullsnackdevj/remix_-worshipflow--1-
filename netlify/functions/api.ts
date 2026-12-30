@@ -4,6 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 import { releaseNotes } from "../../releaseNotes";
 import { currentBroadcast, scheduleError } from "../../src/broadcastSchedule";
 import { guard, checkSender, accessNeeded } from "../../src/apiAccess";
+import { whyNot } from "../../src/apiRoles";
 import { pickTokens, deepLinkFor, fullLink } from "../../src/push";
 import { Resend } from "resend";
 
@@ -488,6 +489,10 @@ const route: Handler = async (event: HandlerEvent, _context: HandlerContext) => 
                 },
                 role: async email => email === ADMIN_EMAIL ? "admin"
                     : (await firestore.collection("approved_users").doc(email).get()).data()?.role ?? "member",
+                may: me => whyNot(method, rawPath, body, me, {
+                    get: async ([col, ...rest]) => (await firestore.doc([col, ...rest].join("/")).get()).data() ?? null,
+                    myMember: async () => (await firestore.collection("members").where("email", "==", me.email.toLowerCase()).limit(1).get()).docs[0]?.data() ?? null,
+                }),
             }, note);
         if (refused) return json(refused.status, { error: refused.error });
     }
@@ -2250,7 +2255,7 @@ Return ONLY a valid JSON array with NO markdown fences, NO backticks, NO extra t
                     email: (email || "").trim().toLowerCase(),
                     photo: photo || "",
                     roles: roles || [],
-                    status: status || "active",
+                    ...(status !== undefined && { status: status || "active" }),
                     notes: notes || "",
                     updated_at: admin.firestore.FieldValue.serverTimestamp(),
                 };
