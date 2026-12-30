@@ -390,7 +390,9 @@ export default function App() {
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    try { return localStorage.getItem("wf_dark_mode") !== "false"; } catch { return true; }
+  });
   const [currentView, setCurrentView] = useState<"dashboard" | "songs" | "members" | "schedule" | "leave-calendar" | "playground" | "admin" | "team-notes" | "rehearsal" | "freedom-wall" | "design-requests" | "bible" | "playlist" | "live-stage">("dashboard");
   // Tracks when Rehearsal mobile fullscreen is active so we can hide the app header
   const [rehearsalFullscreen, setRehearsalFullscreen] = useState(false);
@@ -918,6 +920,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
     } else {
       document.documentElement.classList.remove('dark');
     }
+    try { localStorage.setItem("wf_dark_mode", String(isDarkMode)); } catch { /* noop */ }
   }, [isDarkMode]);
 
 
