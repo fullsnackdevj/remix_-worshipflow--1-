@@ -419,20 +419,13 @@ export default function App() {
   const [unseenPlaylist, setUnseenPlaylist] = useState(() => !localStorage.getItem("wf_seen_playlist"));
   const markPlaylistSeen = () => { if (unseenPlaylist) { localStorage.setItem("wf_seen_playlist", "1"); setUnseenPlaylist(false); } };
 
+  const [unseenSettings, setUnseenSettings] = useState(() => !localStorage.getItem("wf_seen_settings"));
+  const markSettingsSeen = () => { if (unseenSettings) { localStorage.setItem("wf_seen_settings", "1"); setUnseenSettings(false); } };
+
   // ── Planner deep-link state (from calendar task card ⇒ open specific card) ──
   const [pendingPlannerBoardId, setPendingPlannerBoardId] = useState<string | null>(null);
   const [pendingPlannerCardId, setPendingPlannerCardId] = useState<string | null>(null);
 
-  // 📱 Auto-open mobile sidebar when there are unseen new modules
-  // Only on mobile (< 1024px). Stops once all modules are seen.
-  useEffect(() => {
-    const hasUnseen = (SHOW_MINISTRY_HUB && unseenPlanner) || (SHOW_FREEDOM_WALL && unseenFreedomWall) || unseenDesignRequests || (SHOW_EVENTS && unseenEvents) || unseenBible || (SHOW_PLAYLIST && unseenPlaylist);
-    if (hasUnseen && window.innerWidth < 1024) {
-      // Small delay so the app finishes the initial render before sliding the drawer open
-      const t = setTimeout(() => setIsMobileMenuOpen(true), 400);
-      return () => clearTimeout(t);
-    }
-  }, []); // run once on mount only
   const [pendingTeamNoteId, setPendingTeamNoteId] = useState<string | null>(null); // deep-link into Team Notes
   const [pendingDesignDraftId, setPendingDesignDraftId] = useState<string | null>(null); // deep-link: highlight card in Design Requests
 
@@ -1077,6 +1070,23 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
   // Design Requests: Admin + Audio/Tech system role + Designer team role
   const canAccessDesignRequests = isRoleAdmin || effectiveRole === "audio_tech" || isDesigner;
 
+  // 📱 Phones: open the sidebar once when it holds a new module this person can actually see
+  const openedForNew = useRef(false);
+  const hasUnseenModule = unseenSettings || (!isGuest && (
+    unseenBible
+    || (SHOW_PLAYLIST && unseenPlaylist)
+    || (canAccessDesignRequests && unseenDesignRequests)
+    || (SHOW_EVENTS && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) && unseenEvents)
+    || (SHOW_MINISTRY_HUB && unseenPlanner)
+    || (SHOW_FREEDOM_WALL && unseenFreedomWall)
+  ));
+  useEffect(() => {
+    // Wait for the member list: it decides what this person can see
+    if (openedForNew.current || !allMembers.length || !hasUnseenModule || window.innerWidth >= 1024) return;
+    const t = setTimeout(() => { openedForNew.current = true; setIsMobileMenuOpen(true); }, 400);
+    return () => clearTimeout(t);
+  }, [allMembers.length, hasUnseenModule]);
+
   /** True when the user has a member profile but hasn't set their birthdate yet */
   const needsBirthdatePrompt = !!myMemberProfile && !myMemberProfile.birthdate;
 
@@ -1388,7 +1398,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
                 {/* Everyone: their own look and notifications */}
                 {heading("You")}
-                {item("settings", "Settings", SettingsIcon)}
+                {item("settings", "Settings", SettingsIcon, markSettingsSeen, unseenSettings)}
 
                 {/* Admin Panel — admin only, always hidden for QA Specialist */}
                 {isRoleAdmin && !isQA && (
