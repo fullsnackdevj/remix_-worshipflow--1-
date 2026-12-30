@@ -19,3 +19,6 @@ export const inChurch = (name: string) => current === HOME ? name : `churches/${
 
 /** This person's church when it isn't the first one, else null. */
 export const otherChurch = () => current === HOME ? null : current;
+
+/** This person's church, as it appears in its invite link. */
+export const myChurch = () => current;
