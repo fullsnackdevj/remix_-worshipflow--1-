@@ -17,5 +17,8 @@ coverage/
 public/firebase-messaging-sw.js
 live-bg-videos/
 
+# Database backups (member details — never commit)
+backups/
+
 # Local offline state cache (runtime only, not for git)
 .wf-cache/
