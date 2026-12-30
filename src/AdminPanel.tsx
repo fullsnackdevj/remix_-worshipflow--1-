@@ -6,6 +6,7 @@ import { useAuth } from "./AuthContext";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import { Church, UserPlus, Trash2, Shield, Users, Loader2, Check, X, Clock, UserCheck, Pencil, ShieldCheck, ShieldAlert, Megaphone, Plus, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, Eye, Sparkles, User, Guitar, Mic2, ClipboardList, Sliders, Wrench, ThumbsUp, FlaskConical, Mail, Activity, Wifi, WifiOff, Timer, RefreshCw, SquareKanban, Ticket, Cake } from "lucide-react";
 import ChurchesTab from "./ChurchesTab";
+import InviteLink from "./InviteLink";
 import EraseMemberDialog from "./EraseMemberDialog";
 import AutoTextarea from "./AutoTextarea";
 import DateTimePicker from "./DateTimePicker";
@@ -1114,6 +1115,8 @@ export default function AdminPanel({
 
             {/* ── TEAM ACCESS TAB ────────────────────────────────────────── */}
             {activeTab === "team" && <>
+
+                <InviteLink onToast={onToast} />
 
                 {/* ── Pending Access Requests ─────────────────────────────── */}
                 {pendingError && (
