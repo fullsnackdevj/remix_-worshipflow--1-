@@ -1,7 +1,7 @@
 /**
  * Midnight Violet: the default look, built on the 60-30-10 rule.
- *   60%  black            page backgrounds
- *   30%  dark violet      cards, panels, fields and borders
+ *   60%  violet black     page backgrounds
+ *   30%  lifted violet    cards, panels, fields and borders
  *   10%  violet / purple  buttons, active states, links
  * Coloured icons and status colours (amber, green, red, teal...) are left alone.
  * To go back to the old indigo look, remove this file's import in main.tsx.
@@ -57,13 +57,38 @@ html:not([data-theme]) {
   --wf-tab-border: #8b47f0;
 }
 
+/* Dark mode, lifted a few steps so cards, borders and small text stand apart from the page.
+   Kept under .dark: light mode uses the darker greys above as its text colours. */
+html:not([data-theme]).dark {
+  --color-indigo-600: #7c3aed;
+  --color-gray-400: #b9b3d0;
+  --color-gray-500: #948db2;
+  --color-gray-600: #4b4272;
+  --color-gray-700: #342d52;
+  --color-gray-800: #201b33;
+  --color-gray-900: #13101f;
+  --color-gray-950: #0d0b16;
+
+  --wf-c1: 124,58,237;
+  --wf-c1-hex: #7c3aed;
+  --wf-c1-grd: linear-gradient(135deg, #7c3aed, #8b47f0);
+  --wf-bg1: #100d1b;
+  --wf-bg2: #181427;
+  --wf-bg3: #201b33;
+  --wf-bg4: #13101f;
+  --wf-bg5: #0f0c19;
+  --wf-bg6: #161223;
+  --wf-bg7: #241e3a;
+  --wf-bg8: #292243;
+}
+
 /* Shells and cards that index.css paints with fixed navy greys */
 html:not([data-theme]).dark body,
-html:not([data-theme]).dark .wf-page-bg { background-color: #07050d; }
+html:not([data-theme]).dark .wf-page-bg { background-color: #13101f; }
 html:not([data-theme]).dark .wf-sidebar,
-html:not([data-theme]).dark .wf-topbar { background-color: #0d0a18; border-color: rgba(43, 33, 69, 0.8); }
-html:not([data-theme]).dark .wf-card { background-color: #140f24; border-color: #2b2145; }
+html:not([data-theme]).dark .wf-topbar { background-color: #181427; border-color: #3a3358; }
+html:not([data-theme]).dark .wf-card { background-color: #201b33; border-color: #3a3358; }
 html:not([data-theme]).dark .wf-card-header,
-html:not([data-theme]).dark .wf-card-footer { border-color: rgba(43, 33, 69, 0.8); }
+html:not([data-theme]).dark .wf-card-footer { border-color: #3a3358; }
 html:not([data-theme]) .wf-page-bg { background-color: #f8f7fb; }
-html:not([data-theme]).dark .wf-page-bg { background-color: #07050d; }
+html:not([data-theme]).dark .wf-page-bg { background-color: #13101f; }
