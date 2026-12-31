@@ -109,6 +109,14 @@ export default function LeaveCalendarView({
     fetchLeaves();
   }, []);
 
+  // Profile photo, or the first letter when there is none
+  const face = (l: LeaveRequest, size = "w-10 h-10") => {
+    const photo = allMembers.find(m => m.id === l.memberId)?.photo;
+    return photo
+      ? <img src={photo} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
+      : <span className={`${size} shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(l.id)}`}>{(l.memberName || "?")[0].toUpperCase()}</span>;
+  };
+
   // ── Handlers ────────────────────────────────────────────────────────────────
   const handleOpenForm = (date?: string) => {
     setFormStartDate(date || "");
@@ -476,9 +484,7 @@ export default function LeaveCalendarView({
                 return (
                   <button key={leave.id} onClick={() => setSelectedLeave(leave)}
                     className="w-full flex items-center gap-3 p-3 text-left rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors">
-                    <span className={`w-10 h-10 shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(leave.id)}`}>
-                      {(leave.memberName || "?")[0].toUpperCase()}
-                    </span>
+                    {face(leave)}
                     <span className="flex-1 min-w-0">
                       <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
                       <span className="block text-xs text-gray-500 dark:text-gray-400">{formatRange(leave.startDate, leave.endDate)}, {days} {days === 1 ? "day" : "days"}</span>
@@ -502,11 +508,6 @@ export default function LeaveCalendarView({
           const year = l.startDate.startsWith(thisYear) && l.endDate.startsWith(thisYear) ? "" : ` ${l.endDate.slice(0, 4)}`;
           return `${formatRange(l.startDate, l.endDate)}${year}, ${days} ${days === 1 ? "day" : "days"}`;
         };
-        const avatar = (l: LeaveRequest) => (
-          <span className={`w-10 h-10 shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(l.id)}`}>
-            {(l.memberName || "?")[0].toUpperCase()}
-          </span>
-        );
         const pill = (l: LeaveRequest) => (
           <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${
             l.status === "approved" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
@@ -534,7 +535,7 @@ export default function LeaveCalendarView({
                         <div key={leave.id} role="button" tabIndex={0} onClick={() => setSelectedLeave(leave)} onKeyDown={openOnKey(leave)}
                           className="p-3.5 rounded-2xl cursor-pointer bg-white dark:bg-gray-800/90 border border-amber-400 dark:border-amber-500/80 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                           <div className="flex items-center gap-3">
-                            {avatar(leave)}
+                            {face(leave)}
                             <span className="flex-1 min-w-0">
                               <span className="block break-words text-[15px] font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
                               <span className="block text-[13px] text-gray-500 dark:text-gray-400">{when(leave)}</span>
@@ -565,7 +566,7 @@ export default function LeaveCalendarView({
                       {decided.map(leave => (
                         <button key={leave.id} onClick={() => setSelectedLeave(leave)}
                           className="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                          {avatar(leave)}
+                          {face(leave)}
                           <span className="flex-1 min-w-0">
                             <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
                             <span className="block text-xs text-gray-500 dark:text-gray-400">{when(leave)}</span>
@@ -712,9 +713,7 @@ export default function LeaveCalendarView({
             <div role="dialog" aria-label="Leave details" onClick={e => e.stopPropagation()}
               className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
               <div className="flex items-center gap-3">
-                <span className={`w-11 h-11 shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(leave.id)}`}>
-                  {(leave.memberName || "?")[0].toUpperCase()}
-                </span>
+                {face(leave, "w-11 h-11")}
                 <div className="flex-1 min-w-0">
                   <h3 className="text-lg font-bold break-words text-gray-900 dark:text-white">{leave.memberName}</h3>
                   <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
