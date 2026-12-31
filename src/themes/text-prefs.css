@@ -49,3 +49,14 @@ html[data-text] .text-\[40px\] { font-size: calc(40px * var(--wf-ts)); }
 @media (width >= 40rem) { html[data-text] .sm\:text-\[19px\] { font-size: calc(19px * var(--wf-ts)); } }
 @media (width >= 40rem) { html[data-text] .sm\:text-\[21px\] { font-size: calc(21px * var(--wf-ts)); } }
 @media (width >= 48rem) { html[data-text] .md\:text-\[10px\] { font-size: calc(10px * var(--wf-ts)); } }
+
+/* Settings cards stay at the standard font and size while you choose; only the preview follows */
+html[data-font] .wf-fixed-text { --font-sans: Inter, system-ui, sans-serif; font-family: var(--font-sans); }
+html[data-text] .wf-fixed-text {
+  --wf-ts: 1;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-xl: 1.25rem;
+  font-size: 1rem;
+}
