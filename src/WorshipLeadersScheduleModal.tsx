@@ -1323,11 +1323,30 @@ export default function WorshipLeadersScheduleModal({
 
         {canAddRotation && (
           <div className="shrink-0 relative flex gap-2 px-4 sm:px-5 py-3.5 border-t border-gray-200 dark:border-gray-700">
-            {showAddMenu && (
-              <div className="absolute left-4 right-4 sm:left-auto sm:right-5 sm:w-72 bottom-full mb-2 max-h-[55dvh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 py-2 z-50">
-                    <p className="px-4 py-1 text-[10px] font-black uppercase tracking-wider text-gray-400">
-                      Select Ministry Role
-                    </p>
+            <button onClick={() => fileInputRef.current?.click()} title="Import Church Board Schedule Photo"
+              className="min-h-[46px] px-4 flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
+              <Upload size={16} /> Upload photo
+            </button>
+            <button onClick={triggerAddFromCurrentFilter} aria-expanded={showAddMenu}
+              className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700">
+              <Plus size={16} /> Add schedule
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Role picker: its own layer, so the window around it can never cut it off */}
+      {showAddMenu && (
+        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center sm:p-4 bg-black/60" onClick={() => setShowAddMenu(false)}>
+          <div role="dialog" aria-label="Select ministry role" onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+            <div className="flex items-center gap-3 mb-3">
+              <h4 className="flex-1 text-base font-bold text-gray-900 dark:text-white">Who are you scheduling?</h4>
+              <button type="button" onClick={() => setShowAddMenu(false)} aria-label="Close role list" className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                     {(() => {
                       const defaultSvc = selectedServiceFilter === "midweek" ? "midweek" : "sunday";
                       const menuRoles: Array<{ cat: MinistryScheduleCategory; label: string; hover: string }> = [
@@ -1346,26 +1365,17 @@ export default function WorshipLeadersScheduleModal({
                         <button
                           key={r.cat}
                           onClick={() => openManualAdd(r.cat, defaultSvc)}
-                          className={`w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 ${r.hover}`}
+                          className={`min-w-0 min-h-[48px] flex items-center gap-2.5 px-3.5 rounded-xl text-left text-[13px] font-bold bg-gray-50 dark:bg-gray-700/40 text-gray-700 dark:text-gray-200 ${r.hover}`}
                         >
                           {renderRoleIcon(r.cat)}
                           <span>{r.label}</span>
                         </button>
                       ));
                     })()}
-              </div>
-            )}
-            <button onClick={() => fileInputRef.current?.click()} title="Import Church Board Schedule Photo"
-              className="min-h-[46px] px-4 flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
-              <Upload size={16} /> Upload photo
-            </button>
-            <button onClick={triggerAddFromCurrentFilter} aria-expanded={showAddMenu}
-              className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700">
-              <Plus size={16} /> Add schedule
-            </button>
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* ── Manual Add / Edit Modal ──────────────────────────────────────────── */}
       {showEditModal && (() => {
