@@ -90,6 +90,7 @@ import PopupCard, { popupTitle, popupText, popupPrimary, popupSecondary } from "
 import { Song, Tag, Member, ScheduleMember, Schedule } from "./types";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
 import { holdBoot, markBootReady } from "./bootReady";
+import NewYearPopup from "./NewYearPopup";
 import LineupPlayer, { LineupTrack, CurrentUser } from "./LineupPlayer";
 import SongsLibraryPlayer, { LibraryTrack } from "./SongsLibraryPlayer";
 
@@ -1309,6 +1310,9 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
       {/* 📢 Broadcast Overlay — maintenance / what's new screens */}
       <BroadcastOverlay />
+
+      {/* 🎆 New Year greeting, January 1 to 7 */}
+      <NewYearPopup userId={user?.uid ?? ""} members={allMembers} />
 
       {/* 👋 Welcome Toast — shows once on very first login */}
       <WelcomeToast />
