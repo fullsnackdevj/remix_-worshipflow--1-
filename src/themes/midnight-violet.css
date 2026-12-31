@@ -92,3 +92,5 @@ html:not([data-theme]).dark .wf-card-header,
 html:not([data-theme]).dark .wf-card-footer { border-color: #3a3358; }
 html:not([data-theme]) .wf-page-bg { background-color: #f8f7fb; }
 html:not([data-theme]).dark .wf-page-bg { background-color: #13101f; }
+/* The Bible reader paints its own canvas: keep it the same as every other module */
+html:not([data-theme]).dark { --wf-reader-bg: #13101f; --wf-reader-sel-bg: #201b33; }

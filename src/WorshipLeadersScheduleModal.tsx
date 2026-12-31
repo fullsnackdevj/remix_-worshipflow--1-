@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { activeOnly } from "./activeMembers";
 import {
   Member,
@@ -54,6 +55,7 @@ import { inChurch } from "./church";
 
 interface WorshipLeadersScheduleModalProps {
   isOpen: boolean;
+  embedded?: boolean; // shown as a page inside Scheduling, not as a popup
   onClose: () => void;
   allMembers: Member[];
   allSchedules: Schedule[];
@@ -245,6 +247,7 @@ function renderRoleIcon(category: MinistryScheduleCategory, isMidweek?: boolean,
 
 export default function WorshipLeadersScheduleModal({
   isOpen,
+  embedded = false,
   onClose,
   allMembers,
   allSchedules,
@@ -1142,7 +1145,7 @@ export default function WorshipLeadersScheduleModal({
     activeFormMeta.midweekOnly || (activeFormMeta.supportsMidweek && formServiceType === "midweek");
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className={embedded ? "w-full" : "fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200"}>
       <input
         type="file"
         ref={fileInputRef}
@@ -1169,17 +1172,19 @@ export default function WorshipLeadersScheduleModal({
       />
 
       {/* Main Modal Container */}
-      <div role="dialog" aria-label="Ministry Schedule" className="relative w-full max-w-2xl max-h-[92dvh] bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
+      <div role={embedded ? "region" : "dialog"} aria-label="Ministry Schedule" className={embedded ? "relative w-full flex flex-col" : "relative w-full max-w-2xl max-h-[92dvh] bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden"}>
+        {!embedded && (
         <div className="shrink-0 flex items-center gap-3 px-4 sm:px-5 py-4 border-b border-gray-200 dark:border-gray-700">
           <h3 className="flex-1 min-w-0 text-xl font-extrabold text-gray-900 dark:text-white">Ministry Schedule</h3>
           <button onClick={onClose} aria-label="Close" className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
             <X size={18} />
           </button>
         </div>
+        )}
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-4 pb-4 space-y-3">
+        <div className={embedded ? "space-y-3" : "flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-4 pb-4 space-y-3"}>
           {/* Service and month filters */}
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+          <div className={`grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 ${embedded ? "max-w-md" : ""}`}>
             <select aria-label="Service" value={selectedServiceFilter}
               onChange={(e) => setSelectedServiceFilter(e.target.value as "all" | "sunday" | "midweek")}
               className="min-w-0 w-full min-h-[42px] pl-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-[13px] font-bold truncate">
@@ -1243,8 +1248,8 @@ export default function WorshipLeadersScheduleModal({
             });
             const iconBtn = "w-9 h-9 shrink-0 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700";
             return (
-              <section key={monthName} className="space-y-2.5">
-                <div className="flex items-center gap-2 pt-1">
+              <section key={monthName} className={embedded ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 items-start" : "space-y-2.5"}>
+                <div className="col-span-full flex items-center gap-2 pt-1">
                   <h4 className="flex-1 min-w-0 text-[15px] font-bold text-gray-900 dark:text-white">{monthName}</h4>
                   <button type="button" aria-label={`Copy ${monthName}`} title="Copy month" className={iconBtn}
                     onClick={() => handleCopyRoster(monthList, `📋 MINISTRY SCHEDULE — ${monthName.toUpperCase()}`)}>
@@ -1322,12 +1327,31 @@ export default function WorshipLeadersScheduleModal({
         </div>
 
         {canAddRotation && (
-          <div className="shrink-0 relative flex gap-2 px-4 sm:px-5 py-3.5 border-t border-gray-200 dark:border-gray-700">
-            {showAddMenu && (
-              <div className="absolute left-4 right-4 sm:left-auto sm:right-5 sm:w-72 bottom-full mb-2 max-h-[55dvh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 py-2 z-50">
-                    <p className="px-4 py-1 text-[10px] font-black uppercase tracking-wider text-gray-400">
-                      Select Ministry Role
-                    </p>
+          <div className={embedded ? "order-first flex gap-2 mb-3 sm:justify-end [&>button]:sm:flex-none [&>button]:sm:px-5" : "shrink-0 relative flex gap-2 px-4 sm:px-5 py-3.5 border-t border-gray-200 dark:border-gray-700"}>
+            <button onClick={() => fileInputRef.current?.click()} title="Import Church Board Schedule Photo"
+              className="min-h-[46px] px-4 flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
+              <Upload size={16} /> Upload photo
+            </button>
+            <button onClick={triggerAddFromCurrentFilter} aria-expanded={showAddMenu}
+              className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700">
+              <Plus size={16} /> Add schedule
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Role picker: its own layer, so the window around it can never cut it off */}
+      {showAddMenu && createPortal(
+        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center sm:p-4 bg-black/60" onClick={() => setShowAddMenu(false)}>
+          <div role="dialog" aria-label="Select ministry role" onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-2xl">
+            <div className="flex items-center gap-3 mb-3">
+              <h4 className="flex-1 text-base font-bold text-gray-900 dark:text-white">Who are you scheduling?</h4>
+              <button type="button" onClick={() => setShowAddMenu(false)} aria-label="Close role list" className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                     {(() => {
                       const defaultSvc = selectedServiceFilter === "midweek" ? "midweek" : "sunday";
                       const menuRoles: Array<{ cat: MinistryScheduleCategory; label: string; hover: string }> = [
@@ -1346,29 +1370,20 @@ export default function WorshipLeadersScheduleModal({
                         <button
                           key={r.cat}
                           onClick={() => openManualAdd(r.cat, defaultSvc)}
-                          className={`w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-gray-700 dark:text-gray-200 ${r.hover}`}
+                          className={`min-w-0 min-h-[48px] flex items-center gap-2.5 px-3.5 rounded-xl text-left text-[13px] font-bold bg-gray-50 dark:bg-gray-700/40 text-gray-700 dark:text-gray-200 ${r.hover}`}
                         >
                           {renderRoleIcon(r.cat)}
                           <span>{r.label}</span>
                         </button>
                       ));
                     })()}
-              </div>
-            )}
-            <button onClick={() => fileInputRef.current?.click()} title="Import Church Board Schedule Photo"
-              className="min-h-[46px] px-4 flex items-center justify-center gap-2 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">
-              <Upload size={16} /> Upload photo
-            </button>
-            <button onClick={triggerAddFromCurrentFilter} aria-expanded={showAddMenu}
-              className="flex-1 min-h-[46px] flex items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700">
-              <Plus size={16} /> Add schedule
-            </button>
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      , document.body)}
 
       {/* ── Manual Add / Edit Modal ──────────────────────────────────────────── */}
-      {showEditModal && (() => {
+      {showEditModal && createPortal((() => {
         const SOFT = "min-h-[46px] rounded-2xl text-sm font-bold bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200";
         const INPUT = "mt-1.5 w-full min-w-0 min-h-[44px] rounded-xl px-3.5 text-sm font-normal bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500";
         const LABEL = "block text-[13px] font-bold text-gray-900 dark:text-white";
@@ -1593,10 +1608,10 @@ export default function WorshipLeadersScheduleModal({
             </div>
           </div>
         );
-      })()}
+      })(), document.body)}
 
       {/* ── AI OCR Preview & Confirmation Modal ─────────────────────────────── */}
-      {ocrPreviewItems && (() => {
+      {ocrPreviewItems && createPortal((() => {
         const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
         // Same checks the save uses, so what is marked here is what happens
         const skipReason = (it: Partial<WorshipLeaderScheduleItem>) =>
@@ -1686,7 +1701,7 @@ export default function WorshipLeadersScheduleModal({
             </div>
           </div>
         );
-      })()}
+      })(), document.body)}
     </div>
   );
 }

@@ -629,6 +629,7 @@ export default function App() {
     } else if (type === "access_request") {
       setCurrentView("admin");
     } else if (type.startsWith("leave_")) {
+      try { sessionStorage.setItem("wf_open_leave_list", "1"); } catch {}
       setCurrentView("leave-calendar");
     } else if (type === "team_note" || type.startsWith("note_")) {
       setCurrentView("team-notes");
