@@ -24,6 +24,17 @@ export interface LeaveCalendarViewProps {
   closeConfirm: () => void;
 }
 
+// Name tags on the calendar, in the same colours as the avatars
+const CHIP: Record<string, string> = {
+  "bg-teal-600": "border-teal-500 bg-teal-100 text-teal-900 dark:bg-teal-500/25 dark:text-teal-100",
+  "bg-purple-600": "border-purple-500 bg-purple-100 text-purple-900 dark:bg-purple-500/25 dark:text-purple-100",
+  "bg-blue-600": "border-blue-500 bg-blue-100 text-blue-900 dark:bg-blue-500/25 dark:text-blue-100",
+  "bg-pink-600": "border-pink-500 bg-pink-100 text-pink-900 dark:bg-pink-500/25 dark:text-pink-100",
+  "bg-indigo-600": "border-indigo-500 bg-indigo-100 text-indigo-900 dark:bg-indigo-500/25 dark:text-indigo-100",
+  "bg-emerald-600": "border-emerald-500 bg-emerald-100 text-emerald-900 dark:bg-emerald-500/25 dark:text-emerald-100",
+  "bg-orange-600": "border-orange-500 bg-orange-100 text-orange-900 dark:bg-orange-500/25 dark:text-orange-100",
+};
+
 const TOOL = "min-h-[40px] flex items-center justify-center rounded-xl text-sm font-bold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700";
 
 export default function LeaveCalendarView({
@@ -47,7 +58,11 @@ export default function LeaveCalendarView({
   const [selectedMemberFilter, setSelectedMemberFilter] = useState<string>("all");
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [viewMode, setViewMode] = useState<"calendar" | "list">(isAdmin ? "list" : "calendar");
+  const [viewMode, setViewMode] = useState<"calendar" | "list">(() => {
+    // Opens on the calendar. An admin coming from a leave notification gets the list, to approve.
+    try { return isAdmin && sessionStorage.getItem("wf_open_leave_list") ? "list" : "calendar"; } catch { return "calendar"; }
+  });
+  useEffect(() => { try { sessionStorage.removeItem("wf_open_leave_list"); } catch {} }, []);
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected">(isAdmin ? "pending" : "all");
 
   // Form state
@@ -291,7 +306,7 @@ export default function LeaveCalendarView({
       {(() => {
         const activeFilters = (selectedMemberFilter !== "all" ? 1 : 0) + (viewMode === "list" && statusFilter !== "all" ? 1 : 0);
         return (
-          <div className={`w-full mb-3 ${viewMode === "list" ? "max-w-3xl mx-auto" : ""}`}>
+          <div className="w-full mb-3">
             <div className="flex items-stretch gap-2">
               <div className="flex-1 sm:max-w-xs grid grid-cols-2 gap-1 p-1 rounded-2xl bg-gray-100 dark:bg-gray-700/60">
                 {([["calendar", "Calendar", CalendarIcon], ["list", "List", List]] as const).map(([mode, label, Icon]) => (
@@ -396,8 +411,8 @@ export default function LeaveCalendarView({
           </div>
 
           {/* Grid Cells */}
-          <div className="grid grid-cols-7 gap-1">
-            {Array.from({ length: firstDow }).map((_, i) => <div key={`empty-${i}`} />)}
+          <div className="grid grid-cols-7 gap-px rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-200 dark:bg-gray-700">
+            {Array.from({ length: firstDow }).map((_, i) => <div key={`empty-${i}`} className="bg-gray-50 dark:bg-gray-950" />)}
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const day = i + 1;
               const dateStr = `${monthKey}-${String(day).padStart(2, "0")}`;
@@ -419,29 +434,31 @@ export default function LeaveCalendarView({
                   aria-label={dayLeaves.length ? `${day}: ${dayLeaves.map(l => l.memberName).join(", ")} on leave` : String(day)}
                   onClick={openDay}
                   onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDay(); } }}
-                  className={`min-h-[58px] sm:min-h-[78px] pt-1.5 pb-1 flex flex-col items-center gap-1 rounded-xl transition-colors ${
+                  className={`min-w-0 min-h-[68px] sm:min-h-[108px] p-1 sm:p-1.5 flex flex-col items-stretch gap-1 transition-colors ${
+                    (firstDow + i) % 7 === 0 || (firstDow + i) % 7 === 3 ? "bg-indigo-50/60 dark:bg-gray-800/70" : "bg-white dark:bg-gray-900"
+                  } ${
                     isCellPast ? "cursor-default" : "cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
                   }`}
                 >
-                  <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold ${
+                  <span className={`self-center sm:self-start inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold ${
                     isToday ? "bg-indigo-600 text-white" : isCellPast ? "text-gray-400 dark:text-gray-600" : "text-gray-800 dark:text-gray-200"
                   }`}>{day}</span>
-                  <span className="flex flex-wrap items-center justify-center gap-0.5">
-                    {dayLeaves.map(leave => (
-                      <button
-                        key={leave.id}
-                        onClick={e => { e.stopPropagation(); setSelectedLeave(leave); }}
-                        aria-label={`${leave.memberName} on leave`}
-                        title={`${leave.memberName} - ${leave.reason || "No reason"}`}
-                        className={`w-[22px] h-[22px] rounded-full text-[11px] font-extrabold text-white flex items-center justify-center ${getLeaveColor(leave.id)} ${isCellPast ? "opacity-50" : ""}`}
-                      >
-                        {(leave.memberName || "?")[0].toUpperCase()}
-                      </button>
-                    ))}
-                  </span>
+                  {dayLeaves.map(leave => (
+                    <button
+                      key={leave.id}
+                      onClick={e => { e.stopPropagation(); setSelectedLeave(leave); }}
+                      aria-label={`${leave.memberName} on leave`}
+                      title={`${leave.memberName} - ${leave.reason || "No reason"}`}
+                      className={`block w-full min-w-0 rounded-md sm:border-l-[3px] px-0.5 sm:px-1.5 py-0.5 sm:py-1 text-center sm:text-left leading-tight text-[10px] sm:text-[11.5px] font-bold ${CHIP[getLeaveColor(leave.id)]} ${isCellPast ? "opacity-75" : ""}`}
+                    >
+                      <span className="sm:hidden">{(leave.memberName || "?")[0].toUpperCase()}</span>
+                      <span className="hidden sm:block truncate">{(leave.memberName || "?").split(" ")[0]}</span>
+                    </button>
+                  ))}
                 </div>
               );
             })}
+            {Array.from({ length: (7 - ((firstDow + daysInMonth) % 7)) % 7 }).map((_, i) => <div key={`tail-${i}`} className="bg-gray-50 dark:bg-gray-950" />)}
           </div>
         </div>
 
@@ -502,7 +519,7 @@ export default function LeaveCalendarView({
         };
 
         return (
-          <div className="w-full max-w-3xl mx-auto">
+          <div className="w-full max-w-3xl">
             {listViewLeaves.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
                 {isLoading ? "Loading…" : "No leave requests found."}
