@@ -31,10 +31,13 @@ function Burst({ x, y, r, color, delay, rays = 14 }: { x: number; y: number; r: 
 
 const hasPhoto = (m: Member) => !!m.photo && (m.photo.startsWith("http") || m.photo.startsWith("data:image"));
 
+// Shared and testing accounts are not people, so they stay out of the avatar row
+const isAccountOnly = (m: Member) => /iclc\s*project\s*8|\btest\b/i.test(m.name ?? "");
+
 function Avatars({ members }: { members: Member[] }) {
     const [broken, setBroken] = useState<Record<string, boolean>>({});
     // People with a photo first, so the row shows faces
-    const team = [...activeOnly(members)].sort((a, b) => Number(hasPhoto(b)) - Number(hasPhoto(a)));
+    const team = activeOnly(members).filter(m => !isAccountOnly(m)).sort((a, b) => Number(hasPhoto(b)) - Number(hasPhoto(a)));
     if (team.length === 0) return null;
     const shown = team.slice(0, 7);
     const circle = "w-9 h-9 rounded-full border-2 border-[#17122b] shrink-0";
