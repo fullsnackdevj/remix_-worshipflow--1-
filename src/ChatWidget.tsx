@@ -657,7 +657,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
             if (typeof Notification !== "undefined" && Notification.permission === "granted" && !sessionStorage.getItem(`wf_fcm_saved_${userId}`)) {
               const isEveryone = (data.text || "").toLowerCase().includes("@everyone");
               const title = isEveryone ? `📢 ${data.userName} — @everyone` : `💬 ${data.userName} mentioned you`;
-              try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-tm-${msgDoc.id}`, renotify: false }); } catch {}
+              try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192x192.png", tag: `wf-tm-${msgDoc.id}`, renotify: false }); } catch {}
             }
           }
         }
@@ -703,7 +703,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
             if (typeof Notification !== "undefined" && Notification.permission === "granted" && !sessionStorage.getItem(`wf_fcm_saved_${userId}`)) {
               const isEveryone = (data.text || "").toLowerCase().includes("@everyone");
               const title = isEveryone ? `📢 ${data.userName} — @everyone` : `💬 ${data.userName} mentioned you`;
-              try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192.png", tag: `wf-dev-${msgDoc.id}`, renotify: false }); } catch {}
+              try { new Notification(title, { body: (data.text || "📎 Image").slice(0, 100), icon: data.userPhoto || "/icon-192x192.png", tag: `wf-dev-${msgDoc.id}`, renotify: false }); } catch {}
             }
           }
         }
@@ -1083,7 +1083,7 @@ export function ChatWidget({ isAdmin, userId, userName, userPhoto, userRole = "m
       try {
         new Notification(`💬 ${m.userName} mentioned you`, {
           body: (m.text || "").slice(0, 100),
-          icon: m.userPhoto || "/icon-192.png",
+          icon: m.userPhoto || "/icon-192x192.png",
           tag: `chat-mention-${m.id}`, // deduplicated by browser
           renotify: false,
         });
