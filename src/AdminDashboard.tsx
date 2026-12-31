@@ -15,6 +15,7 @@ import { Cake, Music, Users, Calendar, NotepadText, ChevronRight, Clock, Bug, Li
 import { formatMinistryScheduleForClipboard, copyTextToClipboard, getRoleLabel } from "./utils/rosterUtils";
 import { inChurch } from "./church";
 import ChurchTag from "./ChurchTag";
+import { holdBoot } from "./bootReady";
 
 // Member, ScheduleMember, Schedule are imported from ./types
 interface Song { id: string; title: string; artist: string; created_at?: string; }
@@ -487,11 +488,11 @@ function TopListenersCard({ currentUserId }: { currentUserId: string }) {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetch("/api/lineup-listens/leaderboard")
+        holdBoot(fetch("/api/lineup-listens/leaderboard")
             .then(r => r.json())
             .then(data => Array.isArray(data) ? setEntries(data.slice(0, 5)) : [])
             .catch(() => {})
-            .finally(() => setLoading(false));
+            .finally(() => setLoading(false)));
     }, []);
 
     const RANK_STYLES = [
@@ -586,7 +587,10 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
         } catch {}
 
         const q = query(collection(db, inChurch("worship_leader_schedules")), orderBy("date", "asc"));
+        let arrived = () => {};
+        holdBoot(new Promise<void>(resolve => { arrived = resolve; }));
         const unsub = onSnapshot(q, (snap) => {
+            arrived();
             const fetched = snap.docs.map(d => ({ id: d.id, ...d.data() })) as WorshipLeaderScheduleItem[];
             const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
             const current = fetched.filter(it => it.date >= todayStr);
@@ -595,6 +599,7 @@ function MinistryScheduleCard({ onNavigate, schedules }: { onNavigate: (view: st
                 localStorage.setItem("wf_worship_leader_schedules_cache", JSON.stringify(current));
             } catch {}
         }, (err) => {
+            arrived();
             console.warn("Failed to listen to ministry schedule card data:", err);
         });
         return () => unsub();

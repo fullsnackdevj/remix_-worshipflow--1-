@@ -27,6 +27,7 @@ import LoginPage from './LoginPage.tsx';
 import PrivacyPage from './PrivacyPage.tsx';
 import AccessDenied from './AccessDenied.tsx';
 import SplashScreen from './SplashScreen.tsx';
+import { bootReady } from './bootReady.ts';
 import { sendSignInToken } from './sendSignInToken.ts';
 
 sendSignInToken(); // before anything calls /api
@@ -40,10 +41,11 @@ const LiveDisplayPage          = lazy(() => import('./LiveDisplayPage.tsx'));
 const LiveDisplayLocalPage     = lazy(() => import('./LiveDisplayLocalPage.tsx'));
 const PreachingRequestPage     = lazy(() => import('./PreachingRequestPage.tsx'));
 
-// Returning users skip the full splash — first visit gets brand impression, repeat visits feel instant
+// The welcome screen also waits for the first data (see bootReady); these are the limits around that
 const isReturning = (() => { try { return !!sessionStorage.getItem('wf_visited'); } catch { return false; } })();
 const MIN_SPLASH_MS = isReturning ? 400 : 1600;
 try { sessionStorage.setItem('wf_visited', '1'); } catch { /* noop */ }
+const MAX_DATA_WAIT_MS = 8000; // never trap anyone on a slow or broken connection
 
 // ── Service Worker registration ───────────────────────────────────────────────
 // Updates take over silently (sw.js calls skipWaiting). Never reload the page from
@@ -55,11 +57,23 @@ if ('serviceWorker' in navigator) {
 
 function Root() {
   const { status } = useAuth();
-  // Two gates: timer elapsed + auth resolved — splash closes only when BOTH are true
+  // Three gates: timer elapsed + auth resolved + first data in — splash closes when ALL are true
   const [timerDone, setTimerDone] = useState(false);
   const [visible, setVisible] = useState(true); // controls the fade
 
   const authResolved = status !== 'loading';
+  // Sign-in and access-denied screens have nothing to wait for
+  const needsData = !['loading', 'unauthenticated', 'denied', 'pending'].includes(status);
+  const [dataReady, setDataReady] = useState(false);
+
+  useEffect(() => {
+    if (!needsData) return;
+    bootReady.then(() => setDataReady(true));
+    const t = setTimeout(() => setDataReady(true), MAX_DATA_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [needsData]);
+
+  const splashDone = timerDone && authResolved && (!needsData || dataReady);
 
   // Start the minimum display timer once
   useEffect(() => {
@@ -69,11 +83,11 @@ function Root() {
 
   // When both gates pass → start fade-out (guard with `visible` to fire only once)
   useEffect(() => {
-    if (timerDone && authResolved && visible) {
+    if (splashDone && visible) {
       const t = setTimeout(() => setVisible(false), 450);
       return () => clearTimeout(t);
     }
-  }, [timerDone, authResolved, visible]);
+  }, [splashDone, visible]);
 
   // ── Public event registration — bypass auth entirely ──────────────────────
   // Supports BOTH path-based (/r/EVENT_ID) and query-param (?event=ID) routing.
@@ -173,25 +187,29 @@ function Root() {
     );
   }
 
-  const isFading = timerDone && authResolved;
+  // The screen behind the splash mounts as soon as sign-in is known, so it can load its data.
+  // It keeps the same place in the tree when the splash goes, so nothing reloads.
+  const screen = status === 'loading' ? null
+    : status === 'unauthenticated' ? <LoginPage />
+    : status === 'denied' || status === 'pending' ? <AccessDenied />
+    : <App />;
 
-  if (visible) {
-    return (
-      <div
-        style={{
-          opacity: isFading ? 0 : 1,
-          transition: 'opacity 0.45s ease',
-          position: 'fixed', inset: 0, zIndex: 9999,
-        }}
-      >
-        <SplashScreen />
-      </div>
-    );
-  }
-
-  if (status === 'unauthenticated') return <LoginPage />;
-  if (status === 'denied' || status === 'pending') return <AccessDenied />;
-  return <App />;
+  return (
+    <>
+      {screen}
+      {visible && (
+        <div
+          style={{
+            opacity: splashDone ? 0 : 1,
+            transition: 'opacity 0.45s ease',
+            position: 'fixed', inset: 0, zIndex: 2147483647,
+          }}
+        >
+          <SplashScreen />
+        </div>
+      )}
+    </>
+  );
 }
 
 createRoot(document.getElementById('root')!).render(

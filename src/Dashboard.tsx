@@ -1,4 +1,5 @@
 import { authFetch } from "./authFetch";
+import { holdBoot } from "./bootReady";
 import React, { useMemo, useState, useEffect, useCallback } from "react";
 import AdminDashboard from "./AdminDashboard";
 import { Member, ScheduleMember, Schedule } from "./types";
@@ -367,7 +368,7 @@ export default function Dashboard({
 
     if (cachedBroadcasts) setBroadcasts(cachedBroadcasts);
 
-    Promise.all([
+    holdBoot(Promise.all([
       // Only fetch pending if admin — skip entirely for all other roles
       isAdmin
         ? (cachedPending
@@ -384,7 +385,7 @@ export default function Dashboard({
         if (isAdmin && !cachedPending) localStorage.setItem("wf_pending_cache", JSON.stringify({ data: pending, ts: now }));
         if (broadcasts.length > 0) localStorage.setItem("wf_broadcast_cache", JSON.stringify({ data: broadcasts, ts: now }));
       } catch { /* noop */ }
-    }).finally(() => setLoadingExtra(false));
+    }).finally(() => setLoadingExtra(false)));
     }, [isAdmin]);
 
     // All roles see the full bento dashboard

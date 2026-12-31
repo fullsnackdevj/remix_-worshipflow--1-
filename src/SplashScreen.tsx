@@ -64,7 +64,7 @@ export default function SplashScreen() {
                 </div>
             </div>
 
-            {/* Spinner while signing in */}
+            {/* Spinner while signing in and loading */}
             <div aria-label="Loading" role="status" className="relative mt-9 w-7 h-7 rounded-full border-[3px] border-white/15 border-t-indigo-400 animate-spin motion-reduce:animate-none" />
 
             {/* Bottom: copyright */}

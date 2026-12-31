@@ -89,6 +89,8 @@ import { Settings as SettingsIcon, Music, Search, Plus, Edit, Trash2, X, Save, T
 import PopupCard, { popupTitle, popupText, popupPrimary, popupSecondary } from "./PopupCard";
 import { Song, Tag, Member, ScheduleMember, Schedule } from "./types";
 import { SHOW_MINISTRY_HUB, SHOW_EVENTS, SHOW_LIVE_STAGE } from "./features";
+import { holdBoot, markBootReady } from "./bootReady";
+import NewYearPopup from "./NewYearPopup";
 import LineupPlayer, { LineupTrack, CurrentUser } from "./LineupPlayer";
 import SongsLibraryPlayer, { LibraryTrack } from "./SongsLibraryPlayer";
 
@@ -1054,9 +1056,12 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
       }
     };
     // Only fire fetches for data whose cache is stale — skip the rest
-    if (!isSongsCacheFresh) fetchSongs(); else setIsLoadingSongs(false);
-    if (!isMembersCacheFresh) fetchMembers();
-    if (!isSchedulesCacheFresh) fetchSchedules();
+    if (!isSongsCacheFresh) holdBoot(fetchSongs()); else setIsLoadingSongs(false);
+    if (!isMembersCacheFresh) holdBoot(fetchMembers());
+    if (!isSchedulesCacheFresh) holdBoot(fetchSchedules());
+    holdBoot(import("./DashboardView"));
+    // Lets the welcome screen close once the fetches above (and the dashboard's) finish
+    markBootReady();
 
     // NOTE: View-specific fetch functions in SongsView/MembersView serve as
     // background refresh on mount (stale-while-revalidate pattern).
@@ -1305,6 +1310,9 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
 
       {/* 📢 Broadcast Overlay — maintenance / what's new screens */}
       <BroadcastOverlay />
+
+      {/* 🎆 New Year greeting, January 1 to 7 */}
+      <NewYearPopup userId={user?.uid ?? ""} members={allMembers} />
 
       {/* 👋 Welcome Toast — shows once on very first login */}
       <WelcomeToast />

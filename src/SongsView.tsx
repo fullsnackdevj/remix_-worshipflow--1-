@@ -7,6 +7,7 @@ import { getAuth } from "firebase/auth";
 import AutoTextarea from "./AutoTextarea";
 import { Song, SongTab, Tag } from "./types";
 import { TabsEditorPanel, TabsViewer } from "./TabsPanel";
+import { SHOW_SONG_TABS } from "./features";
 import { Music, Search, Plus, Edit, Trash2, X, Save, Tag as TagIcon, ChevronLeft, ChevronRight, Grid3x3,
   ChevronDown, ImagePlus, Loader2, ExternalLink, Printer, CheckSquare, Check, Filter, Users,
   Calendar, Phone, UserPlus, Camera, LayoutGrid, List, BookOpen, Mic2, Copy, Pencil,
@@ -1490,7 +1491,7 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
           ) : (
             <div className={`${SONG_CARD} p-4 flex flex-col gap-3`}>
               <div role="tablist" className="flex rounded-xl p-1 gap-1 bg-gray-100 dark:bg-gray-900/60">
-                {([["lyrics", "Lyrics *"], ["chords", "Chords"], ["tabs", `Tabs${editTabs.length ? ` (${editTabs.length})` : ""}`]] as const).map(([key, label]) => (
+                {([["lyrics", "Lyrics *"], ["chords", "Chords"], ["tabs", `Tabs${editTabs.length ? ` (${editTabs.length})` : ""}`]] as const).filter(([key]) => SHOW_SONG_TABS || key !== "tabs").map(([key, label]) => (
                   <button key={key} type="button" role="tab" aria-selected={editContentTab === key} onClick={() => setEditContentTab(key)}
                     className={`flex-1 min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${editContentTab === key ? "bg-indigo-600 text-white shadow-sm" : "text-gray-500 dark:text-gray-400"}`}>
                     {label}
@@ -1640,7 +1641,7 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
 
           {/* ── Mobile Tab Bar (Lyrics / Chords) */}
           <div role="tablist" className="lg:hidden flex rounded-xl p-1 gap-1 bg-gray-100 dark:bg-gray-800">
-            {([["lyrics", "Lyrics"], ["chords", "Chords"], ["tabs", `Tabs${selectedSong.tabs?.length ? ` (${selectedSong.tabs.length})` : ""}`]] as const).map(([key, label]) => (
+            {([["lyrics", "Lyrics"], ["chords", "Chords"], ["tabs", `Tabs${selectedSong.tabs?.length ? ` (${selectedSong.tabs.length})` : ""}`]] as const).filter(([key]) => SHOW_SONG_TABS || key !== "tabs").map(([key, label]) => (
               <button key={key} role="tab" aria-selected={detailTab === key} onClick={() => setDetailTab(key)}
                 className={`flex-1 min-h-[44px] rounded-lg text-sm font-semibold transition-colors ${detailTab === key ? "bg-indigo-600 text-white shadow-sm" : "text-gray-500 dark:text-gray-400"}`}>
                 {label}
@@ -1649,14 +1650,16 @@ showToast("error", error?.message || "Failed to extract text from image. Please 
           </div>
 
           {/* ── Desktop switch: Lyrics & Chords side-by-side  |  Tabs */}
-          <div role="tablist" className="hidden lg:flex rounded-xl p-1 gap-1 max-w-sm bg-gray-100 dark:bg-gray-800">
-            {([["lyrics", "Lyrics & Chords", detailTab !== "tabs"], ["tabs", `Tabs${selectedSong.tabs?.length ? ` (${selectedSong.tabs.length})` : ""}`, detailTab === "tabs"]] as const).map(([key, label, on]) => (
-              <button key={key} role="tab" aria-selected={on} onClick={() => setDetailTab(key)}
-                className={`flex-1 min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${on ? "bg-indigo-600 text-white shadow-sm" : "text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
+          {SHOW_SONG_TABS && (
+            <div role="tablist" className="hidden lg:flex rounded-xl p-1 gap-1 max-w-sm bg-gray-100 dark:bg-gray-800">
+              {([["lyrics", "Lyrics & Chords", detailTab !== "tabs"], ["tabs", `Tabs${selectedSong.tabs?.length ? ` (${selectedSong.tabs.length})` : ""}`, detailTab === "tabs"]] as const).map(([key, label, on]) => (
+                <button key={key} role="tab" aria-selected={on} onClick={() => setDetailTab(key)}
+                  className={`flex-1 min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${on ? "bg-indigo-600 text-white shadow-sm" : "text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* ── Lyrics & Chords Panels ──────────────────────────────────────── */}
           {detailTab === "tabs" ? (
