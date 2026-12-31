@@ -24,16 +24,17 @@ export interface LeaveCalendarViewProps {
   closeConfirm: () => void;
 }
 
-// Name tags on the calendar, in the same colours as the avatars
-const CHIP: Record<string, string> = {
-  "bg-teal-600": "border-teal-500 bg-teal-100 text-teal-900 dark:bg-teal-500/25 dark:text-teal-100",
-  "bg-purple-600": "border-purple-500 bg-purple-100 text-purple-900 dark:bg-purple-500/25 dark:text-purple-100",
-  "bg-blue-600": "border-blue-500 bg-blue-100 text-blue-900 dark:bg-blue-500/25 dark:text-blue-100",
-  "bg-pink-600": "border-pink-500 bg-pink-100 text-pink-900 dark:bg-pink-500/25 dark:text-pink-100",
-  "bg-indigo-600": "border-indigo-500 bg-indigo-100 text-indigo-900 dark:bg-indigo-500/25 dark:text-indigo-100",
-  "bg-emerald-600": "border-emerald-500 bg-emerald-100 text-emerald-900 dark:bg-emerald-500/25 dark:text-emerald-100",
-  "bg-orange-600": "border-orange-500 bg-orange-100 text-orange-900 dark:bg-orange-500/25 dark:text-orange-100",
-};
+// One solid colour per person, strong enough to stand out on the dark background
+const PEOPLE = [
+  { bg: "bg-violet-600", edge: "border-l-violet-500!" },
+  { bg: "bg-orange-700", edge: "border-l-orange-500!" },
+  { bg: "bg-emerald-700", edge: "border-l-emerald-500!" },
+  { bg: "bg-pink-600", edge: "border-l-pink-500!" },
+  { bg: "bg-sky-700", edge: "border-l-sky-500!" },
+  { bg: "bg-yellow-700", edge: "border-l-yellow-500!" },
+  { bg: "bg-red-700", edge: "border-l-red-500!" },
+  { bg: "bg-slate-600", edge: "border-l-slate-500!" },
+];
 
 const TOOL = "min-h-[40px] flex items-center justify-center rounded-xl text-sm font-bold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700";
 
@@ -78,18 +79,13 @@ export default function LeaveCalendarView({
   const [pickingEnd, setPickingEnd] = useState(false);
 
   const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
+  // Side list tab; until tapped it follows what the month has
+  const [awayTab, setAwayTab] = useState<"active" | "past" | null>(null);
 
   // Only admin can approve/reject/delete
   const canApprove = isAdmin;
 
   // ── Fetch Leaves ─────────────────────────────────────────────────────────────
-  const getLeaveColor = (leaveId: string) => {
-    const colors = ["bg-teal-600", "bg-purple-600", "bg-blue-600", "bg-pink-600", "bg-indigo-600", "bg-emerald-600", "bg-orange-600"];
-    let hash = 0;
-    for (let i = 0; i < leaveId.length; i++) hash = leaveId.charCodeAt(i) + ((hash << 5) - hash);
-    return colors[Math.abs(hash) % colors.length];
-  };
-
   const fetchLeaves = async () => {
     setIsLoading(true);
     try {
@@ -109,12 +105,32 @@ export default function LeaveCalendarView({
     fetchLeaves();
   }, []);
 
+  // Colours follow who took leave first, so a person usually keeps theirs, and nobody
+  // shares one with someone else in the month shown (up to the palette size)
+  const colorByPerson = (() => {
+    const key = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, "0")}`;
+    const approved = leaves.filter(l => l.status === "approved").sort((a, b) => a.startDate.localeCompare(b.startDate) || a.memberId.localeCompare(b.memberId));
+    const order = [...new Set<string>(approved.map(l => l.memberId))];
+    const shown = new Set<string>(approved.filter(l => l.startDate <= `${key}-31` && l.endDate >= `${key}-01`).map(l => l.memberId));
+    const used = new Set<number>(), map: Record<string, number> = {};
+    order.forEach((id, n) => {
+      if (!shown.has(id)) return;
+      let i = n % PEOPLE.length;
+      for (let tries = 0; used.has(i) && tries < PEOPLE.length; tries++) i = (i + 1) % PEOPLE.length;
+      used.add(i);
+      map[id] = i;
+    });
+    order.forEach((id, n) => { map[id] ??= n % PEOPLE.length; });
+    return map;
+  })();
+  const colorOf = (memberId: string) => PEOPLE[colorByPerson[memberId] ?? 0];
+
   // Profile photo, or the first letter when there is none
   const face = (l: LeaveRequest, size = "w-10 h-10") => {
     const photo = allMembers.find(m => m.id === l.memberId)?.photo;
     return photo
       ? <img src={photo} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
-      : <span className={`${size} shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${getLeaveColor(l.id)}`}>{(l.memberName || "?")[0].toUpperCase()}</span>;
+      : <span className={`${size} shrink-0 rounded-full text-white font-extrabold flex items-center justify-center ${colorOf(l.memberId).bg}`}>{(l.memberName || "?")[0].toUpperCase()}</span>;
   };
 
   // ── Handlers ────────────────────────────────────────────────────────────────
@@ -418,82 +434,127 @@ export default function LeaveCalendarView({
             ))}
           </div>
 
-          {/* Grid Cells */}
-          <div className="grid grid-cols-7 gap-px rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-200 dark:bg-gray-700">
-            {Array.from({ length: firstDow }).map((_, i) => <div key={`empty-${i}`} className="bg-gray-50 dark:bg-gray-950" />)}
-            {Array.from({ length: daysInMonth }).map((_, i) => {
-              const day = i + 1;
-              const dateStr = `${monthKey}-${String(day).padStart(2, "0")}`;
-              const isToday = dateStr === todayStr;
-              const isCellPast = dateStr < todayStr;
-              const dayLeaves = leavesByDate[dateStr] || [];
-              const openDay = () => {
-                if (isCellPast) return;
-                if (dayLeaves.length > 0) setSelectedLeave(dayLeaves[0]);
-                else handleOpenForm(dateStr);
-              };
+          {/* A row per week, with one bar across each leave */}
+          <div className="rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 [--lane:20px] sm:[--lane:27px]">
+            {Array.from({ length: Math.ceil((firstDow + daysInMonth) / 7) }).map((_, w) => {
+              const dayAt = (col: number) => w * 7 + col - firstDow + 1;
+              const isoOf = (day: number) => `${monthKey}-${String(day).padStart(2, "0")}`;
+              const first = isoOf(Math.max(1, dayAt(0)));
+              const last = isoOf(Math.min(daysInMonth, dayAt(6)));
+              const inWeek = [...new Map<string, LeaveRequest>(
+                Object.keys(leavesByDate).filter(d => d >= first && d <= last).flatMap(d => leavesByDate[d].map(l => [l.id, l] as [string, LeaveRequest]))
+              ).values()].sort((a, b) => a.startDate.localeCompare(b.startDate) || b.endDate.localeCompare(a.endDate));
+              // Each bar takes the first line that is free on its days
+              const laneEnds: string[] = [];
+              const bars = inWeek.map(leave => {
+                const from = leave.startDate > first ? leave.startDate : first;
+                const to = leave.endDate < last ? leave.endDate : last;
+                let lane = laneEnds.findIndex(end => end < from);
+                if (lane < 0) lane = laneEnds.length;
+                laneEnds[lane] = to;
+                const col = (iso: string) => firstDow + Number(iso.slice(8)) - 1 - w * 7;
+                return { leave, lane, a: col(from), b: col(to), starts: from === leave.startDate, ends: to === leave.endDate };
+              });
+              const lanes = Math.max(1, laneEnds.length);
 
               return (
-                <div
-                  key={dateStr}
-                  data-day={dateStr}
-                  role="button"
-                  tabIndex={isCellPast ? -1 : 0}
-                  aria-label={dayLeaves.length ? `${day}: ${dayLeaves.map(l => l.memberName).join(", ")} on leave` : String(day)}
-                  onClick={openDay}
-                  onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDay(); } }}
-                  className={`min-w-0 min-h-[68px] sm:min-h-[108px] p-1 sm:p-1.5 flex flex-col items-stretch gap-1 transition-colors ${
-                    (firstDow + i) % 7 === 0 || (firstDow + i) % 7 === 3 ? "bg-indigo-50/60 dark:bg-gray-800/70" : "bg-white dark:bg-gray-900"
-                  } ${
-                    isCellPast ? "cursor-default" : "cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
-                  }`}
-                >
-                  <span className={`self-center sm:self-start inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold ${
-                    isToday ? "bg-indigo-600 text-white" : isCellPast ? "text-gray-400 dark:text-gray-600" : "text-gray-800 dark:text-gray-200"
-                  }`}>{day}</span>
-                  {dayLeaves.map(leave => (
+                <div key={w} className="grid grid-cols-7 min-h-[76px] sm:min-h-[108px]" style={{ gridTemplateRows: `38px repeat(${lanes}, var(--lane)) minmax(6px, 1fr)` }}>
+                  {Array.from({ length: 7 }).map((_, col) => {
+                    const day = dayAt(col);
+                    const place = { gridColumn: col + 1, gridRow: `1 / span ${lanes + 2}` };
+                    const lines = "border-b border-r border-gray-200 dark:border-gray-700";
+                    if (day < 1 || day > daysInMonth) return <div key={col} style={place} className={`${lines} bg-gray-50 dark:bg-gray-950`} />;
+                    const dateStr = isoOf(day);
+                    const isToday = dateStr === todayStr;
+                    const isCellPast = dateStr < todayStr;
+                    const dayLeaves = leavesByDate[dateStr] || [];
+                    const openDay = () => {
+                      if (isCellPast) return;
+                      if (dayLeaves.length > 0) setSelectedLeave(dayLeaves[0]);
+                      else handleOpenForm(dateStr);
+                    };
+                    return (
+                      <div
+                        key={col}
+                        data-day={dateStr}
+                        role="button"
+                        tabIndex={isCellPast ? -1 : 0}
+                        aria-label={dayLeaves.length ? `${day}: ${dayLeaves.map(l => l.memberName).join(", ")} on leave` : String(day)}
+                        onClick={openDay}
+                        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDay(); } }}
+                        style={place}
+                        className={`min-w-0 p-1 sm:p-1.5 flex justify-center sm:justify-start items-start transition-colors ${lines} ${
+                          col === 0 || col === 3 ? "bg-indigo-50/60 dark:bg-gray-800/70" : "bg-white dark:bg-gray-900"
+                        } ${isCellPast ? "cursor-default" : "cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"}`}
+                      >
+                        <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[13px] font-bold ${
+                          isToday ? "bg-indigo-600 text-white" : isCellPast ? "text-gray-400 dark:text-gray-500" : "text-gray-800 dark:text-gray-200"
+                        }`}>{day}</span>
+                      </div>
+                    );
+                  })}
+                  {bars.map(({ leave, lane, a, b, starts, ends }) => (
                     <button
                       key={leave.id}
-                      onClick={e => { e.stopPropagation(); setSelectedLeave(leave); }}
+                      data-bar
+                      onClick={() => setSelectedLeave(leave)}
                       aria-label={`${leave.memberName} on leave`}
                       title={`${leave.memberName} - ${leave.reason || "No reason"}`}
-                      className={`block w-full min-w-0 rounded-md sm:border-l-[3px] px-0.5 sm:px-1.5 py-0.5 sm:py-1 text-center sm:text-left leading-tight text-[10px] sm:text-[11.5px] font-bold ${CHIP[getLeaveColor(leave.id)]} ${isCellPast ? "opacity-75" : ""}`}
+                      style={{ gridColumn: `${a + 1} / ${b + 2}`, gridRow: lane + 2 }}
+                      className={`z-10 self-center min-w-0 flex items-center justify-center sm:justify-start gap-1.5 h-[18px] sm:h-6 overflow-hidden text-xs font-extrabold text-white ${colorOf(leave.memberId).bg} ${starts ? "rounded-l-full ml-0.5 sm:ml-1" : ""} ${ends ? "rounded-r-full mr-0.5 sm:mr-1" : ""}`}
                     >
-                      <span className="sm:hidden">{(leave.memberName || "?")[0].toUpperCase()}</span>
+                      {face(leave, "w-4 h-4 sm:w-[22px] sm:h-[22px] sm:ml-px border border-white text-[9px]")}
                       <span className="hidden sm:block truncate">{(leave.memberName || "?").split(" ")[0]}</span>
                     </button>
                   ))}
                 </div>
               );
             })}
-            {Array.from({ length: (7 - ((firstDow + daysInMonth) % 7)) % 7 }).map((_, i) => <div key={`tail-${i}`} className="bg-gray-50 dark:bg-gray-950" />)}
           </div>
         </div>
 
         {/* Who is away */}
         <div className="min-w-0" data-away>
-          <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Away this month</h3>
-          {awayThisMonth.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-              {isLoading ? "Loading…" : "No one is on leave this month."}
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {awayThisMonth.map(leave => {
-                const days = getDurationDays(leave.startDate, leave.endDate);
-                return (
-                  <button key={leave.id} onClick={() => setSelectedLeave(leave)}
-                    className="w-full flex items-center gap-3 p-3 text-left rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors">
-                    {face(leave)}
-                    <span className="flex-1 min-w-0">
-                      <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
-                      <span className="block text-xs text-gray-500 dark:text-gray-400">{formatRange(leave.startDate, leave.endDate)}, {days} {days === 1 ? "day" : "days"}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {(() => {
+            const active = awayThisMonth.filter(l => l.endDate >= todayStr);
+            const past = awayThisMonth.filter(l => l.endDate < todayStr);
+            const tab = awayTab ?? (active.length === 0 && past.length > 0 ? "past" : "active");
+            const shown = tab === "active" ? active : past;
+            return (
+              <>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Leaves this month</h3>
+                <div className="grid grid-cols-2 gap-1 p-1 mb-2.5 rounded-xl bg-gray-100 dark:bg-gray-800">
+                  {([["active", "Active", active.length], ["past", "Past", past.length]] as const).map(([key, label, count]) => (
+                    <button key={key} onClick={() => setAwayTab(key)} aria-pressed={tab === key}
+                      className={`min-h-[36px] rounded-lg text-[13px] font-bold ${tab === key ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>
+                      {label} ({count})
+                    </button>
+                  ))}
+                </div>
+                {shown.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                    {isLoading ? "Loading…" : tab === "active" ? "No current or upcoming leaves this month." : "No past leaves this month."}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {shown.map(leave => {
+                      const days = getDurationDays(leave.startDate, leave.endDate);
+                      return (
+                        <button key={leave.id} onClick={() => setSelectedLeave(leave)}
+                          className={`w-full flex items-center gap-3 p-3 text-left rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 border-l-4 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors ${colorOf(leave.memberId).edge}`}>
+                          {face(leave)}
+                          <span className="flex-1 min-w-0">
+                            <span className="block truncate text-sm font-bold text-gray-900 dark:text-white">{leave.memberName}</span>
+                            <span className="block text-xs text-gray-500 dark:text-gray-400">{formatRange(leave.startDate, leave.endDate)}, {days} {days === 1 ? "day" : "days"}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
       )}
