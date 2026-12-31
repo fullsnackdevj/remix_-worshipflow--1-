@@ -18,7 +18,7 @@ import BroadcastOverlay from "./BroadcastOverlay";
 import WelcomeToast from "./WelcomeToast";
 
 import BirthdatePromptModal from "./BirthdatePromptModal";
-import ProfileSetupModal from "./ProfileSetupModal";
+import Onboarding from "./Onboarding";
 
 // ── Module Error Boundary — isolates crashes to a single view ────────────────
 class ModuleErrorBoundary extends Component<
@@ -1104,6 +1104,13 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
    *  Guard allMembers.length > 0 prevents false-positive while members are loading. */
   const needsProfileSetup = profileCheckReady && !!user && !myMemberProfile && allMembers.length > 0;
 
+  // New sign-ups go through onboarding. Kept in state: the profile is saved part-way through,
+  // and the remaining steps must stay up after that. "?onboarding" previews it without saving.
+  const [onboardingPreview, setOnboardingPreview] = useState(() => new URLSearchParams(window.location.search).has("onboarding"));
+  const [onboardingStarted, setOnboardingStarted] = useState(false);
+  useEffect(() => { if (needsProfileSetup) setOnboardingStarted(true); }, [needsProfileSetup]);
+  const onboarding = !!user && (onboardingStarted || needsProfileSetup || onboardingPreview);
+
   /** Final canAddMember: base admin/QA OR no profile yet (self-register case) */
   const canAddMember = canAddMember_base || needsProfileSetup;
 
@@ -1203,7 +1210,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
       )}
 
       {/* 🔔 Push Notification Permission Banner — iOS-safe (requires user tap) */}
-      {showPushPrompt && (
+      {showPushPrompt && !onboarding && (
         <div className="fixed top-0 inset-x-0 z-[100] animate-slide-down">
           <div className="mx-3 mt-[calc(env(safe-area-inset-top,0px)+12px)] sm:ml-auto sm:max-w-[420px] flex items-center gap-2.5 p-2.5 rounded-[20px] border border-white/15 shadow-2xl bg-[#030108] bg-cover"
             style={{ backgroundImage: "linear-gradient(#030108b8,#030108b8), url(/signin-bg.webp)", backgroundPosition: "center 56%" }}>
@@ -1230,7 +1237,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
       )}
 
       {/* 🔔 Forced Push Notification Modal — shows after 2 skips, every session until enabled */}
-      {showForcedPushModal && (
+      {showForcedPushModal && !onboarding && (
         <PopupCard
           label="Enable notifications"
           z="z-[500]"
@@ -1275,14 +1282,18 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
         </PopupCard>
       )}
 
-      {/* 👤 Profile Setup — blocks UI for users who haven't created their Team Member profile yet */}
-      {needsProfileSetup && (
-        <ProfileSetupModal
+      {/* 👤 Onboarding — blocks UI for users who haven't created their Team Member profile yet */}
+      {onboarding && (
+        <Onboarding
           user={user}
+          preview={onboardingPreview}
+          onEnableNotifications={requestPushPermission}
+          onSkipNotifications={dismissPushPrompt}
+          onFinish={() => { setOnboardingStarted(false); setOnboardingPreview(false); }}
           onSuccess={(newMember) => {
             // newMember now contains the full submitted payload + server id
             // Normalise email to lowercase so myMemberProfile (email match) resolves immediately
-            // → needsProfileSetup flips false → modal closes without waiting for a re-fetch
+            // → needsProfileSetup flips false without waiting for a re-fetch
             setAllMembers(prev => [
               ...prev,
               {
@@ -1313,10 +1324,10 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
       <BroadcastOverlay />
 
       {/* 🎆 New Year greeting, January 1 to 7 */}
-      <NewYearPopup userId={user?.uid ?? ""} members={allMembers} />
+      {!onboarding && <NewYearPopup userId={user?.uid ?? ""} members={allMembers} />}
 
       {/* 👋 Welcome Toast — shows once on very first login */}
-      <WelcomeToast />
+      {!onboarding && <WelcomeToast />}
 
       {/* Mobile Overlay - with proper backdrop blur */}
       {isMobileMenuOpen && (

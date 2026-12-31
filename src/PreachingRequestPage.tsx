@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { ref as storageRef, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { storage } from "./firebase";
+import DatePicker from "./DatePicker";
 import {
-  X, Check, Loader2, AlertTriangle, ChevronDown, Plus,
+  X, Check, Loader2, AlertTriangle, ChevronDown, Plus, CalendarDays,
 } from "lucide-react";
 
 interface ShareInfo {
@@ -264,9 +265,9 @@ export default function PreachingRequestPage({ shareId }: { shareId: string }) {
             <label className={label}>Sermon title or topic
               <input className={input} placeholder="e.g. Walking in Faith" value={title} onChange={e => setTitle(e.target.value)} />
             </label>
-            <label className={label}>Service date
-              <input type="date" className={input} value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} />
-            </label>
+            <div className={label}>Service date
+              <DatePicker value={scheduledDate} onChange={setScheduledDate} ariaLabel="Service date" icon={<CalendarDays size={16} />} className="mt-1.5 font-normal" />
+            </div>
             <label className={label}>Service type
               <span className="relative block">
                 <select className={`${input} appearance-none pr-11`} value={serviceType} onChange={e => setServiceType(e.target.value)}>

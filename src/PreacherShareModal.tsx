@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link2, Loader2, X } from "lucide-react";
+import { CalendarDays, Link2, Loader2, X } from "lucide-react";
+import DatePicker from "./DatePicker";
 
 const SERVICE_OPTIONS = ["Sunday Service", "Midweek Service", "Prayer Meeting", "Special Service", "Camp / Retreat", "Other"];
 
@@ -136,8 +137,8 @@ export default function PreacherShareModal({ currentUserId, currentUserName, onC
                 <option value="">None / Unspecified</option>
                 {SERVICE_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
-              <label className={LABEL} htmlFor="share-date">Date</label>
-              <input id="share-date" type="date" className={FIELD} value={date} onChange={e => setDate(e.target.value)} />
+              <span className={LABEL}>Date</span>
+              <DatePicker value={date} onChange={setDate} ariaLabel="Date" icon={<CalendarDays size={16} />} />
               <label className={LABEL} htmlFor="share-notes">Instructions</label>
               <textarea id="share-notes" className={`${FIELD} min-h-[72px] resize-y`} value={instructions} onChange={e => setInstructions(e.target.value)}
                 placeholder="e.g. Please submit before Friday night with your outline." />

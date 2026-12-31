@@ -12,6 +12,7 @@ interface DatePickerProps {
   dropdownAlign?: "left" | "right";
   variant?: "default" | "inline"; // inline = compact dark pill for canvas use
   className?: string;
+  ariaLabel?: string;
 }
 
 const MONTHS = [
@@ -19,6 +20,7 @@ const MONTHS = [
   "July","August","September","October","November","December",
 ];
 const DAY_LABELS = ["Su","Mo","Tu","We","Th","Fr","Sa"];
+const NAV = "w-9 h-9 shrink-0 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300";
 
 function parseYMD(s: string) {
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
@@ -44,12 +46,14 @@ export default function DatePicker({
   dropdownAlign = "left",
   variant = "default",
   className = "",
+  ariaLabel,
 }: DatePickerProps) {
   const today = new Date();
   const todayYMD = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }); // YYYY-MM-DD in PH timezone
 
   const [open, setOpen] = useState(false);
-  const [yearMode, setYearMode] = useState(false);
+  // Which list is open over the days, if any
+  const [list, setList] = useState<"" | "month" | "year">("");
 
   const parsed = parseYMD(value);
   const [viewYear, setViewYear]   = useState(parsed?.y ?? today.getFullYear());
@@ -64,7 +68,7 @@ export default function DatePicker({
     if (!open) return;
     const fn = (e: MouseEvent) => {
       if (!containerRef.current?.contains(e.target as Node)) {
-        setOpen(false); setYearMode(false);
+        setOpen(false); setList("");
       }
     };
     document.addEventListener("mousedown", fn);
@@ -75,7 +79,7 @@ export default function DatePicker({
     const p = parseYMD(value);
     if (p) { setViewYear(p.y); setViewMonth(p.m); }
     else { setViewYear(today.getFullYear()); setViewMonth(today.getMonth() + 1); }
-    setYearMode(false);
+    setList("");
     setOpen(o => !o);
   };
 
@@ -87,15 +91,17 @@ export default function DatePicker({
     const rect = el.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
-    const openUpward = spaceBelow < 340 && spaceAbove > spaceBelow;
+    const openUpward = spaceBelow < 390 && spaceAbove > spaceBelow;
     setDropdownStyle({
       position: "fixed",
       zIndex: 9999,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - 300)),
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - 328)),
       ...(openUpward
         ? { bottom: window.innerHeight - rect.top + 8 }
         : { top: rect.bottom + 8 }),
-      minWidth: Math.min(300, window.innerWidth - 16),
+      width: Math.min(320, window.innerWidth - 16),
+      // Never runs off the screen: scrolls inside itself on short screens
+      maxHeight: (openUpward ? spaceAbove : spaceBelow) - 16,
     });
   }, [open]);
 
@@ -109,7 +115,7 @@ export default function DatePicker({
 
   const selectDay = (day: number) => {
     onChange(toYMD(viewYear, viewMonth, day));
-    setOpen(false); setYearMode(false);
+    setOpen(false); setList("");
   };
 
   const isDayDisabled = (day: number) => {
@@ -119,8 +125,8 @@ export default function DatePicker({
     return false;
   };
 
-  // Year grid: past 80 years up to current year
-  const maxYear = max ? parseInt(max.slice(0, 4)) : today.getFullYear();
+  // Year list: newest first; dates with no upper limit can reach a few years ahead
+  const maxYear = max ? parseInt(max.slice(0, 4)) : today.getFullYear() + 5;
   const minYear = min ? parseInt(min.slice(0, 4)) : maxYear - 100;
   const yearRange: number[] = [];
   for (let y = maxYear; y >= minYear; y--) yearRange.push(y);
@@ -167,6 +173,8 @@ export default function DatePicker({
           ref={triggerRef}
           type="button"
           onClick={handleOpen}
+          aria-label={ariaLabel}
+          aria-expanded={open}
           className={[
             "w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-left text-sm font-medium transition-all",
             "bg-white dark:bg-gray-800",
@@ -202,74 +210,45 @@ export default function DatePicker({
       {open && (
         <div
           style={dropdownStyle}
-          className="max-w-[340px] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden"
+          className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl overflow-y-auto overscroll-contain"
         >
 
-          {/* ── Header ── */}
-          <div className="flex items-center px-4 pt-4 pb-2 gap-1">
-            {!yearMode && (
-              <button
-                type="button"
-                onClick={prevMonth}
-                className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
-              >
-                <ChevronLeft size={16} />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setYearMode(y => !y)}
-              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors group"
-            >
-              <span className="font-bold text-sm text-gray-900 dark:text-white">
-                {MONTHS[viewMonth - 1]} {viewYear}
-              </span>
-              <ChevronDown
-                size={13}
-                className={`text-indigo-500 dark:text-indigo-400 transition-transform duration-200 ${yearMode ? "rotate-180" : ""}`}
-              />
-            </button>
-
-            {!yearMode && (
-              <button
-                type="button"
-                onClick={nextMonth}
-                className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
-              >
-                <ChevronRight size={16} />
-              </button>
-            )}
-          </div>
-
-          {/* ── Year grid ── */}
-          {yearMode && (
-            <div className="px-4 pb-3 grid grid-cols-4 gap-1 max-h-52 overflow-y-auto pretty-scrollbar">
-              {yearRange.map(y => (
-                <button
-                  key={y}
-                  type="button"
-                  onClick={() => { setViewYear(y); setYearMode(false); }}
-                  className={[
-                    "py-1.5 text-xs rounded-lg font-semibold transition-all",
-                    y === viewYear
-                      ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/30"
-                      : "text-gray-600 dark:text-gray-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/40 hover:text-indigo-600 dark:hover:text-indigo-400",
-                  ].join(" ")}
-                >
-                  {y}
+          {/* ── Header: arrows, then month and year lists ── */}
+          <div className="flex items-center gap-1.5 p-3 pb-2">
+            <button type="button" onClick={prevMonth} aria-label="Previous month" className={NAV}><ChevronLeft size={16} /></button>
+            <div className="flex-1 flex justify-center gap-1.5">
+              {(["month", "year"] as const).map(kind => (
+                <button key={kind} type="button" onClick={() => setList(l => l === kind ? "" : kind)} aria-expanded={list === kind}
+                  className="min-h-[36px] flex items-center gap-1 px-3 rounded-xl text-sm font-bold bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white">
+                  {kind === "month" ? MONTHS[viewMonth - 1] : viewYear}
+                  <ChevronDown size={13} className={`text-gray-400 ${list === kind ? "rotate-180" : ""}`} />
                 </button>
               ))}
+            </div>
+            <button type="button" onClick={nextMonth} aria-label="Next month" className={NAV}><ChevronRight size={16} /></button>
+          </div>
+
+          {list && (
+            <div className="px-3 pb-3 grid grid-cols-3 gap-1.5 max-h-60 overflow-y-auto">
+              {(list === "month" ? MONTHS.map((m, i) => ({ value: i + 1, label: m.slice(0, 3) })) : yearRange.map(y => ({ value: y, label: String(y) }))).map(o => {
+                const on = o.value === (list === "month" ? viewMonth : viewYear);
+                return (
+                  <button key={o.value} type="button" onClick={() => { (list === "month" ? setViewMonth : setViewYear)(o.value); setList(""); }}
+                    className={`min-h-[38px] rounded-xl text-[13px] font-bold ${on ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"}`}>
+                    {o.label}
+                  </button>
+                );
+              })}
             </div>
           )}
 
           {/* ── Calendar grid ── */}
-          {!yearMode && (
-            <div className="px-4 pb-4">
+          {!list && (
+            <div className="px-3 pb-3">
               {/* Day-of-week row */}
               <div className="grid grid-cols-7 mb-1">
                 {DAY_LABELS.map(d => (
-                  <div key={d} className="text-center py-1 text-[11px] font-bold text-gray-400 dark:text-gray-600 uppercase tracking-wide">
+                  <div key={d} className="text-center py-1 text-[11px] font-bold text-gray-400 dark:text-gray-500">
                     {d}
                   </div>
                 ))}
@@ -293,9 +272,9 @@ export default function DatePicker({
                       disabled={disabled}
                       onClick={() => selectDay(day)}
                       className={[
-                        "relative flex items-center justify-center h-9 w-full rounded-xl text-[13px] font-medium transition-all",
+                        "relative flex items-center justify-center h-9 w-9 mx-auto rounded-full text-[13px] font-bold transition-colors",
                         isSel
-                          ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/25 scale-105"
+                          ? "bg-indigo-600 text-white"
                           : isToday
                             ? "text-indigo-600 dark:text-indigo-400 font-bold bg-indigo-50 dark:bg-indigo-900/30"
                             : disabled
