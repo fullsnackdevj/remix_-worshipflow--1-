@@ -643,6 +643,10 @@ export default function App() {
     } else if (type === "chat_mention" || type === "chat_everyone") {
       setChatOpen(true);
       if (id) setChatRequest({ channelId: id, at: Date.now() });
+    } else if (type === "bible_reading") {
+      // tells the Bible to open today's reading rather than the first unticked one
+      try { sessionStorage.setItem("wf_open_today_reading", id ?? "0"); } catch {}
+      setCurrentView("bible");
     } else if (type === "birthday_wish") {
       setCurrentView("dashboard");
     }
@@ -1992,7 +1996,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               ) : currentView === "settings" ? (
                 <SettingsView isDarkMode={isDarkMode} onDarkMode={setIsDarkMode} onEnableNotifications={requestPushPermission} />
               ) : currentView === "bible" ? (
-                <BibleView userId={user?.uid ?? "guest"} />
+                <BibleView userId={user?.uid ?? "guest"} onEnableNotifications={requestPushPermission} />
               ) : currentView === "events" && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) ? (
                 <EventsView
                   userId={user?.uid ?? ""}

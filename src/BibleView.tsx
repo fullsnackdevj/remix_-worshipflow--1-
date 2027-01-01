@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback, memo } from "react";
+import React, { useRef, useState, useEffect, useCallback, memo } from "react";
 import {
-  Bookmark, ChevronDown, X, Plus, Check, Loader2, RefreshCw, CheckCircle2, Trash2, ChevronLeft, ChevronRight, Copy, PlusCircle, Edit3, ScrollText, Info, Search,
+  Bookmark, ChevronDown, X, Plus, Check, Loader2, RefreshCw, CheckCircle2, Trash2, ChevronLeft, ChevronRight, Copy, PlusCircle, Edit3, ScrollText, Info, Search, CalendarDays,
 } from "lucide-react";
 
 // ── SoapForm ─────────────────────────────────────────────────────────────
@@ -84,6 +84,8 @@ import {
   collection, addDoc, deleteDoc, updateDoc, query, orderBy,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { PARTS, PLAN_NAME, PlanCalendar, PlanDay, PlanReading, ReminderSwitch, dayName, doneKey, firstUnread, planToday, useReadingPlan } from "./ReadingPlan";
+import { PLAN } from "./readingPlanData";
 
 interface BibleVerse    { verse: number; text: string; }
 interface CollectedVerse { ref: string; text: string; translation: string; savedAt: string; }
@@ -177,14 +179,14 @@ const PICK_ON = "bg-indigo-600 text-white";
 const PICK_OFF = "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700";
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function BibleView({ userId = "guest" }: { userId?: string }) {
+export default function BibleView({ userId = "guest", onEnableNotifications }: { userId?: string; onEnableNotifications?: () => Promise<void> }) {
 
   // ── Reader ───────────────────────────────────────────────────────────────
   const [translation, setTranslation] = useState(TRANSLATIONS[0]);
   const [bookIdx, setBookIdx]   = useState(42);
   const [chapter, setChapter]   = useState(3);
   const [verses, setVerses]     = useState<BibleVerse[]>([]);
-  const [loading, setLoading]   = useState(false);
+  const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
   const [verseNum, setVerseNum] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -207,7 +209,15 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const [openAccordions, setOpenAccordions] = useState<Set<string>>(new Set());
 
   // ── Panel: null | "verses" | "devotions" ─────────────────────────────────
-  const [activePanel, setActivePanel]   = useState<"verses" | "devotions" | null>(null);
+  const [activePanel, setActivePanel]   = useState<"verses" | "devotions" | "plan" | null>(null);
+
+  // ── Reading plan ─────────────────────────────────────────────────────────
+  const plan = useReadingPlan(userId);
+  const [planPick, setPlanPick] = useState<PlanDay>(() => planToday() ?? { month: 0, day: 0 });
+  const [planRead, setPlanRead] = useState<PlanReading | null>(null); // the reading opened from the plan
+  const headingRef = useRef<HTMLDivElement>(null);
+  const [panelMenu, setPanelMenu] = useState(false); // the phone panel dropdown
+  const [started, setStarted] = useState(false); // false until we know which chapter to open first
   const [isMobile, setIsMobile]         = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
 
   // ── My Verses ────────────────────────────────────────────────────────────
@@ -363,7 +373,23 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
     setLoading(false);
   }, [translation, bookIdx, chapter, book.name]);
 
-  useEffect(() => { fetchChapter(); }, [fetchChapter]);
+  useEffect(() => { if (started) fetchChapter(); }, [fetchChapter, started]);
+
+  // Open on the first reading of the plan that is not ticked yet, or today's when a reminder was tapped
+  useEffect(() => {
+    if (started || !plan.loaded) return;
+    const today = planToday();
+    let asked: string | null = null;
+    try { asked = sessionStorage.getItem("wf_open_today_reading"); sessionStorage.removeItem("wf_open_today_reading"); } catch { /* private mode */ }
+    const part: 0 | 1 = asked === "1" ? 1 : 0;
+    const next = !plan.signedIn || !today ? null
+      : asked !== null ? { ...today, part, reading: PLAN[today.month][today.day][part] }
+      : firstUnread(plan.done);
+    const i = next ? BIBLE_BOOKS.findIndex(b => b.name === next.reading.book) : -1;
+    // leave it alone if the person has already chosen something to read
+    if (next && i >= 0 && bookIdx === 42 && chapter === 3) { setPlanRead(next); setBookIdx(i); setChapter(next.reading.from); }
+    setStarted(true);
+  }, [started, plan.loaded, plan.signedIn, plan.done, bookIdx, chapter]);
 
   // ── Global search ─────────────────────────────────────────────────────────
   const doGlobalSearch = useCallback(async (q: string, page = 1) => {
@@ -381,6 +407,21 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   }, [translation.slug]);
 
   useEffect(() => { setSelVerse(null); }, [translation, bookIdx, chapter]);
+
+  // Going somewhere else ends the plan reading
+  useEffect(() => {
+    setPlanRead(p => p && p.reading.book === book.name && chapter >= p.reading.from && chapter <= p.reading.to ? p : null);
+  }, [book.name, chapter]);
+
+  const showHeading = () => requestAnimationFrame(() => headingRef.current?.scrollIntoView({ block: "start" }));
+  const openReading = (r: PlanReading) => {
+    const i = BIBLE_BOOKS.findIndex(b => b.name === r.reading.book);
+    if (i < 0) return;
+    setPlanRead(r); setBookIdx(i); setChapter(r.reading.from);
+    setVerseNum(""); setSearchQuery(""); setShowSearch(false); setGlobalMode(false);
+    if (isMobile) setActivePanel(null);
+    showHeading();
+  };
 
 
   const handleSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -419,7 +460,9 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
 
   const q   = searchQuery.toLowerCase().trim();
   const num = parseInt(verseNum);
-  const allItems    = verses.filter(v => !verseNum || v.verse === num).map(v => ({ verse: v.verse, text: v.text, ref: `${book.name} ${chapter}:${v.verse}` }));
+  const part = planRead && planRead.reading.book === book.name && chapter >= planRead.reading.from && chapter <= planRead.reading.to ? planRead : null;
+  const range = !verseNum ? part?.reading.verses : undefined; // some plan readings are only part of a chapter
+  const allItems    = verses.filter(v => (!verseNum || v.verse === num) && (!range || (v.verse >= range[0] && v.verse <= range[1]))).map(v => ({ verse: v.verse, text: v.text, ref: `${book.name} ${chapter}:${v.verse}` }));
   const displayItems = q ? allItems.filter(item => item.text.toLowerCase().includes(q)) : allItems;
 
 
@@ -427,23 +470,53 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const PanelContent = () => (
     <div className="flex flex-col h-full overflow-hidden" style={{ background: "var(--wf-reader-bg)" }}>
 
-      {/* Tabs row */}
-      <div className="shrink-0 flex items-center gap-1.5 p-3">
-        <div className="flex-1 flex gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
-          {([["verses", "My Verses", myVerses.length], ["devotions", "Devotions", devotions.length]] as const).map(([tab, label, count]) => (
-            <button key={tab} onClick={() => setActivePanel(tab)} aria-pressed={activePanel === tab}
-              className={`flex-1 min-h-[38px] rounded-lg text-sm font-bold ${activePanel === tab ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>
-              {label}{count > 0 ? ` (${count})` : ""}
+      {/* Desktop: the header buttons switch panels, so only a title here. Mobile covers the header, so it gets a dropdown */}
+      {isMobile ? ((() => {
+        const panels = [["plan", PLAN_NAME, 0], ["verses", "My Verses", myVerses.length], ["devotions", "Devotions", devotions.length]] as const;
+        const name = ([, label, count]: typeof panels[number]) => `${label}${count > 0 ? ` (${count})` : ""}`;
+        const current = panels.find(p => p[0] === activePanel) ?? panels[0];
+        return (
+          <div className="shrink-0 relative p-3">
+            <button onClick={() => setPanelMenu(o => !o)} aria-haspopup="menu" aria-expanded={panelMenu}
+              className="w-full flex items-center gap-2 px-4 min-h-[48px] rounded-xl text-sm font-bold text-left bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white">
+              <span className="flex-1 min-w-0 truncate">{name(current)}</span>
+              <ChevronDown size={18} className={`shrink-0 text-gray-400 transition-transform ${panelMenu ? "rotate-180" : ""}`} />
             </button>
-          ))}
-        </div>
-        {/* Close: desktop only */}
-        {!isMobile && (
+            {panelMenu && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setPanelMenu(false)} />
+                <div role="menu" className="absolute left-3 right-3 top-full -mt-1 z-20 p-1 rounded-xl shadow-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                  {panels.map(p => (
+                    <button key={p[0]} role="menuitemradio" aria-checked={p[0] === current[0]} onClick={() => { setActivePanel(p[0]); setPanelMenu(false); setShowNewForm(false); }}
+                      className={`w-full flex items-center gap-2 px-3 min-h-[46px] rounded-lg text-sm font-semibold text-left ${p[0] === current[0] ? "bg-indigo-600 text-white" : "text-gray-700 dark:text-gray-200"}`}>
+                      <span className="flex-1 min-w-0 truncate">{name(p)}</span>
+                      {p[0] === current[0] && <Check size={16} className="shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })()
+      ) : (
+        <div className="shrink-0 flex items-center gap-2 p-3">
+          <p className="flex-1 min-w-0 truncate text-base font-bold text-gray-900 dark:text-white">
+            {activePanel === "plan" ? PLAN_NAME : activePanel === "verses" ? "My Verses" : "Devotions"}
+          </p>
           <button onClick={() => { setActivePanel(null); setShowNewForm(false); }} aria-label="Close panel" className={`${HEAD_BTN} ${HEAD_IDLE}`}>
             <X size={18} />
           </button>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* ── READING PLAN ── */}
+      {activePanel === "plan" && (
+        <div className="flex-1 overflow-y-auto no-scrollbar px-3 pb-4">
+          <PlanCalendar picked={planPick} onPick={setPlanPick} done={plan.done} setRead={plan.setRead} onOpen={openReading}
+            reminder={plan.signedIn && <ReminderSwitch userId={userId} onEnableNotifications={onEnableNotifications} className={`${RESULT_GROUP} p-3.5`} />} />
+        </div>
+      )}
 
       {/* ── MY VERSES ── */}
       {activePanel === "verses" && (() => {
@@ -647,14 +720,14 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
             <div className="flex-1 min-w-0">
               <p className="text-lg font-bold leading-tight" style={{ color: "var(--wf-reader-text-1)" }}>Bible</p>
               <p className="text-xs font-semibold truncate" style={{ color: "var(--wf-reader-text-3)" }}>
-                {displayBookName} {chapter} · {translation.label}
+                {started ? `${displayBookName} ${chapter} · ${translation.label}` : " "}
               </p>
             </div>
             <button onClick={openInfo} title="About this module" aria-label="About this module" className={`relative ${HEAD_BTN} ${HEAD_IDLE}`}>
               <Info size={18} />
               {!infoSeen && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-500 animate-ping" />}
             </button>
-            {([["verses", "My Verses", Bookmark, myVerses.length], ["devotions", "Devotions", ScrollText, devotions.length]] as const).map(([key, label, Icon, count]) => (
+            {([...(plan.signedIn ? [["plan", PLAN_NAME, CalendarDays, 0] as const] : []), ["verses", "My Verses", Bookmark, myVerses.length] as const, ["devotions", "Devotions", ScrollText, devotions.length] as const]).map(([key, label, Icon, count]) => (
               <button key={key} onClick={() => setActivePanel(p => p === key ? null : key)} aria-label={label} aria-pressed={activePanel === key}
                 className={`relative ${HEAD_BTN} ${activePanel === key ? "bg-indigo-600 text-white" : HEAD_IDLE}`}>
                 <Icon size={18} />
@@ -782,10 +855,17 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
               </div>
             ) : (
               <div className="max-w-[660px] mx-auto px-5 sm:px-6 pt-5">
-                <h2 className="text-3xl font-bold" style={{ color: "var(--wf-reader-text-1)" }}>{displayBookName} {chapter}</h2>
+                <div ref={headingRef} className={`scroll-mt-3 ${started ? "" : "invisible"}`}>
+                  {part && (
+                    <p className="mb-1 text-sm font-semibold text-indigo-600 dark:text-indigo-300">
+                      {PARTS[part.part]} reading, {dayName(part)}: {part.reading.label}
+                    </p>
+                  )}
+                  <h2 className="text-3xl font-bold" style={{ color: "var(--wf-reader-text-1)" }}>{displayBookName} {chapter}{range ? `:${range[0]}–${range[1]}` : ""}</h2>
+                </div>
                 {!loading && verses.length > 0 && (
                   <p className="mt-1 mb-4 text-xs font-medium" style={{ color: "var(--wf-reader-text-3)" }}>
-                    {q ? `${displayItems.length} of ` : ""}{verses.length} verses · tap a verse to save or copy
+                    {q ? `${displayItems.length} of ` : ""}{allItems.length} verses · tap a verse to save or copy
                   </p>
                 )}
                 {loading && (
@@ -846,6 +926,20 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
                     </div>
                   );
                 })}
+                {range && !loading && !error && verses.length > 0 && (
+                  <button onClick={() => setPlanRead(null)} className="mt-4 text-sm font-semibold text-indigo-500">Show the whole chapter</button>
+                )}
+                {part && !loading && !error && verses.length > 0 && (chapter < part.reading.to ? (
+                  <button onClick={() => { setChapter(chapter + 1); showHeading(); }}
+                    className="mt-5 w-full min-h-[48px] rounded-xl flex items-center justify-center gap-2 text-sm font-bold bg-indigo-600 text-white">
+                    Next: {displayBookName} {chapter + 1} <ChevronRight size={16} />
+                  </button>
+                ) : (
+                  <button onClick={() => plan.setRead(doneKey(part), !plan.done[doneKey(part)])} aria-pressed={!!plan.done[doneKey(part)]}
+                    className={`mt-5 w-full min-h-[48px] rounded-xl flex items-center justify-center gap-2 text-sm font-bold text-white ${plan.done[doneKey(part)] ? "bg-emerald-600" : "bg-indigo-600"}`}>
+                    <Check size={16} /> {plan.done[doneKey(part)] ? `${PARTS[part.part]} reading done` : `Mark ${PARTS[part.part].toLowerCase()} reading done`}
+                  </button>
+                ))}
                 {!loading && !error && verseNum && verses.length > 0 && (
                   <button onClick={() => setVerseNum("")} className="mt-4 text-sm font-semibold text-indigo-500">Show the whole chapter</button>
                 )}
@@ -954,15 +1048,12 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
             <div className="shrink-0 flex items-center justify-between px-4 py-4"
               style={{ borderBottom: "1px solid var(--wf-reader-border-s)" }}>
               <button
-                onClick={() => { setActivePanel(null); setShowNewForm(false); }}
+                onClick={() => { setActivePanel(null); setShowNewForm(false); setPanelMenu(false); }}
                 className="flex items-center gap-2 font-semibold transition-all active:scale-95"
                 style={{ fontSize: 16, color: "var(--wf-reader-text-2)" }}>
                 <ChevronLeft size={20} />
                 Back to Reader
               </button>
-              <span className="text-sm font-bold capitalize" style={{ color: "var(--wf-reader-text-2)" }}>
-                {activePanel === "verses" ? "My Verses" : "Devotions"}
-              </span>
             </div>
           )}
           {PanelContent()}
