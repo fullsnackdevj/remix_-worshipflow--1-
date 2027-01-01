@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
-import { PLAN, PLAN_YEAR, Reading } from "./readingPlan";
+import { PLAN, PLAN_YEAR, Reading } from "./readingPlanData";
 
 export const PARTS = ["Morning", "Evening"] as const;
 export interface PlanDay { month: number; day: number; }                   // both from 0
