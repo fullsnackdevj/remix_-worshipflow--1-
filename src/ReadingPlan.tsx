@@ -8,6 +8,16 @@ export const PARTS = ["Morning", "Evening"] as const;
 export interface PlanDay { month: number; day: number; }                   // both from 0
 export interface PlanReading extends PlanDay { part: 0 | 1; reading: Reading; }
 export type PlanDone = Record<string, boolean>;
+export const PLAN_NAME = `${PLAN_YEAR} Reading Plan`;
+
+// The earliest reading in the plan that is not ticked yet
+export const firstUnread = (done: PlanDone): PlanReading | null => {
+  for (let month = 0; month < PLAN.length; month++)
+    for (let day = 0; day < PLAN[month].length; day++)
+      for (const part of [0, 1] as const)
+        if (!done[doneKey({ month, day, part })]) return { month, day, part, reading: PLAN[month][day][part] };
+  return null;
+};
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 p-3.5";
@@ -25,15 +35,20 @@ export const planToday = (): PlanDay | null => {
 export function useReadingPlan(userId: string) {
   const [done, setDone] = useState<PlanDone>({});
   const signedIn = !!userId && userId !== "guest";
+  const [loaded, setLoaded] = useState(!signedIn); // true once the saved ticks are known
 
   useEffect(() => {
     setDone({});
+    setLoaded(!signedIn);
     if (!signedIn) return;
-    return onSnapshot(
+    // Do not hold up the reader if the ticks are slow to arrive
+    const giveUp = window.setTimeout(() => setLoaded(true), 3000);
+    const stop = onSnapshot(
       doc(db, "users", userId, "bibleCollection", `plan${PLAN_YEAR}`),
-      snap => setDone((snap.data()?.done as PlanDone) ?? {}),
-      () => { /* offline or refused: keep what is on screen */ },
+      snap => { setDone((snap.data()?.done as PlanDone) ?? {}); setLoaded(true); },
+      () => setLoaded(true), // offline or refused: keep what is on screen
     );
+    return () => { window.clearTimeout(giveUp); stop(); };
   }, [userId, signedIn]);
 
   const setRead = useCallback((key: string, read: boolean) => {
@@ -47,7 +62,7 @@ export function useReadingPlan(userId: string) {
       });
   }, [userId, signedIn]);
 
-  return { done, setRead, signedIn };
+  return { done, setRead, signedIn, loaded };
 }
 
 interface DayProps {
@@ -95,21 +110,6 @@ function MonthProgress({ month, done }: { month: number; done: PlanDone }) {
   );
 }
 
-export function TodayCard(props: Omit<DayProps, "date">) {
-  const today = planToday();
-  if (!today) return null;
-  return (
-    <section data-today-card aria-label="Today's reading" className={`${CARD} mb-6`}>
-      <div className="flex items-baseline justify-between gap-2 mb-2.5">
-        <h3 className="text-sm font-bold text-gray-900 dark:text-white">Today, {dayName(today)}</h3>
-        <span className="text-xs text-gray-500 dark:text-gray-400">One Year Plan</span>
-      </div>
-      <DayReadings date={today} {...props} />
-      <MonthProgress month={today.month} done={props.done} />
-    </section>
-  );
-}
-
 export function PlanCalendar({ picked, onPick, ...props }: Omit<DayProps, "date"> & { picked: PlanDay; onPick: (d: PlanDay) => void }) {
   const { month } = picked;
   const today = planToday();
@@ -118,6 +118,10 @@ export function PlanCalendar({ picked, onPick, ...props }: Omit<DayProps, "date"
 
   return (
     <div className="space-y-3">
+      <div className={CARD}>
+        <p className="text-sm font-bold text-gray-900 dark:text-white mb-2.5">{today?.month === month && today.day === picked.day ? "Today, " : ""}{dayName(picked)}</p>
+        <DayReadings date={picked} {...props} />
+      </div>
       <div className={CARD}>
         <div className="flex items-center justify-between mb-2">
           <button onClick={() => onPick({ month: month - 1, day: 0 })} disabled={month === 0} aria-label="Previous month" className={arrow}><ChevronLeft size={18} /></button>
@@ -140,10 +144,6 @@ export function PlanCalendar({ picked, onPick, ...props }: Omit<DayProps, "date"
           })}
         </div>
         <MonthProgress month={month} done={props.done} />
-      </div>
-      <div className={CARD}>
-        <p className="text-sm font-bold text-gray-900 dark:text-white mb-2.5">{dayName(picked)}</p>
-        <DayReadings date={picked} {...props} />
       </div>
     </div>
   );

@@ -84,7 +84,7 @@ import {
   collection, addDoc, deleteDoc, updateDoc, query, orderBy,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import { PARTS, PlanCalendar, PlanDay, PlanReading, TodayCard, dayName, doneKey, planToday, useReadingPlan } from "./ReadingPlan";
+import { PARTS, PLAN_NAME, PlanCalendar, PlanDay, PlanReading, dayName, doneKey, firstUnread, planToday, useReadingPlan } from "./ReadingPlan";
 
 interface BibleVerse    { verse: number; text: string; }
 interface CollectedVerse { ref: string; text: string; translation: string; savedAt: string; }
@@ -185,7 +185,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const [bookIdx, setBookIdx]   = useState(42);
   const [chapter, setChapter]   = useState(3);
   const [verses, setVerses]     = useState<BibleVerse[]>([]);
-  const [loading, setLoading]   = useState(false);
+  const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
   const [verseNum, setVerseNum] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -215,6 +215,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const [planPick, setPlanPick] = useState<PlanDay>(() => planToday() ?? { month: 0, day: 0 });
   const [planRead, setPlanRead] = useState<PlanReading | null>(null); // the reading opened from the plan
   const headingRef = useRef<HTMLDivElement>(null);
+  const [started, setStarted] = useState(false); // false until we know which chapter to open first
   const [isMobile, setIsMobile]         = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
 
   // ── My Verses ────────────────────────────────────────────────────────────
@@ -370,7 +371,17 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
     setLoading(false);
   }, [translation, bookIdx, chapter, book.name]);
 
-  useEffect(() => { fetchChapter(); }, [fetchChapter]);
+  useEffect(() => { if (started) fetchChapter(); }, [fetchChapter, started]);
+
+  // Open on the first reading of the plan that is not ticked yet
+  useEffect(() => {
+    if (started || !plan.loaded) return;
+    const next = plan.signedIn && planToday() ? firstUnread(plan.done) : null;
+    const i = next ? BIBLE_BOOKS.findIndex(b => b.name === next.reading.book) : -1;
+    // leave it alone if the person has already chosen something to read
+    if (next && i >= 0 && bookIdx === 42 && chapter === 3) { setPlanRead(next); setBookIdx(i); setChapter(next.reading.from); }
+    setStarted(true);
+  }, [started, plan.loaded, plan.signedIn, plan.done, bookIdx, chapter]);
 
   // ── Global search ─────────────────────────────────────────────────────────
   const doGlobalSearch = useCallback(async (q: string, page = 1) => {
@@ -451,23 +462,28 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const PanelContent = () => (
     <div className="flex flex-col h-full overflow-hidden" style={{ background: "var(--wf-reader-bg)" }}>
 
-      {/* Tabs row */}
-      <div className="shrink-0 flex items-center gap-1.5 p-3">
-        <div className="flex-1 flex gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
-          {([["plan", "Plan", 0], ["verses", "My Verses", myVerses.length], ["devotions", "Devotions", devotions.length]] as const).map(([tab, label, count]) => (
-            <button key={tab} onClick={() => setActivePanel(tab)} aria-pressed={activePanel === tab}
-              className={`flex-1 min-h-[38px] rounded-lg text-sm font-bold ${activePanel === tab ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>
-              {label}{count > 0 ? ` (${count})` : ""}
-            </button>
-          ))}
+      {/* Desktop: the header buttons switch panels, so only a title here. Mobile covers the header, so it gets tabs */}
+      {isMobile ? (
+        <div className="shrink-0 p-3">
+          <div className="flex gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+            {([["plan", PLAN_NAME, 0], ["verses", "My Verses", myVerses.length], ["devotions", "Devotions", devotions.length]] as const).map(([tab, label, count]) => (
+              <button key={tab} onClick={() => setActivePanel(tab)} aria-pressed={activePanel === tab}
+                className={`flex-1 min-h-[42px] px-1 rounded-lg text-[13px] leading-tight font-bold ${activePanel === tab ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>
+                {label}{count > 0 ? ` (${count})` : ""}
+              </button>
+            ))}
+          </div>
         </div>
-        {/* Close: desktop only */}
-        {!isMobile && (
+      ) : (
+        <div className="shrink-0 flex items-center gap-2 p-3">
+          <p className="flex-1 min-w-0 truncate text-base font-bold text-gray-900 dark:text-white">
+            {activePanel === "plan" ? PLAN_NAME : activePanel === "verses" ? "My Verses" : "Devotions"}
+          </p>
           <button onClick={() => { setActivePanel(null); setShowNewForm(false); }} aria-label="Close panel" className={`${HEAD_BTN} ${HEAD_IDLE}`}>
             <X size={18} />
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* ── READING PLAN ── */}
       {activePanel === "plan" && (
@@ -678,14 +694,14 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
             <div className="flex-1 min-w-0">
               <p className="text-lg font-bold leading-tight" style={{ color: "var(--wf-reader-text-1)" }}>Bible</p>
               <p className="text-xs font-semibold truncate" style={{ color: "var(--wf-reader-text-3)" }}>
-                {displayBookName} {chapter} · {translation.label}
+                {started ? `${displayBookName} ${chapter} · ${translation.label}` : " "}
               </p>
             </div>
             <button onClick={openInfo} title="About this module" aria-label="About this module" className={`relative ${HEAD_BTN} ${HEAD_IDLE}`}>
               <Info size={18} />
               {!infoSeen && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-500 animate-ping" />}
             </button>
-            {([...(plan.signedIn ? [["plan", "Plan", CalendarDays, 0] as const] : []), ["verses", "My Verses", Bookmark, myVerses.length] as const, ["devotions", "Devotions", ScrollText, devotions.length] as const]).map(([key, label, Icon, count]) => (
+            {([...(plan.signedIn ? [["plan", PLAN_NAME, CalendarDays, 0] as const] : []), ["verses", "My Verses", Bookmark, myVerses.length] as const, ["devotions", "Devotions", ScrollText, devotions.length] as const]).map(([key, label, Icon, count]) => (
               <button key={key} onClick={() => setActivePanel(p => p === key ? null : key)} aria-label={label} aria-pressed={activePanel === key}
                 className={`relative ${HEAD_BTN} ${activePanel === key ? "bg-indigo-600 text-white" : HEAD_IDLE}`}>
                 <Icon size={18} />
@@ -813,8 +829,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
               </div>
             ) : (
               <div className="max-w-[660px] mx-auto px-5 sm:px-6 pt-5">
-                {plan.signedIn && <TodayCard done={plan.done} setRead={plan.setRead} onOpen={openReading} />}
-                <div ref={headingRef} className="scroll-mt-3">
+                <div ref={headingRef} className={`scroll-mt-3 ${started ? "" : "invisible"}`}>
                   {part && (
                     <p className="mb-1 text-sm font-semibold text-indigo-600 dark:text-indigo-300">
                       {PARTS[part.part]} reading, {dayName(part)}: {part.reading.label}
@@ -1013,9 +1028,6 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
                 <ChevronLeft size={20} />
                 Back to Reader
               </button>
-              <span className="text-sm font-bold capitalize" style={{ color: "var(--wf-reader-text-2)" }}>
-                {activePanel === "plan" ? "Reading plan" : activePanel === "verses" ? "My Verses" : "Devotions"}
-              </span>
             </div>
           )}
           {PanelContent()}
