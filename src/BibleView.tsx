@@ -215,6 +215,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const [planPick, setPlanPick] = useState<PlanDay>(() => planToday() ?? { month: 0, day: 0 });
   const [planRead, setPlanRead] = useState<PlanReading | null>(null); // the reading opened from the plan
   const headingRef = useRef<HTMLDivElement>(null);
+  const [panelMenu, setPanelMenu] = useState(false); // the phone panel dropdown
   const [started, setStarted] = useState(false); // false until we know which chapter to open first
   const [isMobile, setIsMobile]         = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
 
@@ -462,18 +463,35 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const PanelContent = () => (
     <div className="flex flex-col h-full overflow-hidden" style={{ background: "var(--wf-reader-bg)" }}>
 
-      {/* Desktop: the header buttons switch panels, so only a title here. Mobile covers the header, so it gets tabs */}
-      {isMobile ? (
-        <div className="shrink-0 p-3">
-          <div className="flex gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
-            {([["plan", PLAN_NAME, 0], ["verses", "My Verses", myVerses.length], ["devotions", "Devotions", devotions.length]] as const).map(([tab, label, count]) => (
-              <button key={tab} onClick={() => setActivePanel(tab)} aria-pressed={activePanel === tab}
-                className={`flex-1 min-h-[42px] px-1 rounded-lg text-[13px] leading-tight font-bold ${activePanel === tab ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>
-                {label}{count > 0 ? ` (${count})` : ""}
-              </button>
-            ))}
+      {/* Desktop: the header buttons switch panels, so only a title here. Mobile covers the header, so it gets a dropdown */}
+      {isMobile ? ((() => {
+        const panels = [["plan", PLAN_NAME, 0], ["verses", "My Verses", myVerses.length], ["devotions", "Devotions", devotions.length]] as const;
+        const name = ([, label, count]: typeof panels[number]) => `${label}${count > 0 ? ` (${count})` : ""}`;
+        const current = panels.find(p => p[0] === activePanel) ?? panels[0];
+        return (
+          <div className="shrink-0 relative p-3">
+            <button onClick={() => setPanelMenu(o => !o)} aria-haspopup="menu" aria-expanded={panelMenu}
+              className="w-full flex items-center gap-2 px-4 min-h-[48px] rounded-xl text-sm font-bold text-left bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white">
+              <span className="flex-1 min-w-0 truncate">{name(current)}</span>
+              <ChevronDown size={18} className={`shrink-0 text-gray-400 transition-transform ${panelMenu ? "rotate-180" : ""}`} />
+            </button>
+            {panelMenu && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setPanelMenu(false)} />
+                <div role="menu" className="absolute left-3 right-3 top-full -mt-1 z-20 p-1 rounded-xl shadow-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                  {panels.map(p => (
+                    <button key={p[0]} role="menuitemradio" aria-checked={p[0] === current[0]} onClick={() => { setActivePanel(p[0]); setPanelMenu(false); setShowNewForm(false); }}
+                      className={`w-full flex items-center gap-2 px-3 min-h-[46px] rounded-lg text-sm font-semibold text-left ${p[0] === current[0] ? "bg-indigo-600 text-white" : "text-gray-700 dark:text-gray-200"}`}>
+                      <span className="flex-1 min-w-0 truncate">{name(p)}</span>
+                      {p[0] === current[0] && <Check size={16} className="shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
-        </div>
+        );
+      })()
       ) : (
         <div className="shrink-0 flex items-center gap-2 p-3">
           <p className="flex-1 min-w-0 truncate text-base font-bold text-gray-900 dark:text-white">
@@ -1022,7 +1040,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
             <div className="shrink-0 flex items-center justify-between px-4 py-4"
               style={{ borderBottom: "1px solid var(--wf-reader-border-s)" }}>
               <button
-                onClick={() => { setActivePanel(null); setShowNewForm(false); }}
+                onClick={() => { setActivePanel(null); setShowNewForm(false); setPanelMenu(false); }}
                 className="flex items-center gap-2 font-semibold transition-all active:scale-95"
                 style={{ fontSize: 16, color: "var(--wf-reader-text-2)" }}>
                 <ChevronLeft size={20} />
