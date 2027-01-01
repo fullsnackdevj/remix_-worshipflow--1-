@@ -1996,7 +1996,7 @@ showToast("warning", "️ Another player is active. Please close the Song Librar
               ) : currentView === "settings" ? (
                 <SettingsView isDarkMode={isDarkMode} onDarkMode={setIsDarkMode} onEnableNotifications={requestPushPermission} />
               ) : currentView === "bible" ? (
-                <BibleView userId={user?.uid ?? "guest"} />
+                <BibleView userId={user?.uid ?? "guest"} onEnableNotifications={requestPushPermission} />
               ) : currentView === "events" && (isRoleAdmin || (myMemberProfile?.eventsAccess ?? false)) ? (
                 <EventsView
                   userId={user?.uid ?? ""}

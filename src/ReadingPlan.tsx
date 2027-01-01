@@ -65,26 +65,58 @@ export function useReadingPlan(userId: string) {
   return { done, setRead, signedIn, loaded };
 }
 
-// The Settings switch for the morning and evening reminders, on unless switched off
-export function useReadingReminders(userId: string) {
+// The morning and evening reminders, off until the person switches them on
+function useReadingReminders(userId: string) {
   const [on, setOn] = useState<boolean | null>(null); // null until the saved choice is known
   useEffect(() => {
     setOn(null);
     if (!userId) return;
     return onSnapshot(
       doc(db, "users", userId, "bibleCollection", `plan${PLAN_YEAR}`),
-      snap => setOn(snap.data()?.reminders !== false),
+      snap => setOn(snap.data()?.reminders === true),
       () => setOn(null),
     );
   }, [userId]);
 
   const set = (reminders: boolean) => {
     setOn(reminders);
-    // switching back on also ends the pause for a quiet week
+    // switching on also ends the pause for a quiet week
     setDoc(doc(db, "users", userId, "bibleCollection", `plan${PLAN_YEAR}`), reminders ? { reminders, activeAt: Date.now() } : { reminders }, { merge: true })
       .catch(() => { setOn(!reminders); alert("Could not save the reminder setting. Please check your connection and try again."); });
   };
   return { on, set };
+}
+
+const permission = () => (typeof window !== "undefined" && "Notification" in window && "serviceWorker" in navigator ? Notification.permission : "unsupported");
+
+// The switch shown in the Reading Plan and in Settings
+export function ReminderSwitch({ userId, onEnableNotifications, className = "" }: { userId: string; onEnableNotifications?: () => Promise<void>; className?: string }) {
+  const { on, set } = useReadingReminders(userId);
+  const [, refresh] = useState(0);
+  if (!planToday() || on === null) return null;
+  const state = permission();
+  const toggle = async () => {
+    set(!on);
+    // turning reminders on is useless without permission, so ask for it now
+    if (!on && state === "default" && onEnableNotifications) { await onEnableNotifications(); refresh(n => n + 1); }
+  };
+  const note = !on ? "Off. Turn on for a nudge at 6:00 AM and 7:00 PM."
+    : state === "granted" ? "On at 6:00 AM and 7:00 PM Philippine time, only for unticked readings."
+      : state === "denied" ? "Notifications are blocked. Allow them for this app in your device settings."
+        : state === "unsupported" ? "Notifications are not available here. On iPhone, add the app to your Home Screen first."
+          : "Allow notifications to receive these.";
+  return (
+    <div className={`flex items-center gap-3 ${className}`}>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold text-gray-900 dark:text-white">Daily reading reminders</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{note}</p>
+      </div>
+      <button type="button" role="switch" aria-checked={on} aria-label="Daily reading reminders" onClick={toggle}
+        className={`relative shrink-0 w-11 h-[26px] rounded-full ${on ? "bg-indigo-600" : "bg-gray-300 dark:bg-gray-600"}`}>
+        <span className={`absolute top-[3px] w-5 h-5 rounded-full bg-white transition-all ${on ? "left-[21px]" : "left-[3px]"}`} />
+      </button>
+    </div>
+  );
 }
 
 interface DayProps {
@@ -132,7 +164,7 @@ function MonthProgress({ month, done }: { month: number; done: PlanDone }) {
   );
 }
 
-export function PlanCalendar({ picked, onPick, ...props }: Omit<DayProps, "date"> & { picked: PlanDay; onPick: (d: PlanDay) => void }) {
+export function PlanCalendar({ picked, onPick, reminder, ...props }: Omit<DayProps, "date"> & { picked: PlanDay; onPick: (d: PlanDay) => void; reminder?: React.ReactNode }) {
   const { month } = picked;
   const today = planToday();
   const blanks = new Date(PLAN_YEAR, month, 1).getDay();
@@ -144,6 +176,7 @@ export function PlanCalendar({ picked, onPick, ...props }: Omit<DayProps, "date"
         <p className="text-sm font-bold text-gray-900 dark:text-white mb-2.5">{today?.month === month && today.day === picked.day ? "Today, " : ""}{dayName(picked)}</p>
         <DayReadings date={picked} {...props} />
       </div>
+      {reminder}
       <div className={CARD}>
         <div className="flex items-center justify-between mb-2">
           <button onClick={() => onPick({ month: month - 1, day: 0 })} disabled={month === 0} aria-label="Previous month" className={arrow}><ChevronLeft size={18} /></button>

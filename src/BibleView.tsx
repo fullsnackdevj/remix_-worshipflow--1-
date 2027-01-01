@@ -84,7 +84,7 @@ import {
   collection, addDoc, deleteDoc, updateDoc, query, orderBy,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import { PARTS, PLAN_NAME, PlanCalendar, PlanDay, PlanReading, dayName, doneKey, firstUnread, planToday, useReadingPlan } from "./ReadingPlan";
+import { PARTS, PLAN_NAME, PlanCalendar, PlanDay, PlanReading, ReminderSwitch, dayName, doneKey, firstUnread, planToday, useReadingPlan } from "./ReadingPlan";
 import { PLAN } from "./readingPlanData";
 
 interface BibleVerse    { verse: number; text: string; }
@@ -179,7 +179,7 @@ const PICK_ON = "bg-indigo-600 text-white";
 const PICK_OFF = "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700";
 
 // ─────────────────────────────────────────────────────────────────────────────
-export default function BibleView({ userId = "guest" }: { userId?: string }) {
+export default function BibleView({ userId = "guest", onEnableNotifications }: { userId?: string; onEnableNotifications?: () => Promise<void> }) {
 
   // ── Reader ───────────────────────────────────────────────────────────────
   const [translation, setTranslation] = useState(TRANSLATIONS[0]);
@@ -513,7 +513,8 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
       {/* ── READING PLAN ── */}
       {activePanel === "plan" && (
         <div className="flex-1 overflow-y-auto no-scrollbar px-3 pb-4">
-          <PlanCalendar picked={planPick} onPick={setPlanPick} done={plan.done} setRead={plan.setRead} onOpen={openReading} />
+          <PlanCalendar picked={planPick} onPick={setPlanPick} done={plan.done} setRead={plan.setRead} onOpen={openReading}
+            reminder={plan.signedIn && <ReminderSwitch userId={userId} onEnableNotifications={onEnableNotifications} className={`${RESULT_GROUP} p-3.5`} />} />
         </div>
       )}
 

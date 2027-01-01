@@ -6,9 +6,8 @@ const PAUSE_AFTER = 7 * 24 * 60 * 60 * 1000;
 // What each person's plan document holds
 export interface PlanRecord {
   done?: Record<string, boolean>;
-  reminders?: boolean;    // false once switched off in Settings
-  activeAt?: number;      // last tick, or when reminders were switched back on
-  remindedSince?: number; // first reminder, for people who have not ticked anything yet
+  reminders?: boolean;    // true only for people who switched reminders on
+  activeAt?: number;      // last tick, or when reminders were switched on
 }
 
 // The reading due now in Philippine time, or null outside the plan's year
@@ -27,9 +26,8 @@ export function reminderSlot(now: number) {
   };
 }
 
-// Not if switched off, already read, or quiet for a week
+// Only for those who asked, and not if already read or quiet for a week
 export function shouldRemind(record: PlanRecord, key: string, now: number) {
-  if (record.reminders === false || record.done?.[key]) return false;
-  const lastActive = record.activeAt ?? record.remindedSince;
-  return lastActive === undefined || now - lastActive <= PAUSE_AFTER;
+  if (record.reminders !== true || record.done?.[key]) return false;
+  return now - (record.activeAt ?? 0) <= PAUSE_AFTER;
 }

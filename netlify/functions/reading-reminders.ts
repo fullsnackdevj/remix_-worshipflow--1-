@@ -55,7 +55,6 @@ export default async function readingReminders() {
             !r.success && ["messaging/invalid-registration-token", "messaging/registration-token-not-registered"].includes(r.error?.code ?? "") ? [tokens[i]] : []);
         await Promise.all(rows.filter(r => dead.includes(r.token)).map(r => r.ref.delete()));
 
-        if (record.remindedSince === undefined) await ref.set({ remindedSince: now }, { merge: true });
         return response.successCount;
     }));
 

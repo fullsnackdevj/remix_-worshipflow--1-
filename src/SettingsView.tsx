@@ -4,7 +4,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { useTheme, AppTheme } from "./ThemeContext";
 import { FONTS, SIZES, readPref, savePref } from "./textPrefs";
 import { useAuth } from "./AuthContext";
-import { planToday, useReadingReminders } from "./ReadingPlan";
+import { ReminderSwitch } from "./ReadingPlan";
 
 // Written out so each dot shows its own colour, whatever theme is active
 const THEMES: { id: AppTheme; name: string; accent: string }[] = [
@@ -37,7 +37,6 @@ export default function SettingsView({ isDarkMode, onDarkMode, onEnableNotificat
   const [size, setSize] = useState(() => readPref("text"));
   const on = state === "granted";
   const { user } = useAuth();
-  const reading = useReadingReminders(user?.uid ?? "");
   const enable = async () => { await onEnableNotifications(); setState(permission()); };
   const note = on ? "On for this device. To turn them off, use your device settings."
     : state === "denied" ? "Blocked. Allow notifications for this app in your device settings."
@@ -133,18 +132,7 @@ export default function SettingsView({ isDarkMode, onDarkMode, onEnableNotificat
               <span className={`absolute top-[3px] w-5 h-5 rounded-full bg-white transition-all ${on ? "left-[21px]" : "left-[3px]"}`} />
             </button>
           </div>
-          {planToday() && reading.on !== null && (
-            <div className="flex items-center gap-3 px-4 py-3">
-              <div className="flex-1 min-w-0">
-                <p className={TITLE}>Bible reading reminders</p>
-                <p className={SUB}>6:00 AM and 7:00 PM Philippine time, only for readings you have not ticked.{on ? "" : " Notifications must be on too."}</p>
-              </div>
-              <button type="button" role="switch" aria-checked={reading.on} aria-label="Bible reading reminders" onClick={() => reading.set(!reading.on)}
-                className={`relative shrink-0 w-11 h-[26px] rounded-full ${reading.on ? "bg-indigo-600" : "bg-gray-300 dark:bg-gray-600"}`}>
-                <span className={`absolute top-[3px] w-5 h-5 rounded-full bg-white transition-all ${reading.on ? "left-[21px]" : "left-[3px]"}`} />
-              </button>
-            </div>
-          )}
+          <ReminderSwitch userId={user?.uid ?? ""} onEnableNotifications={enable} className="px-4 py-3" />
           <a href="/privacy" className={`flex items-center justify-between min-h-[52px] px-4 ${TITLE}`}>Privacy <ChevronRight size={18} className="text-gray-400" /></a>
         </div>
       </div>
