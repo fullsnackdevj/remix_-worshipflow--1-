@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback, memo } from "react";
+import React, { useRef, useState, useEffect, useCallback, memo } from "react";
 import {
-  Bookmark, ChevronDown, X, Plus, Check, Loader2, RefreshCw, CheckCircle2, Trash2, ChevronLeft, ChevronRight, Copy, PlusCircle, Edit3, ScrollText, Info, Search,
+  Bookmark, ChevronDown, X, Plus, Check, Loader2, RefreshCw, CheckCircle2, Trash2, ChevronLeft, ChevronRight, Copy, PlusCircle, Edit3, ScrollText, Info, Search, CalendarDays,
 } from "lucide-react";
 
 // ── SoapForm ─────────────────────────────────────────────────────────────
@@ -84,6 +84,7 @@ import {
   collection, addDoc, deleteDoc, updateDoc, query, orderBy,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { PARTS, PlanCalendar, PlanDay, PlanReading, TodayCard, dayName, doneKey, planToday, useReadingPlan } from "./ReadingPlan";
 
 interface BibleVerse    { verse: number; text: string; }
 interface CollectedVerse { ref: string; text: string; translation: string; savedAt: string; }
@@ -207,7 +208,13 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
   const [openAccordions, setOpenAccordions] = useState<Set<string>>(new Set());
 
   // ── Panel: null | "verses" | "devotions" ─────────────────────────────────
-  const [activePanel, setActivePanel]   = useState<"verses" | "devotions" | null>(null);
+  const [activePanel, setActivePanel]   = useState<"verses" | "devotions" | "plan" | null>(null);
+
+  // ── Reading plan ─────────────────────────────────────────────────────────
+  const plan = useReadingPlan(userId);
+  const [planPick, setPlanPick] = useState<PlanDay>(() => planToday() ?? { month: 0, day: 0 });
+  const [planRead, setPlanRead] = useState<PlanReading | null>(null); // the reading opened from the plan
+  const headingRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile]         = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
 
   // ── My Verses ────────────────────────────────────────────────────────────
@@ -382,6 +389,21 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
 
   useEffect(() => { setSelVerse(null); }, [translation, bookIdx, chapter]);
 
+  // Going somewhere else ends the plan reading
+  useEffect(() => {
+    setPlanRead(p => p && p.reading.book === book.name && chapter >= p.reading.from && chapter <= p.reading.to ? p : null);
+  }, [book.name, chapter]);
+
+  const showHeading = () => requestAnimationFrame(() => headingRef.current?.scrollIntoView({ block: "start" }));
+  const openReading = (r: PlanReading) => {
+    const i = BIBLE_BOOKS.findIndex(b => b.name === r.reading.book);
+    if (i < 0) return;
+    setPlanRead(r); setBookIdx(i); setChapter(r.reading.from);
+    setVerseNum(""); setSearchQuery(""); setShowSearch(false); setGlobalMode(false);
+    if (isMobile) setActivePanel(null);
+    showHeading();
+  };
+
 
   const handleSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
@@ -419,7 +441,9 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
 
   const q   = searchQuery.toLowerCase().trim();
   const num = parseInt(verseNum);
-  const allItems    = verses.filter(v => !verseNum || v.verse === num).map(v => ({ verse: v.verse, text: v.text, ref: `${book.name} ${chapter}:${v.verse}` }));
+  const part = planRead && planRead.reading.book === book.name && chapter >= planRead.reading.from && chapter <= planRead.reading.to ? planRead : null;
+  const range = !verseNum ? part?.reading.verses : undefined; // some plan readings are only part of a chapter
+  const allItems    = verses.filter(v => (!verseNum || v.verse === num) && (!range || (v.verse >= range[0] && v.verse <= range[1]))).map(v => ({ verse: v.verse, text: v.text, ref: `${book.name} ${chapter}:${v.verse}` }));
   const displayItems = q ? allItems.filter(item => item.text.toLowerCase().includes(q)) : allItems;
 
 
@@ -430,7 +454,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
       {/* Tabs row */}
       <div className="shrink-0 flex items-center gap-1.5 p-3">
         <div className="flex-1 flex gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
-          {([["verses", "My Verses", myVerses.length], ["devotions", "Devotions", devotions.length]] as const).map(([tab, label, count]) => (
+          {([["plan", "Plan", 0], ["verses", "My Verses", myVerses.length], ["devotions", "Devotions", devotions.length]] as const).map(([tab, label, count]) => (
             <button key={tab} onClick={() => setActivePanel(tab)} aria-pressed={activePanel === tab}
               className={`flex-1 min-h-[38px] rounded-lg text-sm font-bold ${activePanel === tab ? "bg-indigo-600 text-white" : "text-gray-500 dark:text-gray-400"}`}>
               {label}{count > 0 ? ` (${count})` : ""}
@@ -444,6 +468,13 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
           </button>
         )}
       </div>
+
+      {/* ── READING PLAN ── */}
+      {activePanel === "plan" && (
+        <div className="flex-1 overflow-y-auto no-scrollbar px-3 pb-4">
+          <PlanCalendar picked={planPick} onPick={setPlanPick} done={plan.done} setRead={plan.setRead} onOpen={openReading} />
+        </div>
+      )}
 
       {/* ── MY VERSES ── */}
       {activePanel === "verses" && (() => {
@@ -654,7 +685,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
               <Info size={18} />
               {!infoSeen && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-500 animate-ping" />}
             </button>
-            {([["verses", "My Verses", Bookmark, myVerses.length], ["devotions", "Devotions", ScrollText, devotions.length]] as const).map(([key, label, Icon, count]) => (
+            {([...(plan.signedIn ? [["plan", "Plan", CalendarDays, 0] as const] : []), ["verses", "My Verses", Bookmark, myVerses.length] as const, ["devotions", "Devotions", ScrollText, devotions.length] as const]).map(([key, label, Icon, count]) => (
               <button key={key} onClick={() => setActivePanel(p => p === key ? null : key)} aria-label={label} aria-pressed={activePanel === key}
                 className={`relative ${HEAD_BTN} ${activePanel === key ? "bg-indigo-600 text-white" : HEAD_IDLE}`}>
                 <Icon size={18} />
@@ -782,10 +813,18 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
               </div>
             ) : (
               <div className="max-w-[660px] mx-auto px-5 sm:px-6 pt-5">
-                <h2 className="text-3xl font-bold" style={{ color: "var(--wf-reader-text-1)" }}>{displayBookName} {chapter}</h2>
+                {plan.signedIn && <TodayCard done={plan.done} setRead={plan.setRead} onOpen={openReading} />}
+                <div ref={headingRef} className="scroll-mt-3">
+                  {part && (
+                    <p className="mb-1 text-sm font-semibold text-indigo-600 dark:text-indigo-300">
+                      {PARTS[part.part]} reading, {dayName(part)}: {part.reading.label}
+                    </p>
+                  )}
+                  <h2 className="text-3xl font-bold" style={{ color: "var(--wf-reader-text-1)" }}>{displayBookName} {chapter}{range ? `:${range[0]}–${range[1]}` : ""}</h2>
+                </div>
                 {!loading && verses.length > 0 && (
                   <p className="mt-1 mb-4 text-xs font-medium" style={{ color: "var(--wf-reader-text-3)" }}>
-                    {q ? `${displayItems.length} of ` : ""}{verses.length} verses · tap a verse to save or copy
+                    {q ? `${displayItems.length} of ` : ""}{allItems.length} verses · tap a verse to save or copy
                   </p>
                 )}
                 {loading && (
@@ -846,6 +885,20 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
                     </div>
                   );
                 })}
+                {range && !loading && !error && verses.length > 0 && (
+                  <button onClick={() => setPlanRead(null)} className="mt-4 text-sm font-semibold text-indigo-500">Show the whole chapter</button>
+                )}
+                {part && !loading && !error && verses.length > 0 && (chapter < part.reading.to ? (
+                  <button onClick={() => { setChapter(chapter + 1); showHeading(); }}
+                    className="mt-5 w-full min-h-[48px] rounded-xl flex items-center justify-center gap-2 text-sm font-bold bg-indigo-600 text-white">
+                    Next: {displayBookName} {chapter + 1} <ChevronRight size={16} />
+                  </button>
+                ) : (
+                  <button onClick={() => plan.setRead(doneKey(part), !plan.done[doneKey(part)])} aria-pressed={!!plan.done[doneKey(part)]}
+                    className={`mt-5 w-full min-h-[48px] rounded-xl flex items-center justify-center gap-2 text-sm font-bold text-white ${plan.done[doneKey(part)] ? "bg-emerald-600" : "bg-indigo-600"}`}>
+                    <Check size={16} /> {plan.done[doneKey(part)] ? `${PARTS[part.part]} reading done` : `Mark ${PARTS[part.part].toLowerCase()} reading done`}
+                  </button>
+                ))}
                 {!loading && !error && verseNum && verses.length > 0 && (
                   <button onClick={() => setVerseNum("")} className="mt-4 text-sm font-semibold text-indigo-500">Show the whole chapter</button>
                 )}
@@ -961,7 +1014,7 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
                 Back to Reader
               </button>
               <span className="text-sm font-bold capitalize" style={{ color: "var(--wf-reader-text-2)" }}>
-                {activePanel === "verses" ? "My Verses" : "Devotions"}
+                {activePanel === "plan" ? "Reading plan" : activePanel === "verses" ? "My Verses" : "Devotions"}
               </span>
             </div>
           )}

@@ -1,0 +1,150 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { db } from "./firebase";
+import { PLAN, PLAN_YEAR, Reading } from "./readingPlan";
+
+export const PARTS = ["Morning", "Evening"] as const;
+export interface PlanDay { month: number; day: number; }                   // both from 0
+export interface PlanReading extends PlanDay { part: 0 | 1; reading: Reading; }
+export type PlanDone = Record<string, boolean>;
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 p-3.5";
+
+export const dayName = ({ month, day }: PlanDay) => `${MONTH_NAMES[month]} ${day + 1}`;
+export const doneKey = ({ month, day, part }: PlanDay & { part: number }) => `${month + 1}-${day + 1}-${part}`;
+
+// Today in the plan, or null outside the plan's year
+export const planToday = (): PlanDay | null => {
+  const now = new Date();
+  return now.getFullYear() === PLAN_YEAR ? { month: now.getMonth(), day: now.getDate() - 1 } : null;
+};
+
+// Each person's ticks, kept in their own account so they follow them to any device
+export function useReadingPlan(userId: string) {
+  const [done, setDone] = useState<PlanDone>({});
+  const signedIn = !!userId && userId !== "guest";
+
+  useEffect(() => {
+    setDone({});
+    if (!signedIn) return;
+    return onSnapshot(
+      doc(db, "users", userId, "bibleCollection", `plan${PLAN_YEAR}`),
+      snap => setDone((snap.data()?.done as PlanDone) ?? {}),
+      () => { /* offline or refused: keep what is on screen */ },
+    );
+  }, [userId, signedIn]);
+
+  const setRead = useCallback((key: string, read: boolean) => {
+    if (!signedIn) return;
+    setDone(prev => ({ ...prev, [key]: read }));
+    // merge, so ticks made on another device are not overwritten
+    setDoc(doc(db, "users", userId, "bibleCollection", `plan${PLAN_YEAR}`), { done: { [key]: read } }, { merge: true })
+      .catch(() => {
+        setDone(prev => ({ ...prev, [key]: !read }));
+        alert("Could not save your reading progress. Please check your connection and try again.");
+      });
+  }, [userId, signedIn]);
+
+  return { done, setRead, signedIn };
+}
+
+interface DayProps {
+  date: PlanDay;
+  done: PlanDone;
+  setRead: (key: string, read: boolean) => void;
+  onOpen: (r: PlanReading) => void;
+}
+
+function DayReadings({ date, done, setRead, onOpen }: DayProps) {
+  return (
+    <div className="space-y-2">
+      {PLAN[date.month][date.day].map((reading, i) => {
+        const part = i as 0 | 1;
+        const key = doneKey({ ...date, part });
+        const read = !!done[key];
+        return (
+          <div key={key} className="flex items-center gap-2 pr-2 rounded-xl bg-gray-100 dark:bg-gray-700/60">
+            <button onClick={() => onOpen({ ...date, part, reading })} className="flex-1 min-w-0 text-left px-3 py-2 min-h-[56px] rounded-xl">
+              <span className="block text-xs font-semibold text-gray-500 dark:text-gray-400">{PARTS[part]}</span>
+              <span className="block text-[15px] font-bold text-gray-900 dark:text-white">{reading.label}</span>
+            </button>
+            <button onClick={() => setRead(key, !read)} aria-pressed={read} aria-label={`${PARTS[part]} reading done`}
+              className={`shrink-0 w-11 h-11 rounded-full flex items-center justify-center border-2 ${read ? "bg-emerald-600 border-emerald-600 text-white" : "border-gray-400 dark:border-gray-500 text-transparent"}`}>
+              <Check size={20} strokeWidth={3} />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function MonthProgress({ month, done }: { month: number; done: PlanDone }) {
+  const total = PLAN[month].length * 2;
+  let read = 0;
+  PLAN[month].forEach((_, day) => [0, 1].forEach(part => { if (done[doneKey({ month, day, part })]) read++; }));
+  return (
+    <div className="mt-3">
+      <div className="h-2 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-700/60">
+        <div className="h-full bg-indigo-600" style={{ width: `${(read / total) * 100}%` }} />
+      </div>
+      <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{read} of {total} {MONTH_NAMES[month]} readings</p>
+    </div>
+  );
+}
+
+export function TodayCard(props: Omit<DayProps, "date">) {
+  const today = planToday();
+  if (!today) return null;
+  return (
+    <section data-today-card aria-label="Today's reading" className={`${CARD} mb-6`}>
+      <div className="flex items-baseline justify-between gap-2 mb-2.5">
+        <h3 className="text-sm font-bold text-gray-900 dark:text-white">Today, {dayName(today)}</h3>
+        <span className="text-xs text-gray-500 dark:text-gray-400">One Year Plan</span>
+      </div>
+      <DayReadings date={today} {...props} />
+      <MonthProgress month={today.month} done={props.done} />
+    </section>
+  );
+}
+
+export function PlanCalendar({ picked, onPick, ...props }: Omit<DayProps, "date"> & { picked: PlanDay; onPick: (d: PlanDay) => void }) {
+  const { month } = picked;
+  const today = planToday();
+  const blanks = new Date(PLAN_YEAR, month, 1).getDay();
+  const arrow = "w-11 h-11 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 disabled:opacity-30";
+
+  return (
+    <div className="space-y-3">
+      <div className={CARD}>
+        <div className="flex items-center justify-between mb-2">
+          <button onClick={() => onPick({ month: month - 1, day: 0 })} disabled={month === 0} aria-label="Previous month" className={arrow}><ChevronLeft size={18} /></button>
+          <p className="text-sm font-bold text-gray-900 dark:text-white">{MONTH_NAMES[month]} {PLAN_YEAR}</p>
+          <button onClick={() => onPick({ month: month + 1, day: 0 })} disabled={month === 11} aria-label="Next month" className={arrow}><ChevronRight size={18} /></button>
+        </div>
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={i} className="text-[11px] font-bold text-gray-500 dark:text-gray-400">{d}</span>)}
+          {Array.from({ length: blanks }, (_, i) => <span key={`blank${i}`} />)}
+          {PLAN[month].map((_, day) => {
+            const full = !!props.done[doneKey({ month, day, part: 0 })] && !!props.done[doneKey({ month, day, part: 1 })];
+            const on = picked.day === day;
+            const isToday = today?.month === month && today.day === day;
+            return (
+              <button key={day} onClick={() => onPick({ month, day })} aria-pressed={on} aria-label={`${dayName({ month, day })}${full ? ", done" : ""}`}
+                className={`min-h-[38px] rounded-lg text-[13px] font-semibold ${on ? "bg-indigo-600 text-white" : full ? "bg-emerald-600/25 text-emerald-700 dark:text-emerald-300" : "bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200"} ${isToday && !on ? "ring-2 ring-indigo-500" : ""}`}>
+                {day + 1}
+              </button>
+            );
+          })}
+        </div>
+        <MonthProgress month={month} done={props.done} />
+      </div>
+      <div className={CARD}>
+        <p className="text-sm font-bold text-gray-900 dark:text-white mb-2.5">{dayName(picked)}</p>
+        <DayReadings date={picked} {...props} />
+      </div>
+    </div>
+  );
+}
