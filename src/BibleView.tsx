@@ -85,6 +85,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { PARTS, PLAN_NAME, PlanCalendar, PlanDay, PlanReading, dayName, doneKey, firstUnread, planToday, useReadingPlan } from "./ReadingPlan";
+import { PLAN } from "./readingPlanData";
 
 interface BibleVerse    { verse: number; text: string; }
 interface CollectedVerse { ref: string; text: string; translation: string; savedAt: string; }
@@ -374,10 +375,16 @@ export default function BibleView({ userId = "guest" }: { userId?: string }) {
 
   useEffect(() => { if (started) fetchChapter(); }, [fetchChapter, started]);
 
-  // Open on the first reading of the plan that is not ticked yet
+  // Open on the first reading of the plan that is not ticked yet, or today's when a reminder was tapped
   useEffect(() => {
     if (started || !plan.loaded) return;
-    const next = plan.signedIn && planToday() ? firstUnread(plan.done) : null;
+    const today = planToday();
+    let asked: string | null = null;
+    try { asked = sessionStorage.getItem("wf_open_today_reading"); sessionStorage.removeItem("wf_open_today_reading"); } catch { /* private mode */ }
+    const part: 0 | 1 = asked === "1" ? 1 : 0;
+    const next = !plan.signedIn || !today ? null
+      : asked !== null ? { ...today, part, reading: PLAN[today.month][today.day][part] }
+      : firstUnread(plan.done);
     const i = next ? BIBLE_BOOKS.findIndex(b => b.name === next.reading.book) : -1;
     // leave it alone if the person has already chosen something to read
     if (next && i >= 0 && bookIdx === 42 && chapter === 3) { setPlanRead(next); setBookIdx(i); setChapter(next.reading.from); }

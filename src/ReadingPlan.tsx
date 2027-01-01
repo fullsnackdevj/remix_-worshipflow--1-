@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
-import { PLAN, PLAN_YEAR, Reading } from "./readingPlanData";
+import { PLAN, PLAN_YEAR, Reading, doneKey } from "./readingPlanData";
+export { doneKey };
 
 export const PARTS = ["Morning", "Evening"] as const;
 export interface PlanDay { month: number; day: number; }                   // both from 0
@@ -23,7 +24,6 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "Ju
 const CARD = "rounded-2xl bg-white dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700/60 p-3.5";
 
 export const dayName = ({ month, day }: PlanDay) => `${MONTH_NAMES[month]} ${day + 1}`;
-export const doneKey = ({ month, day, part }: PlanDay & { part: number }) => `${month + 1}-${day + 1}-${part}`;
 
 // Today in the plan, or null outside the plan's year
 export const planToday = (): PlanDay | null => {
@@ -55,7 +55,7 @@ export function useReadingPlan(userId: string) {
     if (!signedIn) return;
     setDone(prev => ({ ...prev, [key]: read }));
     // merge, so ticks made on another device are not overwritten
-    setDoc(doc(db, "users", userId, "bibleCollection", `plan${PLAN_YEAR}`), { done: { [key]: read } }, { merge: true })
+    setDoc(doc(db, "users", userId, "bibleCollection", `plan${PLAN_YEAR}`), { done: { [key]: read }, activeAt: Date.now() }, { merge: true })
       .catch(() => {
         setDone(prev => ({ ...prev, [key]: !read }));
         alert("Could not save your reading progress. Please check your connection and try again.");
@@ -63,6 +63,28 @@ export function useReadingPlan(userId: string) {
   }, [userId, signedIn]);
 
   return { done, setRead, signedIn, loaded };
+}
+
+// The Settings switch for the morning and evening reminders, on unless switched off
+export function useReadingReminders(userId: string) {
+  const [on, setOn] = useState<boolean | null>(null); // null until the saved choice is known
+  useEffect(() => {
+    setOn(null);
+    if (!userId) return;
+    return onSnapshot(
+      doc(db, "users", userId, "bibleCollection", `plan${PLAN_YEAR}`),
+      snap => setOn(snap.data()?.reminders !== false),
+      () => setOn(null),
+    );
+  }, [userId]);
+
+  const set = (reminders: boolean) => {
+    setOn(reminders);
+    // switching back on also ends the pause for a quiet week
+    setDoc(doc(db, "users", userId, "bibleCollection", `plan${PLAN_YEAR}`), reminders ? { reminders, activeAt: Date.now() } : { reminders }, { merge: true })
+      .catch(() => { setOn(!reminders); alert("Could not save the reminder setting. Please check your connection and try again."); });
+  };
+  return { on, set };
 }
 
 interface DayProps {

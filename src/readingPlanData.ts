@@ -68,3 +68,6 @@ export const PLAN: [Reading, Reading][][] = MONTHS.map(([am, pm]) => {
   const morning = parse(am), evening = parse(pm);
   return morning.map((r, i) => [r, evening[i]]);
 });
+
+// How one reading is named in the saved ticks
+export const doneKey = ({ month, day, part }: { month: number; day: number; part: number }) => `${month + 1}-${day + 1}-${part}`;
